@@ -80,19 +80,18 @@ for (const width of [320, 390, 768, 1440])
     await page.goto("/coach/students/student-maya/actor-page");
     await page.getByRole("button", { name: "Build page", exact: true }).click();
     const builder = page.getByRole("dialog", {
-      name: "Build actor page",
+      name: "My Actor Page",
       exact: true,
     });
+    await builder.getByRole("button", { name: /^Appearance/ }).click();
     await builder
       .getByRole("combobox", { name: "Layout", exact: true })
       .selectOption("spotlight");
     await builder
       .getByRole("button", { name: "Move media up", exact: true })
       .click();
+    await builder.getByRole("button", { name: "Preview", exact: true }).click();
     if (width <= 850) {
-      await builder
-        .getByRole("button", { name: "Preview page", exact: true })
-        .click();
       await expect(
         builder.getByRole("button", { name: "Mobile preview", exact: true }),
       ).toBeHidden();

@@ -74,3 +74,11 @@ The Coach dashboard uses three areas from the Adaptive Command Center direction.
 Training Home groups the next lesson, active practice, assigned resources, published feedback and permission-aware payment actions. Family Hub combines authorized schedules and work across learners. It reuses learner-scoped reads, hides restricted actions and omits the learner filter for single-student households.
 
 Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted household permission and physical-device acceptance remain part of the Release D integration gate. [Dashboard evidence](evidence/d-dashboards/)
+
+## Release D · Actor Page Builder
+
+The Actor Builder moves through Build, Preview and Review. Build groups identity and headshot, biography, credits, media and résumé, appearance and contact visibility into six focused editors. The private preview keeps unsaved edits in context and has a visible return to Build. Review keeps draft saving and submission explicit. The builder reuses the released overlay, current writing area, and Actor media picker.
+
+The additive `20261126204952_actor_explicit_review_intents.sql` migration separates Request changes from Unpublish. A request for changes retains the current public revision and its approved media. Unpublish explicitly removes visibility. The legacy operation keeps its prior behavior for older clients. The existing anonymous response and historical deployment containment carry through.
+
+Synthetic browser captures at 390, 768 and 1440 CSS pixels use the actual builder. The permission and review pgTAP matrix passed against the isolated migration. Physical-device acceptance and authorized hosted integration are still required. [Actor evidence](evidence/d-actor/)

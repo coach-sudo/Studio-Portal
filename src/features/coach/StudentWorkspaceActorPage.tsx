@@ -110,6 +110,45 @@ export function ActorPage({
   const actorMaterials = data.materials.filter(
     (item) => item.studentId === student.id && item.role === "actor_material",
   );
+  const mediaPanel = (
+    <Section
+      title="Headshots, gallery, reel & résumé"
+      aside={
+        <button onClick={onAddMaterial}>
+          <Plus />
+          Add actor material
+        </button>
+      }
+    >
+      <p className="section-intro">
+        Actor-page uploads require review before publication.
+      </p>
+      <div className="table-list">
+        {actorMaterials.map((item) => (
+          <article key={item.id}>
+            <FolderOpen />
+            <div>
+              <strong>{item.title}</strong>
+              <small>
+                {item.category} · {item.approvalStatus.replaceAll("_", " ")}
+              </small>
+            </div>
+            {item.externalUrl && (
+              <a href={item.externalUrl} target="_blank" rel="noreferrer">
+                Open
+              </a>
+            )}
+          </article>
+        ))}
+        {!actorMaterials.length && (
+          <EmptyState
+            title="No actor-page media"
+            detail="Add the main headshot, gallery photos, reel, and résumé here."
+          />
+        )}
+      </div>
+    </Section>
+  );
   return (
     <div className="student-page">
       {notice && (
@@ -157,43 +196,7 @@ export function ActorPage({
           </div>
         )}
       </Section>
-      <Section
-        title="Headshots, gallery, reel & résumé"
-        aside={
-          <button onClick={onAddMaterial}>
-            <Plus />
-            Add actor material
-          </button>
-        }
-      >
-        <p className="section-intro">
-          Actor-page uploads require review before publication.
-        </p>
-        <div className="table-list">
-          {actorMaterials.map((item) => (
-            <article key={item.id}>
-              <FolderOpen />
-              <div>
-                <strong>{item.title}</strong>
-                <small>
-                  {item.category} · {item.approvalStatus.replaceAll("_", " ")}
-                </small>
-              </div>
-              {item.externalUrl && (
-                <a href={item.externalUrl} target="_blank" rel="noreferrer">
-                  Open
-                </a>
-              )}
-            </article>
-          ))}
-          {!actorMaterials.length && (
-            <EmptyState
-              title="No actor-page media"
-              detail="Add the main headshot, gallery photos, reel, and résumé here."
-            />
-          )}
-        </div>
-      </Section>
+      {!editing && mediaPanel}
       {previewing && profile && (
         <Dialog
           title="Private actor-page preview"
@@ -209,6 +212,7 @@ export function ActorPage({
       )}
       {editing && profile && (
         <ActorBuilder
+          mediaWorkspace={mediaPanel}
           profile={profile}
           materials={actorMaterials}
           studioName={data.settings.studioName}

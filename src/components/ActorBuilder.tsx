@@ -1,6 +1,6 @@
-import { useState, useRef, useLayoutEffect, type FormEvent } from "react";
+import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
 import { WritingArea } from "./WritingArea";
-import { Drawer } from "./Primitives";
+import { Drawer, Status } from "./Primitives";
 import { ActorProfilePreview } from "./ActorProfilePreview";
 import {
   readActorLayout,
@@ -9,6 +9,37 @@ import {
 } from "../domain/actorLayout";
 import { useUnsavedWorkspaceChanges } from "../hooks/useWorkspaceLocation";
 import type { StudioSnapshot as Snapshot, ActorProfile } from "../domain/model";
+const sections = [
+  {
+    id: "identity",
+    title: "Identity & headshot",
+    summary: "Name, headline and primary photo",
+  },
+  { id: "bio", title: "Biography", summary: "Your story, training and focus" },
+  {
+    id: "credits",
+    title: "Credits & experience",
+    summary: "Roles, skills and professional details",
+  },
+  {
+    id: "media",
+    title: "Media & résumé",
+    summary: "Headshots, reels and documents",
+  },
+  {
+    id: "appearance",
+    title: "Appearance",
+    summary: "Layout, accents and section order",
+  },
+  {
+    id: "privacy",
+    title: "Contact & privacy",
+    summary: "What visitors can see",
+  },
+] as const;
+type BuilderSection = (typeof sections)[number]["id"];
+type BuilderStage = "build" | "preview" | "review";
+
 type ActorPortfolioDraft = NonNullable<ActorProfile["draftContent"]>;
 import "../features/student/ActorBuilder.css";
 export function ActorBuilder({
@@ -18,6 +49,7 @@ export function ActorBuilder({
   materials,
   studioName,
   logoUrl,
+  mediaWorkspace,
 }: {
   profile: Snapshot["actorProfiles"][number];
   onClose: () => void;
@@ -30,6 +62,7 @@ export function ActorBuilder({
   materials: Snapshot["materials"];
   studioName: string;
   logoUrl?: string;
+  mediaWorkspace?: ReactNode;
 }) {
   const [name, setName] = useState(profile.displayName);
   const [bio, setBio] = useState(profile.bio);
@@ -55,22 +88,43 @@ export function ActorBuilder({
     primaryHeadshotMaterialId:
       profile.draftContent?.primaryHeadshotMaterialId || "",
   });
-  const [editorView, setEditorView] = useState<"edit" | "preview">("edit");
+  const [stage, setStage] = useState<BuilderStage>("build");
+  const [selected, setSelected] = useState<BuilderSection | null>(null);
+  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const layout = useRef<HTMLDivElement>(null);
-  const editScroll = useRef(0);
-  useLayoutEffect(() => {
-    if (layout.current)
-      layout.current.scrollTop =
-        editorView === "preview" ? 0 : editScroll.current;
-  }, [editorView]);
-  const [viewport, setViewport] = useState<"desktop" | "mobile">("desktop"),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const form = useRef<HTMLFormElement>(null);
+  const saving = useRef(false);
   const initial = useRef(JSON.stringify({ name, bio, portfolio }));
   const changed = initial.current !== JSON.stringify({ name, bio, portfolio });
   const confirmDiscard = useUnsavedWorkspaceChanges(changed);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusWorkspace = useRef(false);
+  const selectedSection = sections.find(({ id }) => id === selected);
+  const selectedHeadshot = materials.find(
+    ({ id }) => id === portfolio.primaryHeadshotMaterialId,
+  );
+  const draftStatus = profile.draftStatus ?? profile.status;
+  useLayoutEffect(() => {
+    if (!focusWorkspace.current) return;
+    if (layout.current) layout.current.scrollTop = 0;
+    heading.current?.focus({ preventScroll: true });
+    focusWorkspace.current = false;
+  }, [stage, selected]);
+
+  const chooseStage = (next: BuilderStage) => {
+    if (saving.current || next === stage) return;
+    focusWorkspace.current = true;
+    setStage(next);
+  };
+  const chooseSection = (id: BuilderSection | null) => {
+    if (selected === id) return;
+    focusWorkspace.current = true;
+    setSelected(id);
+  };
   const close = () => {
-    if (!busy && confirmDiscard()) onClose();
+    if (!saving.current && confirmDiscard()) onClose();
   };
   const move = (id: ActorSectionId, to: number) =>
     setPortfolio((p) => ({
@@ -80,401 +134,633 @@ export function ActorBuilder({
         sections: moveActorSection(p.presentation.sections, id, to),
       },
     }));
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    if (busy) return;
+  const save = async (submit: boolean) => {
+    if (saving.current) return;
+    const invalid = form.current?.querySelector<
+      HTMLInputElement | HTMLTextAreaElement
+    >("input:invalid, textarea:invalid, select:invalid");
+    if (invalid || !name.trim() || !bio.trim()) {
+      const section = invalid?.closest<HTMLElement>("[data-actor-section]")
+        ?.dataset.actorSection as BuilderSection | undefined;
+      chooseSection(section ?? (!name.trim() ? "identity" : "bio"));
+      chooseStage("build");
+      setError(
+        invalid?.validationMessage ||
+          "Enter a display name and biography before saving.",
+      );
+      return;
+    }
+    saving.current = true;
     setBusy(true);
     setError("");
     try {
-      const submitter = (event.nativeEvent as SubmitEvent).submitter;
-      await onSave(
-        name,
-        bio,
-        portfolio,
-        submitter?.getAttribute("value") === "review",
-      );
+      await onSave(name, bio, portfolio, submit);
       initial.current = JSON.stringify({ name, bio, portfolio });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Draft could not be saved.");
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
+
   return (
     <Drawer
-      title="Build actor page"
+      title="My Actor Page"
       className="actor-builder-dialog"
       onClose={close}
     >
       <div
-        ref={layout}
         className="actor-builder-layout"
-        data-editor-view={editorView}
+        ref={layout}
+        data-editor-view={stage}
       >
-        <nav
-          className="actor-builder-mobile-tabs"
-          aria-label="Actor builder view"
-        >
-          <button
-            type="button"
-            aria-pressed={editorView === "edit"}
-            onClick={() => setEditorView("edit")}
-          >
-            Edit content
-          </button>
-          <button
-            type="button"
-            aria-pressed={editorView === "preview"}
-            onClick={() => {
-              if (editorView === "preview") return;
-              editScroll.current = layout.current?.scrollTop ?? 0;
-              setEditorView("preview");
-            }}
-          >
-            Preview page
-          </button>
-        </nav>
-        <form className="workflow-form" onSubmit={(e) => void save(e)}>
-          {error && (
-            <p role="alert" className="full form-error">
-              {error}
-            </p>
-          )}
-          <label className="full">
-            Layout
-            <select
-              value={portfolio.presentation.layout}
-              onChange={(e) =>
-                setPortfolio({
-                  ...portfolio,
-                  presentation: {
-                    ...portfolio.presentation,
-                    layout: e.target.value as "classic" | "spotlight",
-                  },
-                })
-              }
+        <nav className="actor-builder-stages" aria-label="Actor builder stage">
+          {(["build", "preview", "review"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              aria-current={stage === item ? "step" : undefined}
+              disabled={busy}
+              onClick={() => chooseStage(item)}
             >
-              <option value="classic">Classic</option>
-              <option value="spotlight">Spotlight</option>
-            </select>
-          </label>
-          <fieldset className="full actor-section-order">
-            <legend>Page sections</legend>
-            <p>
-              Identity and studio attribution stay fixed. Only approved, public
-              media appears in the preview.
-            </p>
-            {portfolio.presentation.sections.map((id, index) => (
-              <div
+              {item === "build"
+                ? "Build"
+                : item === "preview"
+                  ? "Preview"
+                  : "Review"}
+            </button>
+          ))}
+          <Status>
+            {draftStatus === "review_requested"
+              ? "In review"
+              : draftStatus.replaceAll("_", " ")}
+          </Status>
+        </nav>
+        {error && (
+          <p role="alert" className="actor-builder-error">
+            {error}
+          </p>
+        )}
+        <div className="actor-build-shell" hidden={stage !== "build"}>
+          <nav
+            className="actor-builder-sections"
+            aria-label="Build your page"
+            data-has-selection={!!selected}
+          >
+            <h2
+              ref={!selected && stage === "build" ? heading : undefined}
+              tabIndex={-1}
+            >
+              Build your page
+            </h2>
+            {sections.map(({ id, title, summary }) => (
+              <button
                 key={id}
-                draggable
-                onDragStart={(e) =>
-                  e.dataTransfer.setData("application/x-actor-section", id)
-                }
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const from = e.dataTransfer.getData(
-                    "application/x-actor-section",
-                  ) as ActorSectionId;
-                  if (portfolio.presentation.sections.includes(from))
-                    move(from, index);
-                }}
+                type="button"
+                aria-pressed={selected === id}
+                disabled={busy}
+                onClick={() => chooseSection(id)}
               >
-                <strong>{id}</strong>
+                <strong>{title}</strong>
+                <span>{summary}</span>
+              </button>
+            ))}
+          </nav>
+          {!selected && (
+            <aside
+              className="actor-builder-overview-preview"
+              aria-label="Private draft summary"
+            >
+              <h2>Draft preview</h2>
+              <strong>{name || "Display name"}</strong>
+              {portfolio.headline && <span>{portfolio.headline}</span>}
+              <p>{bio || "Add a biography to introduce your work."}</p>
+              <button type="button" onClick={() => chooseStage("preview")}>
+                Open full preview
+              </button>
+            </aside>
+          )}
+          <section className="actor-builder-workspace" hidden={!selected}>
+            <div className="actor-builder-section-heading">
+              <button type="button" onClick={() => chooseSection(null)}>
+                All sections
+              </button>
+              <h2
+                ref={selected && stage === "build" ? heading : undefined}
+                tabIndex={-1}
+              >
+                {selectedSection?.title}
+              </h2>
+            </div>
+            <form
+              ref={form}
+              className="workflow-form"
+              noValidate
+              onSubmit={(event) => event.preventDefault()}
+            >
+              <div
+                className="actor-builder-fields"
+                data-actor-section="identity"
+                hidden={selected !== "identity"}
+              >
+                <label className="full">
+                  Display name
+                  <input
+                    required
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </label>
+                <label className="full">
+                  Short header label
+                  <input
+                    value={portfolio.profileLabel}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        profileLabel: event.target.value,
+                      })
+                    }
+                    maxLength={80}
+                    placeholder="Optional — e.g. Actor · Voice artist"
+                  />
+                  <small>Leave blank to show no label above your name.</small>
+                </label>
+                <label className="full">
+                  Professional headline
+                  <input
+                    value={portfolio.headline}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        headline: event.target.value,
+                      })
+                    }
+                    placeholder="Actor · Singer · Teaching artist"
+                  />
+                </label>
+                <label>
+                  Union status
+                  <select
+                    value={portfolio.unionStatus}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        unionStatus: event.target.value,
+                      })
+                    }
+                  >
+                    <option>Non-union</option>
+                    <option>SAG-AFTRA Eligible</option>
+                    <option>SAG-AFTRA</option>
+                    <option>AEA Candidate</option>
+                    <option>AEA</option>
+                    <option>Other</option>
+                  </select>
+                </label>
+                <label className="full">
+                  Main headshot
+                  <select
+                    value={portfolio.primaryHeadshotMaterialId}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        primaryHeadshotMaterialId: event.target.value,
+                      })
+                    }
+                  >
+                    <option value="">Use first approved headshot</option>
+                    {materials
+                      .filter(
+                        (m) =>
+                          m.approvalStatus === "approved" &&
+                          m.publicEmbed &&
+                          (m.mediaKind === "image" ||
+                            m.mimeType?.startsWith("image/")),
+                      )
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                  </select>
+                  <small>
+                    All other approved photos appear in the gallery.
+                  </small>
+                </label>
+              </div>
+              <div
+                className="actor-builder-fields"
+                data-actor-section="bio"
+                hidden={selected !== "bio"}
+              >
+                <label className="full">
+                  Bio
+                  <WritingArea
+                    writingSize="long"
+                    required
+                    value={bio}
+                    onChange={(event) => setBio(event.target.value)}
+                  />
+                </label>
+              </div>
+              <div
+                className="actor-builder-fields"
+                data-actor-section="credits"
+                hidden={selected !== "credits"}
+              >
+                <label>
+                  Base location
+                  <input
+                    value={portfolio.location}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        location: event.target.value,
+                      })
+                    }
+                    placeholder="New York, NY"
+                  />
+                </label>
+                <label>
+                  Playing age
+                  <input
+                    value={portfolio.playingAge}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        playingAge: event.target.value,
+                      })
+                    }
+                    placeholder="18–25"
+                  />
+                </label>
+                <label>
+                  Height
+                  <input
+                    value={portfolio.height}
+                    onChange={(event) =>
+                      setPortfolio({ ...portfolio, height: event.target.value })
+                    }
+                    placeholder={`5' 8\"`}
+                  />
+                </label>
+                <label>
+                  Eye color
+                  <input
+                    value={portfolio.eyeColor}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        eyeColor: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Hair color
+                  <input
+                    value={portfolio.hairColor}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        hairColor: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Representation
+                  <input
+                    value={portfolio.representation}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        representation: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="full">
+                  Résumé / credits
+                  <WritingArea
+                    writingSize="long"
+                    value={portfolio.credits}
+                    onChange={(e) =>
+                      setPortfolio({ ...portfolio, credits: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="full">
+                  Skills
+                  <WritingArea
+                    value={portfolio.skills}
+                    onChange={(e) =>
+                      setPortfolio({ ...portfolio, skills: e.target.value })
+                    }
+                  />
+                </label>
+              </div>
+              <div
+                className="actor-builder-fields"
+                data-actor-section="appearance"
+                hidden={selected !== "appearance"}
+              >
+                <label className="full">
+                  Layout
+                  <select
+                    value={portfolio.presentation.layout}
+                    onChange={(e) =>
+                      setPortfolio({
+                        ...portfolio,
+                        presentation: {
+                          ...portfolio.presentation,
+                          layout: e.target.value as "classic" | "spotlight",
+                        },
+                      })
+                    }
+                  >
+                    <option value="classic">Classic</option>
+                    <option value="spotlight">Spotlight</option>
+                  </select>
+                </label>
+                <fieldset className="full actor-section-order">
+                  <legend>Page sections</legend>
+                  <p>
+                    Identity and studio attribution stay fixed. Only approved,
+                    public media appears in the preview.
+                  </p>
+                  {portfolio.presentation.sections.map((id, index) => (
+                    <div
+                      key={id}
+                      draggable
+                      onDragStart={(e) =>
+                        e.dataTransfer.setData(
+                          "application/x-actor-section",
+                          id,
+                        )
+                      }
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const from = e.dataTransfer.getData(
+                          "application/x-actor-section",
+                        ) as ActorSectionId;
+                        if (portfolio.presentation.sections.includes(from))
+                          move(from, index);
+                      }}
+                    >
+                      <strong>{id}</strong>
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        aria-label={`Move ${id} up`}
+                        onClick={() => move(id, index - 1)}
+                      >
+                        Move up
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === 4}
+                        aria-label={`Move ${id} down`}
+                        onClick={() => move(id, index + 1)}
+                      >
+                        Move down
+                      </button>
+                    </div>
+                  ))}
+                </fieldset>
+                <label>
+                  Personal accent color
+                  <input
+                    type="color"
+                    value={portfolio.accentColor}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        accentColor: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <div
+                className="actor-builder-fields"
+                data-actor-section="privacy"
+                hidden={selected !== "privacy"}
+              >
+                <label className="full">
+                  Professional website
+                  <input
+                    type="url"
+                    value={portfolio.website}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        website: event.target.value,
+                      })
+                    }
+                    placeholder="https://…"
+                  />
+                </label>
+                <label>
+                  Public email
+                  <input
+                    type="email"
+                    value={portfolio.contactEmail}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        contactEmail: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  Public phone
+                  <input
+                    type="tel"
+                    value={portfolio.contactPhone}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        contactPhone: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={portfolio.showEmail}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        showEmail: event.target.checked,
+                      })
+                    }
+                  />
+                  Show Email button
+                </label>
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={portfolio.showPhone}
+                    onChange={(event) =>
+                      setPortfolio({
+                        ...portfolio,
+                        showPhone: event.target.checked,
+                      })
+                    }
+                  />
+                  Show Call button
+                </label>
+              </div>
+            </form>
+            {selected === "media" && mediaWorkspace}
+          </section>
+        </div>
+        {stage === "preview" && (
+          <>
+            <div className="actor-stage-heading">
+              <button type="button" onClick={() => chooseStage("build")}>
+                Back to Build
+              </button>
+              <h2 ref={heading} tabIndex={-1}>
+                Draft preview
+              </h2>
+            </div>
+            <aside className="actor-builder-preview">
+              <div className="form-actions actor-builder-viewport-controls">
                 <button
                   type="button"
-                  disabled={index === 0}
-                  aria-label={`Move ${id} up`}
-                  onClick={() => move(id, index - 1)}
+                  aria-pressed={viewport === "desktop"}
+                  onClick={() => setViewport("desktop")}
                 >
-                  Move up
+                  Desktop preview
                 </button>
                 <button
                   type="button"
-                  disabled={index === 4}
-                  aria-label={`Move ${id} down`}
-                  onClick={() => move(id, index + 1)}
+                  aria-pressed={viewport === "mobile"}
+                  onClick={() => setViewport("mobile")}
                 >
-                  Move down
+                  Mobile preview
                 </button>
               </div>
-            ))}
-          </fieldset>
-          <h3 className="full actor-form-section">Identity</h3>
-          <label className="full">
-            Display name
-            <input
-              required
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </label>
-          <label className="full">
-            Short header label
-            <input
-              value={portfolio.profileLabel}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, profileLabel: event.target.value })
-              }
-              maxLength={80}
-              placeholder="Optional — e.g. Actor · Voice artist"
-            />
-            <small>Leave blank to show no label above your name.</small>
-          </label>
-          <label className="full">
-            Professional headline
-            <input
-              value={portfolio.headline}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, headline: event.target.value })
-              }
-              placeholder="Actor · Singer · Teaching artist"
-            />
-          </label>
-          <label>
-            Union status
-            <select
-              value={portfolio.unionStatus}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, unionStatus: event.target.value })
-              }
-            >
-              <option>Non-union</option>
-              <option>SAG-AFTRA Eligible</option>
-              <option>SAG-AFTRA</option>
-              <option>AEA Candidate</option>
-              <option>AEA</option>
-              <option>Other</option>
-            </select>
-          </label>
-          <h3 className="full actor-form-section">Professional details</h3>
-          <label>
-            Base location
-            <input
-              value={portfolio.location}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, location: event.target.value })
-              }
-              placeholder="New York, NY"
-            />
-          </label>
-          <label>
-            Playing age
-            <input
-              value={portfolio.playingAge}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, playingAge: event.target.value })
-              }
-              placeholder="18–25"
-            />
-          </label>
-          <label>
-            Height
-            <input
-              value={portfolio.height}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, height: event.target.value })
-              }
-              placeholder={`5' 8\"`}
-            />
-          </label>
-          <label>
-            Eye color
-            <input
-              value={portfolio.eyeColor}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, eyeColor: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            Hair color
-            <input
-              value={portfolio.hairColor}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, hairColor: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            Representation
-            <input
-              value={portfolio.representation}
-              onChange={(event) =>
-                setPortfolio({
-                  ...portfolio,
-                  representation: event.target.value,
-                })
-              }
-            />
-          </label>
-          <label>
-            Personal accent color
-            <input
-              type="color"
-              value={portfolio.accentColor}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, accentColor: event.target.value })
-              }
-            />
-          </label>
-          <label className="full">
-            Professional website
-            <input
-              type="url"
-              value={portfolio.website}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, website: event.target.value })
-              }
-              placeholder="https://…"
-            />
-          </label>
-          <h3 className="full actor-form-section">Public contact</h3>
-          <label>
-            Public email
-            <input
-              type="email"
-              value={portfolio.contactEmail}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, contactEmail: event.target.value })
-              }
-            />
-          </label>
-          <label>
-            Public phone
-            <input
-              type="tel"
-              value={portfolio.contactPhone}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, contactPhone: event.target.value })
-              }
-            />
-          </label>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={portfolio.showEmail}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, showEmail: event.target.checked })
-              }
-            />
-            Show Email button
-          </label>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={portfolio.showPhone}
-              onChange={(event) =>
-                setPortfolio({ ...portfolio, showPhone: event.target.checked })
-              }
-            />
-            Show Call button
-          </label>
-          <label className="full">
-            Main headshot
-            <select
-              value={portfolio.primaryHeadshotMaterialId}
-              onChange={(event) =>
-                setPortfolio({
-                  ...portfolio,
-                  primaryHeadshotMaterialId: event.target.value,
-                })
-              }
-            >
-              <option value="">Use first approved headshot</option>
-              {materials
-                .filter(
-                  (m) =>
-                    m.approvalStatus === "approved" &&
-                    m.publicEmbed &&
-                    (m.mediaKind === "image" ||
-                      m.mimeType?.startsWith("image/")),
-                )
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title}
-                  </option>
-                ))}
-            </select>
-            <small>All other approved photos appear in the gallery.</small>
-          </label>
-          <h3 className="full actor-form-section">Biography & review</h3>
-          <label className="full">
-            Bio
-            <WritingArea
-              writingSize="long"
-              required
-              value={bio}
-              onChange={(event) => setBio(event.target.value)}
-            />
-          </label>
-          <p className="full">
-            Your coach must approve changes before publication.
-          </p>
-          <label className="full">
-            Résumé / credits
-            <WritingArea
-              writingSize="long"
-              value={portfolio.credits}
-              onChange={(e) =>
-                setPortfolio({ ...portfolio, credits: e.target.value })
-              }
-            />
-          </label>
-          <label className="full">
-            Skills
-            <WritingArea
-              value={portfolio.skills}
-              onChange={(e) =>
-                setPortfolio({ ...portfolio, skills: e.target.value })
-              }
-            />
-          </label>
-          <div className="form-actions">
-            <button type="button" disabled={busy} onClick={close}>
-              Cancel
+              <div className={`actor-builder-viewport ${viewport}`}>
+                <ActorProfilePreview
+                  profile={{
+                    ...profile,
+                    displayName: name,
+                    bio,
+                    draftContent: portfolio,
+                  }}
+                  materials={materials}
+                  studioName={studioName}
+                  logoUrl={logoUrl}
+                />
+              </div>
+            </aside>
+          </>
+        )}
+        {stage === "review" && (
+          <section
+            className="actor-builder-review"
+            aria-labelledby="actor-review-title"
+          >
+            <button type="button" onClick={() => chooseStage("build")}>
+              Back to Build
             </button>
-            <button className="primary" disabled={busy} aria-busy={busy}>
-              {busy ? "Saving…" : "Save draft"}
-            </button>
-            <button type="submit" value="review" disabled={busy}>
+            <h2 id="actor-review-title" ref={heading} tabIndex={-1}>
+              Review your Actor Page
+            </h2>
+            <dl>
+              <div>
+                <dt>Display name</dt>
+                <dd>{name || "Missing"}</dd>
+              </div>
+              <div>
+                <dt>Headshot</dt>
+                <dd>
+                  {selectedHeadshot?.title ||
+                    "First approved headshot, if available"}
+                </dd>
+              </div>
+              <div>
+                <dt>Biography</dt>
+                <dd className="actor-review-writing">{bio || "Missing"}</dd>
+              </div>
+              <div>
+                <dt>Credits</dt>
+                <dd className="actor-review-writing">
+                  {portfolio.credits || "None entered"}
+                </dd>
+              </div>
+              <div>
+                <dt>Public contact requested</dt>
+                <dd>
+                  {[
+                    portfolio.showEmail && portfolio.contactEmail,
+                    portfolio.showPhone && portfolio.contactPhone,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "None"}
+                </dd>
+              </div>
+            </dl>
+            <p>
+              Your coach reviews the page and any media or consent requirements
+              before publication.
+            </p>
+            {profile.publishedRevisionId && (
+              <p>
+                The current public revision stays live while this draft is in
+                review.
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+      <footer className="actor-builder-actions">
+        <span role="status">
+          {busy
+            ? "Saving…"
+            : changed
+              ? "Unsaved changes"
+              : "No unsaved changes"}
+        </span>
+        <div className="form-actions">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void save(false)}
+          >
+            Save draft
+          </button>
+          {stage === "review" ? (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => void save(true)}
+            >
               Submit for coach review
             </button>
-          </div>
-        </form>
-        <aside className="actor-builder-preview">
-          <div className="form-actions actor-builder-viewport-controls">
+          ) : (
             <button
               type="button"
-              aria-pressed={viewport === "desktop"}
-              onClick={() => setViewport("desktop")}
+              className="primary"
+              disabled={busy}
+              onClick={() =>
+                chooseStage(stage === "build" ? "preview" : "review")
+              }
             >
-              Desktop preview
+              {stage === "build" ? "Preview page" : "Review submission"}
             </button>
-            <button
-              type="button"
-              aria-pressed={viewport === "mobile"}
-              onClick={() => setViewport("mobile")}
-            >
-              Mobile preview
-            </button>
-          </div>
-          <div className={`actor-builder-viewport ${viewport}`}>
-            <ActorProfilePreview
-              profile={{
-                ...profile,
-                displayName: name,
-                bio,
-                draftContent: portfolio,
-              }}
-              materials={materials}
-              studioName={studioName}
-              logoUrl={logoUrl}
-            />
-          </div>
-        </aside>
-      </div>
+          )}
+        </div>
+      </footer>
     </Drawer>
   );
 }

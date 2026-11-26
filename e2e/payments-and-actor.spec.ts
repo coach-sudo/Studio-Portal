@@ -73,7 +73,13 @@ test("@journey @a11y Journey 09: student submits an actor edit, coach publishes 
   const student = await openAs(browser, "student");
   await student.page.goto("/portal/actor-page");
   await student.page.getByRole("button", { name: "Edit" }).click();
+  await student.page
+    .getByRole("button", { name: /^Identity & headshot/ })
+    .click();
   await student.page.getByLabel("Display name").fill(updatedName);
+  await student.page
+    .getByRole("button", { name: "Review", exact: true })
+    .click();
   await student.page
     .getByRole("button", { name: "Submit for coach review", exact: true })
     .click();

@@ -468,10 +468,16 @@ describe("50 start-to-finish studio workflows", () => {
       renderApp("/portal/actor-page");
       await user.click(await screen.findByRole("button", { name: "Edit" }));
       const dialog = screen.getByRole("dialog");
+      await user.click(
+        within(dialog).getByRole("button", { name: /^Biography/ }),
+      );
       await user.clear(within(dialog).getByLabelText("Bio"));
       await user.type(
         within(dialog).getByLabelText("Bio"),
         "New actor biography.",
+      );
+      await user.click(
+        within(dialog).getByRole("button", { name: /^Review$/ }),
       );
       await user.click(
         within(dialog).getByRole("button", { name: "Submit for coach review" }),

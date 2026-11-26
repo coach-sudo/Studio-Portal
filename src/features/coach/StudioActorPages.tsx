@@ -11,11 +11,13 @@ import {
 import { ActorProfilePreview } from "../../components/ActorProfilePreview";
 import type { ActorProfile } from "../../domain/model";
 import { studioCommand } from "../../data/bookingCommands";
-import type { ActorProfileStatus, StudioSnapshot } from "../../domain/model";
+import type { StudioSnapshot } from "../../domain/model";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { studentName } from "./StudioOperations.shared";
+
+type ReviewIntent = "approved" | "published" | "request_changes" | "unpublish";
 
 export function ActorPagesView({
   data,
@@ -30,14 +32,10 @@ export function ActorPagesView({
     [notice, setNotice] = useState(""),
     [review, setReview] = useState<{
       profile: ActorProfile;
-      status: ActorProfileStatus;
+      status: ReviewIntent;
     }>(),
     [busy, setBusy] = useState(false);
-  const change = async (
-    id: string,
-    status: ActorProfileStatus,
-    version: number,
-  ) => {
+  const change = async (id: string, status: ReviewIntent, version: number) => {
     if (busy) return;
     setBusy(true);
     const profile = data.actorProfiles.find((item) => item.id === id)!;
@@ -45,7 +43,15 @@ export function ActorPagesView({
       if (isDemo)
         store.transact((draft) => {
           const item = draft.actorProfiles.find((i) => i.id === id)!;
-          item.status = status;
+          if (status === "request_changes") {
+            item.draftStatus = "changes_requested";
+            if (item.status !== "published") item.status = "changes_requested";
+          } else if (status === "unpublish") {
+            item.status = "changes_requested";
+            item.draftStatus = "changes_requested";
+          } else {
+            item.status = status;
+          }
           item.version += 1;
           item.updatedAt = new Date().toISOString();
         });
@@ -59,7 +65,13 @@ export function ActorPagesView({
         });
         await invalidateStudioDomains(queryClient, ["actorProfiles"]);
       }
-      setNotice(`Actor page marked ${status.replaceAll("_", " ")}.`);
+      setNotice(
+        status === "request_changes"
+          ? "Draft returned for changes."
+          : status === "unpublish"
+            ? "Actor Page unpublished."
+            : `Actor page marked ${status}.`,
+      );
       setReview(undefined);
     } catch (reason) {
       setNotice(
@@ -115,6 +127,17 @@ export function ActorPagesView({
                 Review & publish
               </button>
             )}
+            {["review_requested", "approved"].includes(
+              profile.draftStatus || profile.status,
+            ) && (
+              <button
+                onClick={() =>
+                  setReview({ profile, status: "request_changes" })
+                }
+              >
+                Request changes
+              </button>
+            )}
             {profile.status === "published" && (
               <>
                 <a
@@ -126,9 +149,7 @@ export function ActorPagesView({
                   View live page
                 </a>
                 <button
-                  onClick={() =>
-                    setReview({ profile, status: "changes_requested" })
-                  }
+                  onClick={() => setReview({ profile, status: "unpublish" })}
                 >
                   Unpublish
                 </button>
@@ -150,7 +171,9 @@ export function ActorPagesView({
               ? "Publish reviewed revision"
               : review.status === "approved"
                 ? "Approve draft"
-                : "Unpublish Actor Page"
+                : review.status === "request_changes"
+                  ? "Request draft changes"
+                  : "Unpublish Actor Page"
           }
           onClose={() => !busy && setReview(undefined)}
         >
@@ -159,7 +182,9 @@ export function ActorPagesView({
               ? "The approved content and approved media below will replace the public revision."
               : review.status === "approved"
                 ? "Approval records this draft version. Publication remains a separate action."
-                : "The public URL becomes unavailable. Revisions and authored content remain in history."}
+                : review.status === "request_changes"
+                  ? "Return this draft to the actor. Any current public revision stays live."
+                  : "The public URL becomes unavailable. Revisions and authored content remain in history."}
           </p>
           <ActorProfilePreview
             profile={review.profile}
@@ -196,7 +221,9 @@ export function ActorPagesView({
                   ? "Confirm publication"
                   : review.status === "approved"
                     ? "Confirm approval"
-                    : "Confirm unpublish"}
+                    : review.status === "request_changes"
+                      ? "Confirm changes request"
+                      : "Confirm unpublish"}
             </button>
           </div>
         </Dialog>

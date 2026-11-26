@@ -1,52 +1,198 @@
-.workflow-drawer:has(.actor-builder-layout) {
-  width: min(1440px, 98vw);
-  max-width: 98vw;
-}
 .workflow-dialog.workflow-drawer.actor-builder-dialog {
   display: flex;
   flex-direction: column;
+  width: min(1120px, 98vw);
+  max-width: 98vw;
   overflow: hidden;
+  background: var(--app-canvas);
 }
-.actor-builder-dialog > header {
+
+.actor-builder-dialog > header,
+.actor-builder-actions {
   flex: 0 0 auto;
+  background: var(--app-surface);
 }
+
 .actor-builder-dialog > .actor-builder-layout {
   min-height: 0;
   flex: 1;
   overflow: auto;
-  padding: 20px;
-  scroll-padding-block: 16px;
+  padding: clamp(12px, 2.5vw, 28px);
+  scroll-padding-block: 70px 16px;
 }
-.actor-builder-mobile-tabs {
-  display: none;
+
+.actor-builder-stages,
+.actor-builder-actions,
+.actor-stage-heading,
+.actor-builder-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
-.actor-builder-dialog .actor-builder-layout > form {
+
+.actor-builder-stages {
+  position: sticky;
+  top: -28px;
+  z-index: 4;
+  padding-block: var(--space-2);
+  background: var(--app-canvas);
+  border-bottom: 1px solid var(--app-border);
+  margin-bottom: var(--space-4);
+}
+
+.actor-builder-stages .status {
+  margin-inline-start: auto;
+}
+
+.actor-builder-stages button,
+.actor-stage-heading button,
+.actor-builder-section-heading button,
+.actor-builder-review > button,
+.actor-builder-overview-preview > button {
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius-control);
+}
+
+.actor-builder-stages button[aria-current="step"] {
+  background: var(--forest);
+  color: var(--on-forest);
+}
+
+.actor-build-shell:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.75fr) minmax(0, 1.5fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.actor-build-shell:has(.actor-builder-workspace[hidden]) {
+  grid-template-columns: minmax(0, 1.5fr) minmax(220px, 0.8fr);
+}
+
+.actor-builder-sections,
+.actor-builder-workspace,
+.actor-builder-review,
+.actor-builder-overview-preview {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 26px);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-card);
+  background: var(--app-surface);
+  color: var(--ink);
+}
+
+.actor-builder-sections {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.actor-builder-sections h2,
+.actor-stage-heading h2,
+.actor-builder-section-heading h2 {
+  margin: 0 0 var(--space-2);
+}
+
+.actor-builder-sections > button {
+  display: grid;
+  min-height: 58px;
+  justify-items: start;
+  align-content: center;
+  gap: 3px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-3);
+  text-align: start;
+}
+
+.actor-builder-overview-preview {
+  display: grid;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.actor-builder-overview-preview h2,
+.actor-builder-overview-preview p {
+  margin: 0;
+}
+
+.actor-builder-overview-preview p {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.actor-builder-sections > button span {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.actor-builder-sections > button[aria-pressed="true"] {
+  border-color: var(--forest);
+  background: var(--app-surface-soft);
+}
+
+.actor-builder-layout .actor-builder-workspace form {
   max-height: none;
   overflow: visible;
   padding: 0;
+  margin-block: var(--space-3);
+  display: block;
 }
-.actor-builder-layout {
+
+.actor-builder-fields:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
-  gap: 1.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
 }
-.actor-builder-layout > * {
-  min-width: 0;
+
+.actor-builder-actions {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-6)
+    max(var(--space-3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--app-border);
 }
-.actor-builder-preview {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  max-height: 80vh;
-  overflow: auto;
-  background: var(--app-surface);
-  color: var(--ink);
-  padding: 0.5rem;
+
+.actor-builder-dialog .actor-builder-actions .form-actions {
+  margin: 0;
+  padding: 0;
 }
+
+.actor-builder-review dl {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.actor-builder-review dl > div {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--app-border);
+  overflow-wrap: anywhere;
+}
+
+.actor-builder-review dt {
+  font-weight: var(--weight-strong);
+}
+
+.actor-builder-review dd {
+  margin: 0;
+}
+
+.actor-review-writing {
+  white-space: pre-wrap;
+}
+
+.actor-builder-error {
+  color: var(--color-danger);
+}
+
 .actor-builder-viewport.mobile {
   max-width: 390px;
   margin: auto;
 }
+
 .actor-section-order > div {
   display: flex;
   flex-wrap: wrap;
@@ -68,47 +214,34 @@
   background: var(--app-surface);
   color: var(--ink);
 }
+
 @media (max-width: 850px) {
   .workflow-dialog.workflow-drawer.actor-builder-dialog {
     width: 100%;
     max-width: 100%;
   }
-  .actor-builder-layout {
+
+  .actor-build-shell:not([hidden]),
+  .actor-build-shell:has(.actor-builder-workspace[hidden]),
+  .actor-builder-fields:not([hidden]) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .actor-builder-mobile-tabs {
-    display: flex;
-    gap: 8px;
-    position: sticky;
-    top: 0;
-    padding: 10px 0;
-    background: var(--app-surface);
-    z-index: 4;
-  }
-  .actor-builder-mobile-tabs button {
-    flex: 1;
-    min-height: 44px;
-    border-radius: 10px;
-    border: 1px solid var(--app-border);
-  }
-  .actor-builder-mobile-tabs button[aria-pressed="true"] {
-    background: var(--forest);
-    color: var(--on-forest);
-  }
-  .actor-builder-layout[data-editor-view="edit"] > .actor-builder-preview,
-  .actor-builder-layout[data-editor-view="preview"] > form {
-    display: none;
-  }
-  .actor-builder-preview {
-    position: static;
-    max-height: none;
-    overflow: visible;
-    padding: 0;
-  }
+
+  .actor-builder-sections[data-has-selection="true"],
+  .actor-builder-overview-preview,
   .actor-builder-preview > .actor-builder-viewport-controls {
     display: none;
   }
+
+  .actor-builder-stages {
+    top: -12px;
+  }
+
   .actor-builder-viewport.mobile {
     max-width: none;
+  }
+
+  .actor-builder-actions {
+    padding-inline: var(--space-3);
   }
 }

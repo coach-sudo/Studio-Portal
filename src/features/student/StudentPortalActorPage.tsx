@@ -129,7 +129,7 @@ export function ActorPage({
       <p className="section-intro">
         Upload actor-page media here. Your coach reviews it before publication.
       </p>
-      <Materials data={data} isDemo={isDemo} embedded actorOnly />
+      {!editing && <Materials data={data} isDemo={isDemo} embedded actorOnly />}
       {previewing && (
         <Drawer
           title="Private actor-page preview"
@@ -147,6 +147,9 @@ export function ActorPage({
       )}
       {editing && (
         <ActorBuilder
+          mediaWorkspace={
+            <Materials data={data} isDemo={isDemo} embedded actorOnly />
+          }
           profile={profile}
           onClose={() => setEditing(false)}
           onSave={(displayName, bio, portfolio, submit) =>

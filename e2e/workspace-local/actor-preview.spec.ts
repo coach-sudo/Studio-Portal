@@ -66,19 +66,23 @@ for (const width of widths) {
     await page.goto("/portal/actor-page?student=student-maya");
     const edit = page.getByRole("button", { name: "Edit", exact: true });
     await edit.press("Enter");
-    const builder = page.getByRole("dialog", { name: "Build actor page" });
+    const builder = page.getByRole("dialog", { name: "My Actor Page" });
     const mobile = width <= 850;
+    if ([390, 768, 1440].includes(width)) {
+      await page.screenshot({
+        path: info.outputPath(`builder-build-${width}.png`),
+        animations: "disabled",
+      });
+    }
+    await builder.getByRole("button", { name: /^Biography/ }).click();
     const bio = builder.getByRole("textbox", { name: "Bio", exact: true });
     await bio.fill("Unsent draft text must survive preview.");
     const toggle = builder.getByRole("button", {
       name: "Mobile preview",
       exact: true,
     });
-    if (mobile)
-      await builder
-        .getByRole("button", { name: "Preview page", exact: true })
-        .click();
-    else await toggle.click();
+    await builder.getByRole("button", { name: "Preview", exact: true }).click();
+    if (!mobile) await toggle.click();
 
     const preview = builder.locator(".actor-builder-preview");
     const layout = builder.locator(".actor-builder-layout");
@@ -129,7 +133,7 @@ for (const width of widths) {
         element.scrollTop = element.scrollHeight;
       });
       const back = builder.getByRole("button", {
-        name: "Edit content",
+        name: "Build",
         exact: true,
       });
       await expect(back).toBeInViewport();
@@ -140,6 +144,24 @@ for (const width of widths) {
         /mobile/,
       );
     }
+    await builder.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(
+      builder.getByRole("heading", { name: "Review your Actor Page" }),
+    ).toBeVisible();
+    await expect(
+      builder
+        .getByRole("region", { name: "Review your Actor Page" })
+        .getByText("Unsent draft text must survive preview.", {
+          exact: true,
+        }),
+    ).toBeVisible();
+    if ([390, 768, 1440].includes(width)) {
+      await page.screenshot({
+        path: info.outputPath(`builder-review-${width}.png`),
+        animations: "disabled",
+      });
+    }
+    await builder.getByRole("button", { name: "Build", exact: true }).click();
     await expect(bio).toHaveValue("Unsent draft text must survive preview.");
     const close = builder.getByRole("button", { name: "Close", exact: true });
     await expect(close).toBeInViewport();

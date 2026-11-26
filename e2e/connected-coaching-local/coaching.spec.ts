@@ -387,16 +387,15 @@ test("actor biography saves as a draft after returning from phone preview", asyn
   await page.goto("/portal/actor-page?student=student-maya");
   const edit = page.getByRole("button", { name: "Edit", exact: true });
   await edit.click();
-  const editor = page.getByRole("dialog", { name: "Build actor page" });
+  const editor = page.getByRole("dialog", { name: "My Actor Page" });
+  await editor.getByRole("button", { name: /^Biography/ }).click();
   const biography = editor.getByRole("textbox", { name: "Bio", exact: true });
   const draft = "Synthetic biography about character work and rehearsal.";
   await biography.fill(draft);
   await editor
     .getByRole("button", { name: "Preview page", exact: true })
     .click();
-  await editor
-    .getByRole("button", { name: "Edit content", exact: true })
-    .click();
+  await editor.getByRole("button", { name: "Build", exact: true }).click();
   await expect(biography).toHaveValue(draft);
   await biography.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -406,6 +405,7 @@ test("actor biography saves as a draft after returning from phone preview", asyn
   await editor.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(editor).toBeHidden();
   await edit.click();
+  await editor.getByRole("button", { name: /^Biography/ }).click();
   await expect(biography).toHaveValue(draft);
   const actor = await page.evaluate(() => {
     const snapshot = JSON.parse(
