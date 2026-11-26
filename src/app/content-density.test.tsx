@@ -116,7 +116,11 @@ describe("content disclosure and decision context", () => {
     expect(details).not.toHaveTextContent(/credit/i);
   });
   it("consolidates coach readiness and queued communications in Today at a glance", async () => {
+    const user = userEvent.setup();
     renderApp("/coach");
+    await user.click(
+      await screen.findByText("All studio queues", { exact: true }),
+    );
     const heading = await screen.findByText("Today at a glance");
     const rail = heading.closest("aside")!;
     expect(document.querySelector(".operational-counts")).toBeNull();
@@ -193,7 +197,11 @@ describe("content disclosure and decision context", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    await user.click(screen.getByRole("button", { name: "Verify" }));
+    await user.click(screen.getByText("All studio queues", { exact: true }));
+    const queue = screen
+      .getByRole("heading", { name: "Verify imported lessons" })
+      .closest("section")!;
+    await user.click(within(queue).getByRole("button", { name: "Verify" }));
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Confirming creates or links this lesson in the selected student profile.",
     );

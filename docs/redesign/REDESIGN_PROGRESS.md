@@ -66,3 +66,11 @@ Reserved for Release F. The mailing workflows, existing preferences, and holds c
 - Continue delivering prompt in-app notifications independently of email batching.
 
 Implement the batching logic, migrations, workers, and delivery settings during Release F.
+
+## Release D · Dashboard compositions
+
+The Coach dashboard uses three areas from the Adaptive Command Center direction. Up Next carries the exact lesson, prep and financial context. Today's Schedule retains lesson actions. Needs Attention displays up to three prioritized entries and links to the underlying queues.
+
+Training Home groups the next lesson, active practice, assigned resources, published feedback and permission-aware payment actions. Family Hub combines authorized schedules and work across learners. It reuses learner-scoped reads, hides restricted actions and omits the learner filter for single-student households.
+
+Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted household permission and physical-device acceptance remain part of the Release D integration gate. [Dashboard evidence](evidence/d-dashboards/)

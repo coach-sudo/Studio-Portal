@@ -1848,46 +1848,9 @@ input[type="radio"] {
   }
 }
 
-.today-focus-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: var(--app-page-gap);
-  align-items: start;
-  margin-block-end: var(--space-6);
-}
-.today-focus-grid > .section {
-  margin: 0;
-}
-.today-focus-grid .coaching-next {
-  padding: var(--space-4);
-}
-@media (max-width: 1100px) {
-  .today-focus-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 :is(.app-shell, .student-shell, .workflow-dialog)
   button:disabled:not([aria-busy="true"]) {
   color: var(--control-disabled-text);
   background: var(--control-disabled-fill);
   border-color: transparent;
-}
-
-.today-focus-grid .today-lesson-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-}
-.today-focus-grid .today-lesson-row > .row-actions {
-  grid-column: 2 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.today-focus-grid .today-lesson-row > .row-actions > button {
-  flex: 1 1 7.5rem;
-  min-width: min(7.5rem, 100%);
-  overflow-wrap: normal;
-  word-break: normal;
 }

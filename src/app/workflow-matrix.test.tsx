@@ -354,7 +354,7 @@ describe("50 start-to-finish studio workflows", () => {
     });
     it("17 keeps Today as the preparation and action queue", async () => {
       renderApp("/coach/today");
-      expect(await screen.findByText("Today’s lessons")).toBeInTheDocument();
+      expect(await screen.findByText("Today’s schedule")).toBeInTheDocument();
       expect(
         screen.getAllByLabelText(/Preparation for/i).length,
       ).toBeGreaterThan(0);

@@ -38,6 +38,7 @@ import { applyStudioBranding } from "../../lib/branding";
 import { SessionAction } from "../../components/SessionAction";
 import { portalDomains } from "./StudentPortal.shared";
 import { GuardianHome, StudentHome } from "./StudentPortalHome";
+import type { HouseholdLearner } from "./FamilyHub";
 
 const PortalClassWorkspace = lazy(() =>
   import("../classes/ClassWorkspace").then((module) => ({
@@ -117,7 +118,21 @@ export function StudentPortal({
           (s) => s.id === first.id || s.guardianEmail === first.guardianEmail,
         )
       : demoIdentity.students;
-  const available = demo ? demoContexts : authorized.data?.items || [];
+  const available = demo
+    ? demoContexts.map((learner) => {
+        const contact = store.snapshot.linkedContacts.find(
+          (entry) =>
+            entry.studentId === learner.id &&
+            entry.email.toLowerCase() === first?.guardianEmail?.toLowerCase(),
+        );
+        return {
+          ...learner,
+          canViewSchedule: contact?.canViewSchedule ?? true,
+          canViewWork: contact?.canViewWork ?? true,
+          canViewFinance: contact?.canViewFinance ?? Boolean(learner.isMinor),
+        };
+      })
+    : authorized.data?.items || [];
   const selected = requested || previous.current || available[0]?.id;
   const access = demo ? undefined : authorized.data?.selected;
   const contexts =
@@ -140,6 +155,8 @@ export function StudentPortal({
           (p) => {
             const next = new URLSearchParams(p);
             next.set("student", selected);
+            if (role === "guardian" && contexts.length > 1)
+              next.set("household", "all");
             return next;
           },
           { replace: true },
@@ -149,6 +166,8 @@ export function StudentPortal({
     selected,
     permitted,
     requested,
+    role,
+    contexts.length,
     setParams,
     authorized.isFetching,
     authorized.identity,
@@ -202,11 +221,16 @@ function PortalWorkspace({
 }: {
   role: Extract<Role, "student" | "guardian">;
   studentId: string;
-  contexts: (Pick<PortalContext, "id" | "fullName" | "preferredName"> &
-    Partial<Pick<PortalContext, "canViewFinance">>)[];
+  contexts: HouseholdLearner[];
   access?: PortalContext;
 }) {
   const location = useLocation();
+  const homeParams = new URLSearchParams(location.search);
+  const multiLearnerHome =
+    role === "guardian" &&
+    contexts.length > 1 &&
+    (homeParams.get("household") === "all" || !homeParams.has("student")) &&
+    /^\/portal\/?$/.test(location.pathname);
   const {
     data: routeData,
     isLoading,
@@ -225,6 +249,8 @@ function PortalWorkspace({
   const portalPath = (to: string) => {
     const p = new URLSearchParams();
     p.set("student", studentId);
+    if (role === "guardian" && contexts.length > 1 && !to)
+      p.set("household", "all");
     return base + (to ? "/" + to : "") + "?" + p;
   };
   const [searchOpen, setSearchOpen] = useState(false);
@@ -273,14 +299,24 @@ function PortalWorkspace({
           (contact) => contact.id === data.currentLinkedContactId,
         )
       : undefined;
+  const demoLearner = isDemo
+    ? contexts.find((entry) => entry.id === studentId)
+    : undefined;
   const guardianFinance =
     access?.canViewFinance ??
     linkedAccess?.canViewFinance ??
+    demoLearner?.canViewFinance ??
     (isDemo && Boolean(person?.isMinor));
   const guardianSchedule =
-    access?.canViewSchedule ?? linkedAccess?.canViewSchedule ?? isDemo;
+    access?.canViewSchedule ??
+    linkedAccess?.canViewSchedule ??
+    demoLearner?.canViewSchedule ??
+    isDemo;
   const guardianWork =
-    access?.canViewWork ?? linkedAccess?.canViewWork ?? isDemo;
+    access?.canViewWork ??
+    linkedAccess?.canViewWork ??
+    demoLearner?.canViewWork ??
+    isDemo;
   const guardianProfile =
     access?.canManageProfile ?? linkedAccess?.canManageProfile ?? isDemo;
   const guardianManageLessons =
@@ -389,7 +425,7 @@ function PortalWorkspace({
       <main id="portal-main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
         <div className="workspace-student-context">
-          {role === "guardian" && contexts.length > 1 && (
+          {role === "guardian" && contexts.length > 1 && !multiLearnerHome && (
             <label>
               Student
               <select
@@ -426,7 +462,7 @@ function PortalWorkspace({
             Live charges remain in preview until Stripe is connected.
           </div>
         )}
-        {role === "guardian" && (
+        {role === "guardian" && !multiLearnerHome && (
           <section
             className="guardian-context guardian-context-shell"
             aria-label="Household context"
@@ -465,6 +501,7 @@ function PortalWorkspace({
                     canViewWork={guardianWork}
                     canViewSchedule={guardianSchedule}
                     canViewFinance={guardianFinance}
+                    learners={contexts}
                   />
                 ) : (
                   <StudentHome data={data} base={base} isDemo={isDemo} />
