@@ -36,7 +36,7 @@ if (!localStorage.getItem("stage-story-studio-core-v2")) {
   );
 }
 installWorkspaceHistoryGuard();
-function GuardianFixture({ children }: { children: ReactNode }) {
+export function GuardianFixture({ children }: { children: ReactNode }) {
   const { transact } = useStudioStore();
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {

@@ -239,10 +239,25 @@ export function ActorPageContent({
     : legacySections;
   return (
     <main
-      className={`actor-public actor-layout-${layout.layout}${preview ? " actor-render-preview" : ""}`}
+      className={`actor-public actor-layout-${layout.layout} ${preview ? "actor-render-preview" : "actor-portfolio"}`}
     >
       <header className="actor-public-kicker">
-        <span>{actor.displayName} · Actor</span>
+        {preview ? (
+          <span>{actor.displayName} · Actor</span>
+        ) : (
+          <>
+            <span className="actor-portfolio-studio">{actor.studio.name}</span>
+            {sections.length > 0 && (
+              <nav aria-label="Portfolio sections">
+                {sections.map(({ key, title }) => (
+                  <a key={key} href={`#portfolio-${key}`}>
+                    {title}
+                  </a>
+                ))}
+              </nav>
+            )}
+          </>
+        )}
       </header>
       <article
         className={`actor-public-hero ${headshot ? "" : "actor-public-hero-sparse"}`}
@@ -341,13 +356,13 @@ export function ActorPageContent({
           )}
         </div>
       </article>
-      {sections.map((section, index) => (
+      {sections.map((section) => (
         <section
           key={section.key}
+          id={preview ? undefined : `portfolio-${section.key}`}
           className={`actor-public-section ${section.key === "reel" ? "actor-reel-section" : ""}`}
         >
           <div className="actor-section-heading">
-            <span>{String(index + 1).padStart(2, "0")}</span>
             <h2>{section.title}</h2>
           </div>
           <div className={`actor-media-grid ${section.className}`}>

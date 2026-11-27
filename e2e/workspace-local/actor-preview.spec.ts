@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 const widths = [320, 375, 390, 428, 768, 1024, 1280, 1440];
 const portrait = "/synthetic-actor-portrait.svg";
 const actorName = "Synthetic rehearsal portfolio";
+const portraitBody =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600"><rect width="480" height="600" fill="#dac9ae"/><circle cx="240" cy="230" r="100" fill="#6f5147"/><path d="M60 600V510a180 180 0 1 1 360 0v90" fill="#264a40"/></svg>';
 
 for (const width of widths) {
   test(`private Actor Preview fits and returns to editing at ${width}px`, async ({
@@ -16,7 +18,7 @@ for (const width of widths) {
       if (url.pathname === portrait)
         return route.fulfill({
           contentType: "image/svg+xml",
-          body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600"><rect width="480" height="600" fill="#dac9ae"/><circle cx="240" cy="230" r="100" fill="#6f5147"/><path d="M60 600V510a180 180 0 1 1 360 0v90" fill="#264a40"/></svg>',
+          body: portraitBody,
         });
       return route.continue();
     });
@@ -191,3 +193,92 @@ for (const width of widths) {
     await expect(standalone).toBeHidden();
   });
 }
+
+test("public portfolio displays approved sections and links at phone, tablet and desktop widths", async ({
+  page,
+  baseURL,
+}, info) => {
+  await page.route(
+    (url) => url.origin !== baseURL,
+    (route) => route.abort(),
+  );
+  await page.route(`**${portrait}`, (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: portraitBody }),
+  );
+  await page.addInitScript(
+    ({ name, image }) => {
+      localStorage.setItem(
+        "stage-story-studio-core-v2",
+        JSON.stringify({
+          actorProfiles: [
+            {
+              id: "synthetic-published",
+              studentId: "student-maya",
+              slug: "synthetic-published",
+              displayName: name,
+              bio: "An actor developing work for stage and screen.",
+              status: "published",
+              draftContent: {
+                profileLabel: "Actor and performer",
+                credits: "Scene Study Workshop\nVoice and Text Lab",
+                contactEmail: "private@example.test",
+                showEmail: false,
+                presentation: {
+                  version: 1,
+                  layout: "classic",
+                  sections: [
+                    "biography",
+                    "credits",
+                    "headshots",
+                    "skills",
+                    "media",
+                  ],
+                },
+              },
+            },
+          ],
+          materials: [
+            {
+              id: "public-portrait",
+              studentId: "student-maya",
+              title: "Synthetic headshot",
+              category: "Headshot",
+              mediaKind: "image",
+              mimeType: "image/svg+xml",
+              approvalStatus: "approved",
+              publicEmbed: true,
+              status: "active",
+              externalUrl: image,
+            },
+          ],
+        }),
+      );
+    },
+    { name: actorName, image: baseURL + portrait },
+  );
+  await page.goto("/actors/synthetic-published");
+  await expect(
+    page.getByRole("heading", { name: actorName, exact: true }),
+  ).toBeVisible({ timeout: 10000 });
+  await expect(
+    page.getByRole("img", { name: `${actorName} headshot` }),
+  ).toBeVisible();
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  const contents = page.getByRole("navigation", { name: "Portfolio sections" });
+  await expect(contents.getByRole("link", { name: "Biography" })).toBeVisible();
+  await contents.getByRole("link", { name: "Résumé & credits" }).click();
+  await expect(page).toHaveURL(/#portfolio-credits$/);
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+    if (info.project.name === "v2-chromium")
+      await page.screenshot({
+        path: info.outputPath(`portfolio-${width}.png`),
+        fullPage: true,
+        animations: "disabled",
+      });
+  }
+});
