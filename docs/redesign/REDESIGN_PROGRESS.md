@@ -69,6 +69,8 @@ Implement the batching logic, migrations, workers, and delivery settings during 
 
 ## Release D · Dashboard compositions
 
+The owner reviewed and rejected the first Release D visual candidate. The revised Coach composition pairs a learner-led featured lesson and actionable preparation with the schedule, then limits the attention area to three priorities. Notes in Up Next resolve against the exact learner and lesson plus the signed-in coach's recovery state. The Student view features the next lesson, current material and one published feedback excerpt. The Family Hub separates the learner filter, schedule, responsibilities and permission-gated links. Real authorized profile photos occupy the featured portrait space when available. The application uses initials when a photo is absent.
+
 The Coach dashboard uses three areas from the Adaptive Command Center direction. Up Next carries the exact lesson, prep and financial context. Today's Schedule retains lesson actions. Needs Attention displays up to three prioritized entries and links to the underlying queues.
 
 Training Home groups the next lesson, active practice, assigned resources, published feedback and permission-aware payment actions. Family Hub combines authorized schedules and work across learners. It reuses learner-scoped reads, hides restricted actions and omits the learner filter for single-student households.
@@ -76,6 +78,8 @@ Training Home groups the next lesson, active practice, assigned resources, publi
 Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted household permission and physical-device acceptance remain part of the Release D integration gate. [Dashboard evidence](evidence/d-dashboards/)
 
 ## Release D · Actor Page Builder
+
+The revised Build stage gives the six workspaces distinct entry points and a private draft portrait summary. The selected workspace, section index and private preview sit alongside one another where width allows. Preview and Review retain their own actions. The public portfolio gives the biography a featured position only when the actor chooses it first, and displays credits in separate text rows.
 
 The Actor Builder moves through Build, Preview and Review. Build groups identity and headshot, biography, credits, media and résumé, appearance and contact visibility into six focused editors. The private preview keeps unsaved edits in context and has a visible return to Build. Review keeps draft saving and submission explicit. The builder reuses the released overlay, current writing area, and Actor media picker.
 

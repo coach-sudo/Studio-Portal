@@ -1,4 +1,6 @@
 import {
+  ArrowRight,
+  ChevronRight,
   CalendarDays,
   CheckSquare,
   CircleDollarSign,
@@ -59,12 +61,14 @@ function PortalRow({
   title,
   detail,
   action,
+  compact = false,
   onClick,
 }: {
   icon: typeof FileText;
   title: string;
   detail: string;
   action: string;
+  compact?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -74,9 +78,18 @@ function PortalRow({
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
       </div>
-      <button onClick={onClick}>
-        {action}
-        <span>›</span>
+      <button
+        aria-label={compact ? action + ": " + title : undefined}
+        onClick={onClick}
+      >
+        {compact ? (
+          <ChevronRight size={18} aria-hidden="true" />
+        ) : (
+          <>
+            {action}
+            <span aria-hidden="true">›</span>
+          </>
+        )}
       </button>
     </div>
   );
@@ -165,8 +178,8 @@ export function GuardianHome({
   );
 
   return (
-    <div className="student-page training-home">
-      <header className="dashboard-welcome">
+    <div className="student-page training-home family-home">
+      <header className="dashboard-welcome family-welcome">
         <div>
           <small>
             {formatStudioDate(new Date(), data.settings.timezone, {
@@ -174,11 +187,9 @@ export function GuardianHome({
             })}
           </small>
           <h1>Family Hub</h1>
-          <p>
-            {all
-              ? data.displayName
-              : data.students[0].preferredName || data.students[0].fullName}
-          </p>
+          {!all && (
+            <p>{data.students[0].preferredName || data.students[0].fullName}</p>
+          )}
         </div>
       </header>
       {multiple && (
@@ -192,8 +203,15 @@ export function GuardianHome({
           >
             All students
           </Link>
-          {all &&
-            learners.map((learner) => (
+          {learners.map((learner) => {
+            const name = learner.preferredName || learner.fullName;
+            const initials = name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0])
+              .join("");
+            return (
               <Link
                 aria-current={
                   !all && learner.id === studentId ? "page" : undefined
@@ -201,9 +219,13 @@ export function GuardianHome({
                 key={learner.id}
                 to={portalContextLink(base + "?household=student", learner.id)}
               >
-                {learner.preferredName || learner.fullName}
+                <span className="family-initials" aria-hidden="true">
+                  {initials}
+                </span>
+                {name}
               </Link>
-            ))}
+            );
+          })}
         </nav>
       )}
       {all ? (
@@ -267,13 +289,29 @@ function HomePriorities({
           <Section title="Up next">
             {lesson ? (
               <article className="training-hero">
-                <CalendarDays
-                  className="training-hero-icon"
-                  aria-hidden="true"
-                />
-                <div>
+                {student.profilePhotoUrl ? (
+                  <img
+                    className="dashboard-portrait"
+                    src={student.profilePhotoUrl}
+                    alt=""
+                  />
+                ) : (
+                  <div
+                    className="dashboard-portrait dashboard-portrait-fallback"
+                    aria-hidden="true"
+                  >
+                    {(student.preferredName || student.fullName)
+                      .trim()
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((part) => part[0])
+                      .join("")}
+                  </div>
+                )}
+                <div className="training-hero-content">
                   <h3>{lesson.topic}</h3>
-                  <p>
+                  <p className="dashboard-lesson-meta">
+                    <CalendarDays aria-hidden="true" />
                     <time dateTime={lesson.startsAt}>
                       {formatStudioDateTime(
                         lesson.startsAt,
@@ -284,21 +322,22 @@ function HomePriorities({
                   </p>
                   {script && (
                     <Link
+                      className="training-script"
                       to={portalContextLink(
                         `${base}/work?view=scripts`,
                         student.id,
                       )}
                     >
-                      Current script · {script.title}
+                      <FileText size={18} aria-hidden="true" /> {script.title}
                     </Link>
                   )}
+                  <button
+                    className="primary"
+                    onClick={() => navigate(`${base}/lessons/${lesson.id}`)}
+                  >
+                    View lesson <ArrowRight size={18} aria-hidden="true" />
+                  </button>
                 </div>
-                <button
-                  className="primary"
-                  onClick={() => navigate(`${base}/lessons/${lesson.id}`)}
-                >
-                  View lesson<span aria-hidden="true"> ›</span>
-                </button>
               </article>
             ) : (
               <EmptyState
@@ -335,6 +374,7 @@ function HomePriorities({
                         : item.status.replaceAll("_", " ")
                     }
                     action="Open practice"
+                    compact
                     onClick={() => navigate(`${base}/work#practice-${item.id}`)}
                   />
                 ))}
@@ -355,6 +395,7 @@ function HomePriorities({
             data={data}
             isDemo={isDemo}
             studentId={student.id}
+            featured
           />
         </div>
       )}

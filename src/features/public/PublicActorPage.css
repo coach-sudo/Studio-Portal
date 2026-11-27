@@ -699,13 +699,44 @@
   min-width: 0;
 }
 .actor-portfolio h1 {
-  font-family: Georgia, serif;
-  font-size: clamp(2.65rem, 6vw, 5rem);
-  line-height: 0.98;
+  max-width: 16ch;
+  font-family: var(--font-heading, Georgia), serif;
+  font-size: clamp(2.65rem, 5vw, 4.6rem);
+  line-height: 1.03;
+  overflow-wrap: anywhere;
+}
+
+.actor-public-intro > .actor-hero-biography {
+  max-width: 58ch;
+  margin-block: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actor-hero-biography::before {
+  display: block;
+  margin-bottom: 16px;
+  width: 3rem;
+  height: 2px;
+  background: var(--actor-accent, var(--gold));
+  content: "";
+}
+
+.actor-credit-list {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actor-credit-list li {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--app-border);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .actor-portfolio .actor-public-section {
-  padding-block: clamp(30px, 5vw, 64px) !important;
+  padding-block: clamp(24px, 3.5vw, 48px) !important;
   scroll-margin-block-start: 16px;
 }
 .actor-portfolio .actor-section-heading {
@@ -727,7 +758,7 @@
     gap: 32px !important;
   }
   .actor-portfolio .actor-headshot {
-    width: min(100% - 14px, 300px);
+    width: min(calc(100% - 14px), 250px);
     box-shadow: 12px 12px 0
       color-mix(in srgb, var(--actor-accent, var(--gold)), transparent 12%);
   }

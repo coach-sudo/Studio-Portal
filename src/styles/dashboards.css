@@ -6,9 +6,13 @@
   margin-block: var(--space-4);
 }
 
-.today-dashboard,
+.today-dashboard {
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+}
+
 .family-dashboard {
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
 }
 
@@ -23,22 +27,88 @@
   grid-column: 1 / -1;
 }
 
+.family-dashboard > .section:last-child {
+  grid-column: 1 / -1;
+}
+
+.family-welcome {
+  background: linear-gradient(
+    108deg,
+    var(--app-surface-soft),
+    var(--app-canvas) 78%
+  );
+  border-radius: var(--radius-card);
+  padding: clamp(16px, 4vw, 32px);
+}
+
 .today-hero {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(100px, 0.74fr) minmax(0, 1.6fr);
+  align-items: start;
   gap: var(--space-4);
 }
 
 .dashboard-portrait {
-  width: clamp(68px, 16%, 112px);
+  width: 100%;
   aspect-ratio: 3 / 4;
   border-radius: var(--radius-control);
   object-fit: cover;
 }
 
-.today-hero-content {
-  flex: 1;
+.dashboard-portrait-fallback {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(
+    158deg,
+    var(--app-surface-soft),
+    var(--app-surface) 58%,
+    var(--app-border)
+  );
+  border: 1px solid var(--app-border);
+  color: var(--ink);
+  font: 400 clamp(1.8rem, 5vw, 4.25rem) / 1 var(--font-heading);
+}
+
+.today-hero-content,
+.training-hero-content {
   min-width: 0;
+}
+
+.today-hero-content .dashboard-featured-name {
+  color: var(--ink);
+  font: 600 clamp(1.45rem, 3.2vw, 2.55rem) / 1.08 var(--font-heading);
+  margin: 0 0 var(--space-1);
+}
+
+.today-hero .today-hero-content h3 {
+  color: var(--muted);
+  font: 600 1rem / 1.4 var(--font-body);
+}
+
+.dashboard-lesson-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.dashboard-lesson-meta svg {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+}
+
+.today-featured-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.today-featured-actions button {
+  min-height: 44px;
+  justify-content: center;
 }
 
 .today-hero h3,
@@ -54,17 +124,32 @@
   margin: var(--space-2) 0;
 }
 
-.dashboard-person {
-  font-weight: 650;
+.dashboard-context {
+  display: flex;
+  align-items: start;
+  gap: var(--space-2);
+  border-inline-start: 2px solid var(--app-border);
+  border-radius: var(--radius-control);
+  background: var(--app-surface-soft);
+  padding: var(--space-2) var(--space-3);
 }
 
-.dashboard-context {
-  border-inline-start: 2px solid var(--app-border);
-  padding-inline-start: var(--space-3);
+.dashboard-context svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+}
+
+.dashboard-context strong,
+.dashboard-context a {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .today-dashboard .today-prep-checks {
-  display: flex;
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  gap: var(--space-1);
   border: 0;
   padding: 0;
   min-width: 0;
@@ -95,14 +180,33 @@
 
 .dashboard-timeline > li.featured {
   background: var(--app-surface-soft);
-  border-inline-start: 2px solid var(--forest);
+  border-radius: var(--radius-control);
 }
 
 .dashboard-timeline-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(3.7rem, auto) 0.65rem minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--space-3);
+}
+
+.dashboard-timeline-row::before {
+  content: "";
+  grid-area: 1 / 2;
+  align-self: start;
+  margin-top: 0.45em;
+  width: 0.625rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--app-border);
+}
+
+.featured .dashboard-timeline-row::before {
+  background: var(--color-success);
+}
+
+.dashboard-timeline-row > time {
+  grid-area: 1 / 1;
 }
 
 .dashboard-timeline-row > div,
@@ -153,7 +257,7 @@
 }
 
 .dashboard-welcome {
-  padding: var(--space-4) 0;
+  padding: var(--space-4) 0 var(--space-2);
 }
 
 .dashboard-welcome h1 {
@@ -175,17 +279,40 @@
 
 .training-hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
+  grid-template-columns: minmax(120px, 0.8fr) minmax(0, 2fr);
+  align-items: stretch;
   background: var(--app-surface-soft);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
 
-.training-hero-icon {
-  width: 2rem;
-  height: 2rem;
+.training-hero > .dashboard-portrait {
+  height: 100%;
+  min-height: 150px;
+  border-radius: 0;
+}
+
+.training-hero-content {
+  display: grid;
+  align-content: center;
+  gap: var(--space-2);
+  padding: clamp(14px, 3vw, 30px);
+}
+
+.training-hero-content .training-script {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--app-border);
+  text-decoration-thickness: 1px;
+}
+
+.training-hero-content button {
+  min-height: 44px;
+  width: fit-content;
+  margin-top: var(--space-2);
 }
 
 .training-work {
@@ -197,7 +324,12 @@
 
 .training-practice .portal-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  padding: var(--space-2) 0;
+  background: transparent;
 }
 
 .training-practice .portal-row > div > :is(small, strong) {
@@ -205,10 +337,32 @@
   overflow-wrap: anywhere;
 }
 
-.training-practice .portal-row > button {
-  grid-column: 2;
-  justify-self: start;
+.training-home .training-practice .portal-row > button {
+  grid-column: 3;
+  justify-self: end;
   min-height: 44px;
+  min-width: 44px;
+  width: 44px;
+  padding: var(--space-2);
+}
+
+.training-work .table-list > article {
+  border-radius: 0;
+  border-width: 0 0 1px;
+  padding-inline: 0;
+  background: transparent;
+}
+
+.training-featured-feedback blockquote {
+  margin: 0;
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--app-border);
+  font: italic 1.08rem / 1.5 var(--font-heading);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
 }
 
 .training-dashboard .portal-account-summary {
@@ -225,6 +379,7 @@
 .dashboard-learner-filter a {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--app-border);
@@ -232,6 +387,40 @@
   background: var(--app-surface);
   color: var(--ink);
   text-decoration: none;
+}
+
+.family-initials,
+.family-lesson-date {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 2.15rem;
+  min-height: 2.15rem;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background: var(--app-surface-soft);
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.family-initials {
+  border-radius: 50%;
+  font-size: 0.78rem;
+}
+
+.dashboard-timeline > .dashboard-family-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.family-lesson-date time {
+  text-align: center;
+  font-size: var(--text-meta);
+}
+
+.dashboard-family-row .button-link {
+  text-align: end;
 }
 
 .dashboard-learner-filter a[aria-current="page"] {
@@ -262,10 +451,41 @@
   }
 
   .training-hero {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(72px, 0.6fr) minmax(0, 1.5fr);
   }
 
-  .training-hero > button {
+  .training-hero > .dashboard-portrait {
+    min-height: 110px;
+  }
+
+  .today-hero {
+    grid-template-columns: minmax(56px, 0.45fr) minmax(0, 1.55fr);
+    gap: var(--space-3);
+  }
+
+  .today-hero .dashboard-portrait {
+    aspect-ratio: 1;
+  }
+
+  .today-featured-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dashboard-timeline-row {
+    grid-template-columns: minmax(3.7rem, auto) 0.65rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .dashboard-timeline-row .status {
+    grid-column: 3;
+    justify-self: start;
+  }
+
+  .training-hero-content button {
+    width: 100%;
+  }
+
+  .training-work > :first-child {
     grid-column: 1 / -1;
   }
 }

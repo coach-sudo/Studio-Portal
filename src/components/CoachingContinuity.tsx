@@ -13,11 +13,13 @@ export function PublishedFeedback({
   isDemo,
   studentId,
   lessonId,
+  featured = false,
 }: {
   data: StudioSnapshot;
   isDemo: boolean;
   studentId: string;
   lessonId?: string;
+  featured?: boolean;
 }) {
   const remote = usePaginatedStudioRows(
     {
@@ -45,18 +47,24 @@ export function PublishedFeedback({
         note.status === "published" &&
         (!lessonId || note.lessonId === lessonId),
     )
-    .slice(0, 3);
+    .slice(0, featured ? 1 : 3);
   return (
     <Section title="Published feedback">
       <div className="table-list">
         {notes.map((note) => (
-          <article key={note.id}>
+          <article
+            key={note.id}
+            className={featured ? "training-featured-feedback" : undefined}
+          >
             <div>
               <strong>{note.title}</strong>
               <small>
                 {formatStudioDate(note.updatedAt, data.settings.timezone)}
               </small>
             </div>
+            {featured && note.body.trim() && (
+              <blockquote>{note.body}</blockquote>
+            )}
             <Link
               className="button-link"
               to={recordLink(data.role, {

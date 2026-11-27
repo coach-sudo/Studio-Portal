@@ -1,4 +1,15 @@
 import { useState, useRef, useLayoutEffect, type ReactNode } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  ChevronRight,
+  Clapperboard,
+  ContactRound,
+  FileText,
+  LayoutTemplate,
+  NotebookPen,
+} from "lucide-react";
 import { WritingArea } from "./WritingArea";
 import { Drawer, Status } from "./Primitives";
 import { ActorProfilePreview } from "./ActorProfilePreview";
@@ -14,27 +25,37 @@ const sections = [
     id: "identity",
     title: "Identity & headshot",
     summary: "Name, headline and primary photo",
+    icon: Camera,
   },
-  { id: "bio", title: "Biography", summary: "Your story, training and focus" },
+  {
+    id: "bio",
+    title: "Biography",
+    summary: "Your story, training and focus",
+    icon: NotebookPen,
+  },
   {
     id: "credits",
     title: "Credits & experience",
     summary: "Roles, skills and professional details",
+    icon: Clapperboard,
   },
   {
     id: "media",
     title: "Media & résumé",
     summary: "Headshots, reels and documents",
+    icon: FileText,
   },
   {
     id: "appearance",
     title: "Appearance",
     summary: "Layout, accents and section order",
+    icon: LayoutTemplate,
   },
   {
     id: "privacy",
     title: "Contact & privacy",
     summary: "What visitors can see",
+    icon: ContactRound,
   },
 ] as const;
 type BuilderSection = (typeof sections)[number]["id"];
@@ -105,6 +126,20 @@ export function ActorBuilder({
   const selectedHeadshot = materials.find(
     ({ id }) => id === portfolio.primaryHeadshotMaterialId,
   );
+  const visibleHeadshots = materials.filter(
+    (material) =>
+      material.approvalStatus === "approved" &&
+      material.publicEmbed &&
+      material.externalUrl &&
+      (material.mediaKind === "image" ||
+        material.mimeType?.startsWith("image/")),
+  );
+  const previewHeadshot =
+    visibleHeadshots.find((material) => material.id === selectedHeadshot?.id) ??
+    visibleHeadshots.find((material) =>
+      material.category.toLowerCase().includes("headshot"),
+    ) ??
+    visibleHeadshots[0];
   const draftStatus = profile.draftStatus ?? profile.status;
   useLayoutEffect(() => {
     if (!focusWorkspace.current) return;
@@ -214,7 +249,7 @@ export function ActorBuilder({
             >
               Build your page
             </h2>
-            {sections.map(({ id, title, summary }) => (
+            {sections.map(({ id, title, summary, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
@@ -222,29 +257,53 @@ export function ActorBuilder({
                 disabled={busy}
                 onClick={() => chooseSection(id)}
               >
-                <strong>{title}</strong>
-                <span>{summary}</span>
+                <span className="actor-builder-section-icon">
+                  <Icon size={19} aria-hidden="true" />
+                </span>
+                <span className="actor-builder-section-label">
+                  <strong>{title}</strong>
+                  <small>{summary}</small>
+                </span>
+                <ChevronRight size={18} aria-hidden="true" />
               </button>
             ))}
           </nav>
-          {!selected && (
-            <aside
-              className="actor-builder-overview-preview"
-              aria-label="Private draft summary"
-            >
+          <aside
+            className="actor-builder-overview-preview"
+            aria-label="Private draft summary"
+          >
+            <div className="actor-builder-preview-heading">
               <h2>Draft preview</h2>
-              <strong>{name || "Display name"}</strong>
-              {portfolio.headline && <span>{portfolio.headline}</span>}
-              <p>{bio || "Add a biography to introduce your work."}</p>
               <button type="button" onClick={() => chooseStage("preview")}>
-                Open full preview
+                Open full preview <ArrowRight size={16} aria-hidden="true" />
               </button>
-            </aside>
-          )}
+            </div>
+            <div className="actor-builder-portrait-card">
+              <span>Private draft</span>
+              {previewHeadshot ? (
+                <img src={previewHeadshot.externalUrl} alt="" />
+              ) : (
+                <div
+                  className="actor-builder-portrait-fallback"
+                  aria-hidden="true"
+                >
+                  {(name || "Actor")
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((part) => part[0])
+                    .join("")}
+                </div>
+              )}
+              <strong>{name || "Display name"}</strong>
+              {portfolio.headline && <small>{portfolio.headline}</small>}
+              <p>{bio || "Add a biography to introduce your work."}</p>
+            </div>
+          </aside>
           <section className="actor-builder-workspace" hidden={!selected}>
             <div className="actor-builder-section-heading">
               <button type="button" onClick={() => chooseSection(null)}>
-                All sections
+                <ArrowLeft size={16} aria-hidden="true" /> All sections
               </button>
               <h2
                 ref={selected && stage === "build" ? heading : undefined}

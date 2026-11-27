@@ -1,5 +1,5 @@
 import { ArrowLeft, FileText, Mail, MapPin, Phone } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { readActorLayout, type ActorLayout } from "../domain/actorLayout";
 import { Link } from "react-router-dom";
 import { applyStudioBranding } from "../lib/branding";
@@ -195,7 +195,7 @@ export function ActorPageContent({
       title: string;
       items: ActorMaterial[];
       className: string;
-      body?: ReactNode;
+      body?: string;
     }
   > = {
     biography: {
@@ -237,6 +237,8 @@ export function ActorPageContent({
         .map((id) => candidates[id])
         .filter((s) => s.items.length || s.body)
     : legacySections;
+  const heroBiography =
+    !actor.presentation || layout.sections[0] === "biography";
   return (
     <main
       className={`actor-public actor-layout-${layout.layout} ${preview ? "actor-render-preview" : "actor-portfolio"}`}
@@ -261,6 +263,11 @@ export function ActorPageContent({
       </header>
       <article
         className={`actor-public-hero ${headshot ? "" : "actor-public-hero-sparse"}`}
+        id={
+          !preview && heroBiography && actor.bio
+            ? "portfolio-biography"
+            : undefined
+        }
       >
         {headshot ? (
           <img
@@ -299,7 +306,9 @@ export function ActorPageContent({
               )}
             </div>
           )}
-          {!actor.presentation && <p>{actor.bio}</p>}
+          {heroBiography && actor.bio && (
+            <p className="actor-hero-biography">{actor.bio}</p>
+          )}
           {actor.location && (
             <span>
               <MapPin />
@@ -356,25 +365,37 @@ export function ActorPageContent({
           )}
         </div>
       </article>
-      {sections.map((section) => (
-        <section
-          key={section.key}
-          id={preview ? undefined : `portfolio-${section.key}`}
-          className={`actor-public-section ${section.key === "reel" ? "actor-reel-section" : ""}`}
-        >
-          <div className="actor-section-heading">
-            <h2>{section.title}</h2>
-          </div>
-          <div className={`actor-media-grid ${section.className}`}>
-            {section.body && (
-              <p className="actor-section-prose">{section.body}</p>
-            )}
-            {section.items.map((item) => (
-              <ActorMedia key={item.id} item={item} />
-            ))}
-          </div>
-        </section>
-      ))}
+      {sections
+        .filter((section) => section.key !== "biography" || !heroBiography)
+        .map((section) => (
+          <section
+            key={section.key}
+            id={preview ? undefined : `portfolio-${section.key}`}
+            className={`actor-public-section ${section.key === "reel" ? "actor-reel-section" : ""}`}
+          >
+            <div className="actor-section-heading">
+              <h2>{section.title}</h2>
+            </div>
+            <div className={`actor-media-grid ${section.className}`}>
+              {section.key === "credits" && section.body ? (
+                <ul className="actor-credit-list">
+                  {section.body
+                    .split(/\r?\n/)
+                    .map((line, index) =>
+                      line.trim() ? <li key={index}>{line}</li> : null,
+                    )}
+                </ul>
+              ) : (
+                section.body && (
+                  <p className="actor-section-prose">{section.body}</p>
+                )
+              )}
+              {section.items.map((item) => (
+                <ActorMedia key={item.id} item={item} />
+              ))}
+            </div>
+          </section>
+        ))}
       <footer className="actor-footer">
         {actor.studio.branding.logoUrl ? (
           <img

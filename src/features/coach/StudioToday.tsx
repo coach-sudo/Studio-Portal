@@ -12,10 +12,11 @@ import {
 } from "../../domain/coachingContext";
 import { JoinLessonBanner } from "../../components/JoinLessonBanner";
 import { coachOperationalSummary } from "../../domain/coachOperationalSummary";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
   CalendarDays,
+  ArrowRight,
   CheckCircle2,
   FileText,
   FolderOpen,
@@ -49,6 +50,11 @@ import {
   studioDateKey,
 } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
+import { useSearchIdentity } from "../../data/globalSearch";
+import {
+  lessonNoteAction,
+  readLessonNoteAction,
+} from "../../data/lessonNoteAction";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { sourceLabel, studentName } from "./StudioOperations.shared";
@@ -88,6 +94,65 @@ export function TodayView({
   const nextContext = upNext?.studentId
     ? coachingContext(data, upNext.studentId, now)
     : undefined;
+  const noteIdentity = useSearchIdentity();
+  const noteStudent = upNext && !upNext.offeringId ? upNext.studentId : "";
+  const nextNote = useQuery({
+    queryKey: ["dashboard-lesson-note", noteIdentity, noteStudent, upNext?.id],
+    queryFn: ({ signal }) =>
+      readLessonNoteAction(noteIdentity!, noteStudent!, upNext!.id, signal),
+    enabled: !isDemo && !!noteIdentity && !!noteStudent,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+  });
+  const noteOpening = useRef(false);
+  const [openingNote, setOpeningNote] = useState(false);
+  const openedLessonKey = useRef("");
+  openedLessonKey.current = `${noteIdentity}:${noteStudent}:${upNext?.id}`;
+  const demoNote = isDemo
+    ? lessonNoteAction(
+        data.notes
+          .filter(
+            (note) =>
+              note.studentId === noteStudent && note.lessonId === upNext?.id,
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      )
+    : undefined;
+  const noteAction = demoNote ?? (nextNote.isError ? undefined : nextNote.data);
+  const openNextNote = async () => {
+    if (!noteStudent || !upNext || noteOpening.current) return;
+    const key = openedLessonKey.current;
+    noteOpening.current = true;
+    setOpeningNote(true);
+    try {
+      const fresh =
+        demoNote ?? (await nextNote.refetch({ throwOnError: true })).data;
+      if (!fresh || key !== openedLessonKey.current) return;
+      if (fresh.view && fresh.noteId) {
+        navigate(
+          recordLink("coach", {
+            kind: "note",
+            id: fresh.noteId,
+            studentId: noteStudent,
+          }),
+        );
+        return;
+      }
+      const params = new URLSearchParams({
+        writeNote: upNext.id,
+        noteTarget: fresh.noteId ?? "new",
+      });
+      navigate(`${coachLessonLink(upNext)}?${params}`);
+    } catch {
+      // The query presents the unavailable state and a retry action.
+    } finally {
+      noteOpening.current = false;
+      setOpeningNote(false);
+    }
+  };
   const featuredLessonId =
     lessons.find(
       (lesson) =>
@@ -363,20 +428,33 @@ export function TodayView({
       <div className="today-dashboard">
         <Section title="Up next" marked>
           {upNext ? (
-            <div className="coaching-next today-hero">
-              {nextContext?.student.profilePhotoUrl && (
+            <div className="today-hero">
+              {nextContext?.student.profilePhotoUrl ? (
                 <img
                   className="dashboard-portrait"
                   src={nextContext.student.profilePhotoUrl}
                   alt=""
                 />
+              ) : (
+                <div
+                  className="dashboard-portrait dashboard-portrait-fallback"
+                  aria-hidden="true"
+                >
+                  {studentName(data, upNext.studentId)
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((part) => part[0])
+                    .join("")}
+                </div>
               )}
               <div className="today-hero-content">
-                <h3>{upNext.topic}</h3>
-                <p className="dashboard-person">
+                <p className="dashboard-featured-name">
                   {studentName(data, upNext.studentId)}
                 </p>
-                <p>
+                <h3>{upNext.topic}</h3>
+                <p className="dashboard-lesson-meta">
+                  <CalendarDays aria-hidden="true" />
                   <time dateTime={upNext.startsAt}>
                     {formatStudioDateTime(
                       upNext.startsAt,
@@ -390,29 +468,52 @@ export function TodayView({
                   <p>{nextContext.student.focusArea}</p>
                 )}
                 {nextContext?.feedback[0] && (
-                  <p className="dashboard-context">
-                    Recent feedback · {nextContext.feedback[0].title}
-                  </p>
+                  <div className="dashboard-context">
+                    <FileText size={17} aria-hidden="true" />
+                    <div>
+                      <strong>Recent feedback</strong>
+                      <Link
+                        to={recordLink("coach", {
+                          kind: "note",
+                          id: nextContext.feedback[0].id,
+                          studentId: nextContext.feedback[0].studentId,
+                        })}
+                      >
+                        {nextContext.feedback[0].title}
+                      </Link>
+                    </div>
+                  </div>
                 )}
                 {prepControls(upNext)}
                 <LessonReadinessPanel lesson={upNext} data={data} now={now} />
-                <div className="form-actions">
-                  <button
-                    className="primary"
-                    onClick={() => navigate(coachLessonLink(upNext))}
-                  >
-                    Open lesson workspace
-                  </button>
-                  {!upNext.offeringId && upNext.studentId && (
+              </div>
+              <div className="today-featured-actions">
+                <button
+                  className="primary"
+                  onClick={() => navigate(coachLessonLink(upNext))}
+                >
+                  Open lesson workspace{" "}
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
+                {noteStudent &&
+                  (noteAction ? (
                     <button
-                      onClick={() => navigate(coachLessonLink(upNext, true))}
+                      disabled={openingNote}
+                      onClick={() => void openNextNote()}
                     >
-                      {lessonDraft(data, upNext.studentId, upNext.id)
-                        ? "Continue draft"
-                        : "Write note"}
+                      <FileText size={18} aria-hidden="true" />{" "}
+                      {noteAction.label}
                     </button>
-                  )}
-                </div>
+                  ) : nextNote.isError ? (
+                    <button
+                      disabled={nextNote.isFetching}
+                      onClick={() => void nextNote.refetch()}
+                    >
+                      Retry loading notes
+                    </button>
+                  ) : (
+                    <span role="status">Checking lesson notes…</span>
+                  ))}
               </div>
             </div>
           ) : (

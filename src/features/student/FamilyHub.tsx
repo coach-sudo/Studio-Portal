@@ -9,10 +9,7 @@ import {
   portalContextLink,
 } from "../../domain/coachingContext";
 import type { StudioSnapshot } from "../../domain/model";
-import {
-  formatStudioDate,
-  formatStudioDateTime,
-} from "../../domain/presentation";
+import { formatStudioDate, formatStudioTime } from "../../domain/presentation";
 import { scopeStudioSnapshot, useStudioStore } from "../../state/StudioStore";
 
 export type HouseholdLearner = Pick<
@@ -119,13 +116,19 @@ export function FamilyHub({
               className="dashboard-family-row"
               key={learner.id + ":" + lesson.id}
             >
-              <div>
+              <div className="family-lesson-date">
                 <time dateTime={lesson.startsAt}>
-                  {formatStudioDateTime(lesson.startsAt, timezone)}
+                  {formatStudioDate(lesson.startsAt, timezone, {
+                    month: "short",
+                    day: "numeric",
+                  })}
                 </time>
-                <strong>{lesson.topic}</strong>
+              </div>
+              <div className="family-lesson-context">
+                <strong>{learner.preferredName || learner.fullName}</strong>
+                <span>{lesson.topic}</span>
                 <span>
-                  {learner.preferredName || learner.fullName} ·{" "}
+                  {formatStudioTime(lesson.startsAt, timezone)} ·{" "}
                   {lesson.locationLabel}
                 </span>
               </div>
@@ -180,6 +183,19 @@ export function FamilyHub({
             detail="Current assignments appear here when you have access."
           />
         )}
+        {errors.map(({ learner, retry }) => (
+          <div className="portal-notice" key={learner.id}>
+            <p>
+              {learner.preferredName || learner.fullName}’s dashboard could not
+              be loaded.
+            </p>
+            <button type="button" onClick={() => void retry()}>
+              Retry
+            </button>
+          </div>
+        ))}
+      </Section>
+      <Section title="Student access">
         <ul className="dashboard-family-links">
           {learners.map((learner) => (
             <li key={learner.id}>
@@ -202,17 +218,6 @@ export function FamilyHub({
             </li>
           ))}
         </ul>
-        {errors.map(({ learner, retry }) => (
-          <div className="portal-notice" key={learner.id}>
-            <p>
-              {learner.preferredName || learner.fullName}’s dashboard could not
-              be loaded.
-            </p>
-            <button type="button" onClick={() => void retry()}>
-              Retry
-            </button>
-          </div>
-        ))}
       </Section>
     </div>
   );
