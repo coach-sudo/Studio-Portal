@@ -484,6 +484,8 @@ export function TodayView({
                     </div>
                   </div>
                 )}
+              </div>
+              <div className="today-featured-preparation">
                 {prepControls(upNext)}
                 <LessonReadinessPanel lesson={upNext} data={data} now={now} />
               </div>

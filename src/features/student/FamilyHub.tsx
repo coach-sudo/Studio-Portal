@@ -121,6 +121,7 @@ export function FamilyHub({
                   {formatStudioDate(lesson.startsAt, timezone, {
                     month: "short",
                     day: "numeric",
+                    year: undefined,
                   })}
                 </time>
               </div>
