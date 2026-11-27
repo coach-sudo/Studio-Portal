@@ -23,7 +23,11 @@ Release A integration [#125](https://github.com/coach-sudo/Studio-Portal/pull/12
 
 The single production deployment `6b089767d3f364a950eac72e` is published and locked. Production health reports `73693d9ab316`, and automated builds are stopped. The Actor API function digest matches the privacy-safe Release A deployment. The previous production deploy URL returned 404 under historical deployment containment, and the staging candidate returned 401 without team sign-in. The Calendar tests passed as part of required browser CI. The preceding privacy-safe production deployment `6b0871c359ec737f4657d524` is the independent UI rollback target.
 
-## Release C · Writing and interaction pilots
+## Release C · Published
+
+[PR #127](https://github.com/coach-sudo/Studio-Portal/pull/127) passed required CI on the approved staging tree. Production health reports `dde13dc045a6` from the single locked deployment `6b09f66dd53496de60245825`. All four approved additive migrations are present. The prior production deployment URLs remain contained. Keep the privacy-safe Release B deployment available for a UI rollback and retain the additive migrations.
+
+Staging verified the Gmail callback, sender identity, token refresh and Vault storage with delivery held. Dedicated Gmail recovery remains inactive in production, which retains its existing legacy authorization. Release D now includes the published Release C commit in its isolated history.
 
 On November 26, 2026, the owner reviewed and approved the visual appearance and interaction direction of the pilots at `4362852`. This approval covers unchanged pilots. Review new visuals only where later work materially changes the approved experience. Assignment access, draft recovery, device behavior and release readiness have separate technical gates.
 
@@ -35,11 +39,11 @@ Coach attachment flows reuse the existing authenticated file assets and the reso
 
 Assignment attachments use a private bucket with the existing studio formats and 50 MB file limit. The upload and attachment are separate. Hash reuse is scoped to the exact assignment. The student owns pending files and can remove their links before submission. An explicit assignment completion makes those files available to the authorized coach and household members with work access. Reopening preserves prior submissions. Storage rechecks the same relationship on download. Unlinking revokes access and retains the object for safe retry. Assignment files stay outside the shared Library and Actor media.
 
-The additive `20261127211000_guard_assignment_attachment_reassignment.sql` migration keeps linked assignment files in their original student scope. A roster merge that would move such an assignment stops before either profile changes. Merges can still move assignments that have no linked files. Retain the guard during a UI rollback to protect existing attachments.
+The additive `20261127211000_guard_assignment_attachment_reassignment.sql` migration keeps linked assignment files in their original student scope. A roster merge that would move such an assignment rolls back the entire transaction. Merges can still move assignments that have no linked files. Retain the guard during a UI rollback to protect existing attachments.
 
 Private note recovery uses a separate record scoped to the authenticated coach, studio, student and note. Debounced changes have versioned write receipts. A recovery record can precede the first explicit save or hold unpublished changes to an existing live note. It expires after 30 days without a new save, and a service-only maintenance routine can prune expired rows. A live note remains readable from its published record until explicit publication. The application keeps unacknowledged changes in memory.
 
-The additive migrations are `20261126204459_release_c_lesson_note_recovery.sql` and `20261126204511_assignment_attachment_access.sql`. For a UI rollback, deploy the accepted Release B revision and retain the additive records and private storage policies. Review retention before any later removal. Dropping an attachment link or recovery table would discard recorded state. Review the production migration separately before enabling Release C.
+The core additive migrations are `20261126204459_release_c_lesson_note_recovery.sql` and `20261126204511_assignment_attachment_access.sql`. For a UI rollback, deploy the accepted Release B revision and retain the additive records and private storage policies. Review retention before any later removal. Dropping an attachment link or recovery table would discard recorded state.
 
 TypeScript, the production-mode build, bundle gates, 67 focused tests and ten browser cases across Chromium and WebKit passed for the approved pilots. The browser cases included a loopback upload with actual multipart bytes and retry of the same uploaded asset after attachment failed. See [Release C pilot captures](VISUAL_ACCEPTANCE.md#release-c-writing-and-upload-evidence). Physical keyboard tests and real staged file authorization remain integration checks before broader use in dashboards or the full Actor Page redesign.
 
