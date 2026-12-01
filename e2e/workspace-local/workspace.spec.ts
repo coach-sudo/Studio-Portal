@@ -33,9 +33,11 @@ async function openSearch(page: Page) {
     name: "Search records and destinations",
     exact: true,
   });
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await expect(opener.or(more).first()).toBeVisible();
   if (await opener.isVisible()) await opener.click();
   else {
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await more.click();
     await page
       .getByRole("dialog")
       .getByRole("button", {
