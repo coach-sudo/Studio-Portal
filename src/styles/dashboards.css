@@ -868,3 +868,16 @@
 .family-dashboard .dashboard-family-row:first-child {
   background: color-mix(in srgb, var(--app-surface) 93%, var(--gold));
 }
+.training-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.65rem;
+}
+.training-header-actions > a {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+}

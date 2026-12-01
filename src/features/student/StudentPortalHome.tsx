@@ -114,52 +114,54 @@ export function StudentHome({
       <Header
         data={data}
         actions={
-          (data.settings.welcomeMessage ||
-            data.settings.showContactButtons ||
-            data.settings.showBookingButton ||
-            (data.settings.showDriveFolder &&
-              data.students[0]?.driveFolderUrl)) && (
-            <details className="training-studio-actions">
-              <summary>Studio actions</summary>
-              <div>
-                {data.settings.welcomeMessage && (
-                  <p>{data.settings.welcomeMessage}</p>
-                )}
-                {data.settings.showContactButtons && (
-                  <Link className="primary-contact-action" to={`${base}/inbox`}>
-                    <MessageSquare />
-                    Message coach
-                  </Link>
-                )}
-                {data.settings.showBookingButton && (
-                  <a href={data.settings.bookingUrl}>
-                    <CalendarDays />
-                    Book a lesson
-                  </a>
-                )}
-                {data.settings.showContactButtons && (
-                  <a
-                    className="secondary-contact-action"
-                    href={`mailto:${data.settings.contactEmail}`}
-                  >
-                    <Mail />
-                    Email coach
-                  </a>
-                )}
-                {data.settings.showDriveFolder &&
-                  data.students[0]?.driveFolderUrl && (
-                    <a
-                      href={data.students[0].driveFolderUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      <FolderOpen />
-                      Drive folder
+          <div className="training-header-actions">
+            {data.settings.showContactButtons && (
+              <Link to={`${base}/inbox`}>
+                <MessageSquare size={16} aria-hidden="true" />
+                Message coach
+              </Link>
+            )}
+            {(data.settings.welcomeMessage ||
+              data.settings.showContactButtons ||
+              data.settings.showBookingButton ||
+              (data.settings.showDriveFolder &&
+                data.students[0]?.driveFolderUrl)) && (
+              <details className="training-studio-actions">
+                <summary>More studio actions</summary>
+                <div>
+                  {data.settings.welcomeMessage && (
+                    <p>{data.settings.welcomeMessage}</p>
+                  )}
+                  {data.settings.showBookingButton && (
+                    <a href={data.settings.bookingUrl}>
+                      <CalendarDays />
+                      Book a lesson
                     </a>
                   )}
-              </div>
-            </details>
-          )
+                  {data.settings.showContactButtons && (
+                    <a
+                      className="secondary-contact-action"
+                      href={`mailto:${data.settings.contactEmail}`}
+                    >
+                      <Mail />
+                      Email coach
+                    </a>
+                  )}
+                  {data.settings.showDriveFolder &&
+                    data.students[0]?.driveFolderUrl && (
+                      <a
+                        href={data.students[0].driveFolderUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <FolderOpen />
+                        Drive folder
+                      </a>
+                    )}
+                </div>
+              </details>
+            )}
+          </div>
         }
       />
       <JoinLessonBanner lessons={data.lessons} />

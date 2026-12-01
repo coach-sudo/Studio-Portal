@@ -220,7 +220,7 @@ describe("content disclosure and decision context", () => {
     );
     renderApp("/portal");
     const summary = await screen.findByText(
-      "Studio welcome message",
+      "More studio actions",
       {},
       { timeout: 10000 },
     );

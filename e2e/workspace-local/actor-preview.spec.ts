@@ -406,7 +406,9 @@ test("public portfolio displays approved sections and links at phone, tablet and
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: actorName }) });
   await expect(record.getByText("published", { exact: true })).toBeVisible();
-  await expect(record.getByText("Draft: draft", { exact: true })).toBeVisible();
+  await expect(
+    record.getByText("Draft in progress", { exact: true }),
+  ).toBeVisible();
   await expect(
     record.getByRole("link", { name: "View live page" }),
   ).toHaveAttribute("href", "/actors/synthetic-published");

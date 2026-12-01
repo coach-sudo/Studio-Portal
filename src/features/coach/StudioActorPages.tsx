@@ -117,11 +117,14 @@ export function ActorPagesView({
                         <Status tone={live ? "good" : "neutral"}>
                           {live ? "published" : "private"}
                         </Status>
-                        {profile.draftStatus && (
+                        {(profile.draftStatus ||
+                          (!live && draft !== "archived")) && (
                           <Status
                             tone={draft === "approved" ? "good" : "neutral"}
                           >
-                            Draft: {draft.replaceAll("_", " ")}
+                            {draft === "draft"
+                              ? "Draft in progress"
+                              : `Draft: ${draft.replaceAll("_", " ")}`}
                           </Status>
                         )}
                       </div>
