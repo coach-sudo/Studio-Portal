@@ -749,7 +749,7 @@ describe("50 start-to-finish studio workflows", () => {
       expect(screen.getByText("Coach'D")).toBeInTheDocument();
       expect(screen.getByText("Dana Patterson")).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Up next" }),
+        screen.getByRole("heading", { name: "Upcoming lessons" }),
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Household context")).toBeInTheDocument();
     });
