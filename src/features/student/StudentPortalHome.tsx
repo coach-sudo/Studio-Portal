@@ -9,6 +9,7 @@ import {
   Mail,
   MessageSquare,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { FamilyHub, type HouseholdLearner } from "./FamilyHub";
 import "../../components/IdentityActions.css";
@@ -41,7 +42,7 @@ export function Header({
   actions,
 }: {
   data: Snapshot;
-  actions?: React.ReactNode;
+  actions?: ReactNode;
 }) {
   return (
     <header className="dashboard-welcome">
