@@ -20,7 +20,14 @@ export function CoachToday() {
             weekday: "long",
           })}
         </p>
-        <h1>Today</h1>
+        <h1 aria-label="Today">
+          Welcome,{" "}
+          {
+            (data.settings.coachName || data.displayName || "Coach")
+              .trim()
+              .split(/\s+/)[0]
+          }
+        </h1>
       </header>
       <TodayView data={data} isDemo={isDemo} />
     </div>

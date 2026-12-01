@@ -1,10 +1,17 @@
 import { expect, test } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+import { PDFDocument, StandardFonts } from "pdf-lib";
 
 const widths = [320, 375, 390, 428, 768, 1024, 1280, 1440];
-const portrait = "/synthetic-actor-portrait.svg";
-const actorName = "Synthetic rehearsal portfolio";
-const portraitBody =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 600"><rect width="480" height="600" fill="#dac9ae"/><circle cx="240" cy="230" r="100" fill="#6f5147"/><path d="M60 600V510a180 180 0 1 1 360 0v90" fill="#264a40"/></svg>';
+const portrait = "/synthetic-performer-headshot.jpg";
+const portraitFile = fileURLToPath(
+  new URL("./performer-headshot.jpg", import.meta.url),
+);
+const resume = "/synthetic-performer-resume.pdf";
+const voice = "/synthetic-voice-sample.wav";
+const actorName = "Maya Carter";
+const biography =
+  "Maya Carter is a stage and screen actor drawn to intimate, character-led stories. She trained in scene study and voice at the Rehearsal Studio and has performed in new-work readings and small ensemble productions. Her current work explores the space between restraint and impulse.";
 
 for (const width of widths) {
   test(`private Actor Preview fits and returns to editing at ${width}px`, async ({
@@ -17,15 +24,15 @@ for (const width of widths) {
       if (url.origin !== baseURL) return route.abort();
       if (url.pathname === portrait)
         return route.fulfill({
-          contentType: "image/svg+xml",
-          body: portraitBody,
+          contentType: "image/jpeg",
+          path: portraitFile,
         });
       return route.continue();
     });
     await context.routeWebSocket("**/*", (socket) => socket.close());
     await page.setViewportSize({ width, height: width <= 428 ? 790 : 900 });
     await page.addInitScript(
-      ({ origin, image, name }) => {
+      ({ origin, image, name, biography }) => {
         if (location.origin !== origin) return;
         const snapshot = {
           actorProfiles: [
@@ -34,7 +41,12 @@ for (const width of widths) {
               studentId: "student-maya",
               slug: "synthetic-actor",
               displayName: name,
-              bio: "Synthetic biography for a private draft. ".repeat(36),
+              bio: biography,
+              draftContent: {
+                headline: "Stage & screen actor",
+                credits:
+                  "The Seagull — Nina · Rehearsal Studio\nThe Quiet Room — June · Studio Lab",
+              },
               status: "draft",
               updatedAt: "2026-11-23T12:00:00Z",
               version: 1,
@@ -48,7 +60,7 @@ for (const width of widths) {
               title: "Synthetic portrait",
               category: "Headshot",
               mediaKind: "image",
-              mimeType: "image/svg+xml",
+              mimeType: "image/jpeg",
               approvalStatus: "approved",
               publicEmbed: true,
               status: "active",
@@ -63,7 +75,15 @@ for (const width of widths) {
           JSON.stringify(snapshot),
         );
       },
-      { origin: baseURL, image: portrait, name: actorName },
+      {
+        origin: baseURL,
+        image: portrait,
+        name:
+          width === 320
+            ? "Maya Carter — Stage and Screen Portfolio"
+            : actorName,
+        biography,
+      },
     );
     await page.goto("/portal/actor-page?student=student-maya");
     const edit = page.getByRole("button", { name: "Edit", exact: true });
@@ -78,6 +98,20 @@ for (const width of widths) {
     }
     await builder.getByRole("button", { name: /^Biography/ }).click();
     const bio = builder.getByRole("textbox", { name: "Bio", exact: true });
+    if ([390, 768, 1440].includes(width)) {
+      await page.screenshot({
+        path: info.outputPath(`builder-biography-${width}.png`),
+        animations: "disabled",
+      });
+      await builder.getByRole("button", { name: "All sections" }).click();
+      await builder.getByRole("button", { name: /^Media & résumé/ }).click();
+      await page.screenshot({
+        path: info.outputPath(`builder-media-${width}.png`),
+        animations: "disabled",
+      });
+      await builder.getByRole("button", { name: "All sections" }).click();
+      await builder.getByRole("button", { name: /^Biography/ }).click();
+    }
     await bio.fill("Unsent draft text must survive preview.");
     const toggle = builder.getByRole("button", {
       name: "Mobile preview",
@@ -179,7 +213,14 @@ for (const width of widths) {
       name: "Private actor-page preview",
     });
     await expect(
-      standalone.getByText(actorName, { exact: true }).first(),
+      standalone
+        .getByText(
+          width === 320
+            ? "Maya Carter — Stage and Screen Portfolio"
+            : actorName,
+          { exact: true },
+        )
+        .first(),
     ).toBeVisible();
     const standalonePhoto = standalone.locator(".actor-headshot");
     await expect(standalonePhoto).toBeVisible();
@@ -203,10 +244,42 @@ test("public portfolio displays approved sections and links at phone, tablet and
     (route) => route.abort(),
   );
   await page.route(`**${portrait}`, (route) =>
-    route.fulfill({ contentType: "image/svg+xml", body: portraitBody }),
+    route.fulfill({ contentType: "image/jpeg", path: portraitFile }),
+  );
+  const pdf = await PDFDocument.create();
+  const cv = pdf.addPage([420, 530]);
+  const font = await pdf.embedFont(StandardFonts.TimesRoman);
+  cv.drawText("Maya Carter", { x: 42, y: 464, font, size: 34 });
+  cv.drawText("Actor | Stage and screen", { x: 43, y: 433, font, size: 14 });
+  cv.drawText("The Seagull  /  Nina\nThe Quiet Room  /  June", {
+    x: 43,
+    y: 377,
+    font,
+    size: 15,
+    lineHeight: 25,
+  });
+  const resumeFile = Buffer.from(await pdf.save());
+  await page.route(`**${resume}`, (route) =>
+    route.fulfill({ contentType: "application/pdf", body: resumeFile }),
+  );
+  const sample = Buffer.alloc(16044);
+  sample.write("RIFF", 0);
+  sample.writeUInt32LE(sample.length - 8, 4);
+  sample.write("WAVEfmt ", 8);
+  sample.writeUInt32LE(16, 16);
+  sample.writeUInt16LE(1, 20);
+  sample.writeUInt16LE(1, 22);
+  sample.writeUInt32LE(8000, 24);
+  sample.writeUInt32LE(16000, 28);
+  sample.writeUInt16LE(2, 32);
+  sample.writeUInt16LE(16, 34);
+  sample.write("data", 36);
+  sample.writeUInt32LE(sample.length - 44, 40);
+  await page.route(`**${voice}`, (route) =>
+    route.fulfill({ contentType: "audio/wav", body: sample }),
   );
   await page.addInitScript(
-    ({ name, image }) => {
+    ({ name, image, biography, resume, voice }) => {
       localStorage.setItem(
         "stage-story-studio-core-v2",
         JSON.stringify({
@@ -216,11 +289,14 @@ test("public portfolio displays approved sections and links at phone, tablet and
               studentId: "student-maya",
               slug: "synthetic-published",
               displayName: name,
-              bio: "An actor developing work for stage and screen.",
+              bio: biography,
               status: "published",
               draftContent: {
-                profileLabel: "Actor and performer",
-                credits: "Scene Study Workshop\nVoice and Text Lab",
+                profileLabel: "Stage & screen actor",
+                credits:
+                  "The Seagull — Nina · Rehearsal Studio\nThe Quiet Room — June · Studio Lab\nSummer Rooms — Ensemble · New Works Reading",
+                skills:
+                  "Contemporary performance · Stage movement · Voice and text",
                 contactEmail: "private@example.test",
                 showEmail: false,
                 presentation: {
@@ -244,17 +320,49 @@ test("public portfolio displays approved sections and links at phone, tablet and
               title: "Synthetic headshot",
               category: "Headshot",
               mediaKind: "image",
-              mimeType: "image/svg+xml",
+              mimeType: "image/jpeg",
               approvalStatus: "approved",
               publicEmbed: true,
               status: "active",
               externalUrl: image,
             },
+            {
+              id: "public-resume",
+              studentId: "student-maya",
+              title: "Maya Carter — résumé",
+              category: "Résumé",
+              role: "actor_material",
+              mediaKind: "document",
+              mimeType: "application/pdf",
+              approvalStatus: "approved",
+              publicEmbed: true,
+              status: "active",
+              externalUrl: resume,
+            },
+            {
+              id: "public-voice",
+              studentId: "student-maya",
+              title: "Voice sample",
+              category: "Voice & text",
+              role: "actor_material",
+              mediaKind: "audio",
+              mimeType: "audio/wav",
+              approvalStatus: "approved",
+              publicEmbed: true,
+              status: "active",
+              externalUrl: voice,
+            },
           ],
         }),
       );
     },
-    { name: actorName, image: baseURL + portrait },
+    {
+      name: actorName,
+      image: baseURL + portrait,
+      biography,
+      resume: baseURL + resume,
+      voice: baseURL + voice,
+    },
   );
   await page.goto("/actors/synthetic-published");
   await expect(
@@ -264,6 +372,10 @@ test("public portfolio displays approved sections and links at phone, tablet and
     page.getByRole("img", { name: `${actorName} headshot` }),
   ).toBeVisible();
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "View or download résumé" }),
+  ).toBeVisible();
+  await expect(page.locator('audio[aria-label="Voice sample"]')).toHaveCount(1);
   const contents = page.getByRole("navigation", { name: "Portfolio sections" });
   await expect(contents.getByRole("link", { name: "Biography" })).toBeVisible();
   await contents.getByRole("link", { name: "Résumé & credits" }).click();

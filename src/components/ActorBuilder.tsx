@@ -282,22 +282,10 @@ export function ActorBuilder({
               <span>Private draft</span>
               {previewHeadshot ? (
                 <img src={previewHeadshot.externalUrl} alt="" />
-              ) : (
-                <div
-                  className="actor-builder-portrait-fallback"
-                  aria-hidden="true"
-                >
-                  {(name || "Actor")
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((part) => part[0])
-                    .join("")}
-                </div>
-              )}
+              ) : null}
               <strong>{name || "Display name"}</strong>
               {portfolio.headline && <small>{portfolio.headline}</small>}
-              <p>{bio || "Add a biography to introduce your work."}</p>
+              {bio && <p>{bio}</p>}
             </div>
           </aside>
           <section className="actor-builder-workspace" hidden={!selected}>
@@ -734,6 +722,11 @@ export function ActorBuilder({
             <h2 id="actor-review-title" ref={heading} tabIndex={-1}>
               Review your Actor Page
             </h2>
+            <p>
+              {profile.publishedRevisionId
+                ? "The current public page stays live during review."
+                : "This draft is private. Only an approved, published revision is public."}
+            </p>
             <dl>
               <div>
                 <dt>Display name</dt>
@@ -772,12 +765,6 @@ export function ActorBuilder({
               Your coach reviews the page and any media or consent requirements
               before publication.
             </p>
-            {profile.publishedRevisionId && (
-              <p>
-                The current public revision stays live while this draft is in
-                review.
-              </p>
-            )}
           </section>
         )}
       </div>

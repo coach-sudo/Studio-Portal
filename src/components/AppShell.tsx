@@ -1,5 +1,12 @@
-import { Menu, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
-import { NavLink, Outlet } from "react-router-dom";
+import {
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Search,
+  UserRound,
+} from "lucide-react";
+import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useStudioRoute } from "../hooks/useStudio";
 import { applyStudioBranding } from "../lib/branding";
@@ -17,6 +24,8 @@ export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+  const { pathname } = useLocation();
+  const today = pathname === "/coach/today";
   useEffect(() => {
     const open = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
@@ -65,19 +74,21 @@ export function AppShell() {
             {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
         </div>
-        <button
-          type="button"
-          className="shell-search"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setSearchOpen(true);
-          }}
-          aria-label="Search records and destinations"
-        >
-          <Search aria-hidden="true" />
-          <span>Search</span>
-          <kbd>Ctrl K</kbd>
-        </button>
+        {!today && (
+          <button
+            type="button"
+            className="shell-search"
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setSearchOpen(true);
+            }}
+            aria-label="Search records and destinations"
+          >
+            <Search aria-hidden="true" />
+            <span>Search</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+        )}
         <nav aria-label="Coach navigation">
           {coachNavigation.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === "/coach"}>
@@ -117,9 +128,34 @@ export function AppShell() {
       </aside>
       <main className="main" id="main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
+        {today && (
+          <div className="today-toolbar" aria-label="Studio tools">
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search records and destinations"
+            >
+              <Search size={17} aria-hidden="true" />
+              <span>Search</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <Link to="/coach/bookings?create=booking" aria-label="New booking">
+              <Plus size={17} aria-hidden="true" />
+              <span>New booking</span>
+            </Link>
+            {data && <ActivityCenter data={data} audience="coach" />}
+            <Link to="/coach/settings" aria-label="Account settings">
+              {data?.settings.branding.coachProfilePhotoUrl ? (
+                <img src={data.settings.branding.coachProfilePhotoUrl} alt="" />
+              ) : (
+                <UserRound size={17} aria-hidden="true" />
+              )}
+            </Link>
+          </div>
+        )}
         <Outlet />
       </main>
-      {data && <ActivityCenter data={data} audience="coach" />}
+      {data && !today && <ActivityCenter data={data} audience="coach" />}
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {coachNavigation.slice(0, 4).map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === "/coach"}>

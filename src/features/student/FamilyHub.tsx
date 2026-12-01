@@ -24,10 +24,12 @@ export function FamilyHub({
   data,
   isDemo,
   learners,
+  scheduleOnly = false,
 }: {
   data: StudioSnapshot;
   isDemo: boolean;
   learners: HouseholdLearner[];
+  scheduleOnly?: boolean;
 }) {
   const studentId = data.students[0]?.id;
   const identity = useSearchIdentity();
@@ -108,7 +110,13 @@ export function FamilyHub({
   const errors = learnerRecords.filter((entry) => entry.error);
 
   return (
-    <div className="family-dashboard">
+    <div
+      className={
+        scheduleOnly
+          ? "family-dashboard family-individual-schedule"
+          : "family-dashboard"
+      }
+    >
       <Section title="Upcoming lessons">
         <ol className="dashboard-timeline">
           {schedule.slice(0, 8).map(({ lesson, learner, timezone }) => (
@@ -152,74 +160,97 @@ export function FamilyHub({
             detail="Scheduled lessons appear here when you have access."
           />
         )}
-      </Section>
-      <Section title="Student responsibilities">
-        <ul className="dashboard-attention">
-          {work.slice(0, 6).map(({ assignment, learner, timezone }) => (
-            <li key={assignment.id}>
-              <div>
-                <strong>{assignment.title}</strong>
-                <span>
+        {learners.some((learner) => learner.canViewSchedule) && (
+          <details className="family-schedule-links">
+            <summary>Manage schedules</summary>
+            {learners
+              .filter((learner) => learner.canViewSchedule)
+              .map((learner) => (
+                <Link
+                  key={learner.id}
+                  to={portalContextLink("/portal/bookings", learner.id)}
+                >
                   {learner.preferredName || learner.fullName}
-                  {assignment.dueAt
-                    ? " · Due " + formatStudioDate(assignment.dueAt, timezone)
-                    : ""}
-                </span>
-              </div>
-              <Link
-                className="button-link"
-                to={portalContextLink(
-                  `/portal/work#practice-${assignment.id}`,
-                  learner.id,
-                )}
-              >
-                Open work
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {!work.length && !pending && !errors.length && (
-          <EmptyState
-            title="No active work to show"
-            detail="Current assignments appear here when you have access."
-          />
+                </Link>
+              ))}
+          </details>
         )}
-        {errors.map(({ learner, retry }) => (
-          <div className="portal-notice" key={learner.id}>
-            <p>
-              {learner.preferredName || learner.fullName}’s dashboard could not
-              be loaded.
-            </p>
-            <button type="button" onClick={() => void retry()}>
-              Retry
-            </button>
-          </div>
-        ))}
       </Section>
-      <Section title="Student access">
-        <ul className="dashboard-family-links">
-          {learners.map((learner) => (
-            <li key={learner.id}>
-              <strong>{learner.preferredName || learner.fullName}</strong>
-              {learner.canViewSchedule && (
-                <Link to={portalContextLink("/portal/bookings", learner.id)}>
-                  Schedule
+      {!scheduleOnly && (
+        <Section title="Student responsibilities">
+          <ul className="dashboard-attention">
+            {work.slice(0, 6).map(({ assignment, learner, timezone }) => (
+              <li key={assignment.id}>
+                <div>
+                  <strong>{assignment.title}</strong>
+                  <span>
+                    {learner.preferredName || learner.fullName}
+                    {assignment.dueAt
+                      ? " · Due " + formatStudioDate(assignment.dueAt, timezone)
+                      : ""}
+                  </span>
+                </div>
+                <Link
+                  className="button-link"
+                  to={portalContextLink(
+                    `/portal/work#practice-${assignment.id}`,
+                    learner.id,
+                  )}
+                >
+                  Open work
                 </Link>
-              )}
-              {learner.canViewWork && (
-                <Link to={portalContextLink("/portal/work", learner.id)}>
-                  All work
-                </Link>
-              )}
-              {learner.canViewFinance && (
-                <Link to={portalContextLink("/portal/payments", learner.id)}>
-                  Payments
-                </Link>
-              )}
-            </li>
+              </li>
+            ))}
+          </ul>
+          {!work.length && !pending && !errors.length && (
+            <EmptyState
+              title="No active work to show"
+              detail="Current assignments appear here when you have access."
+            />
+          )}
+          {errors.map(({ learner, retry }) => (
+            <div className="portal-notice" key={learner.id}>
+              <p>
+                {learner.preferredName || learner.fullName}’s dashboard could
+                not be loaded.
+              </p>
+              <button type="button" onClick={() => void retry()}>
+                Retry
+              </button>
+            </div>
           ))}
-        </ul>
-      </Section>
+          {learners.some(
+            (learner) => learner.canViewWork || learner.canViewFinance,
+          ) && (
+            <ul
+              className="dashboard-family-links"
+              aria-label="Work and payment actions by learner"
+            >
+              {learners
+                .filter(
+                  (learner) => learner.canViewWork || learner.canViewFinance,
+                )
+                .map((learner) => (
+                  <li key={learner.id}>
+                    <strong>{learner.preferredName || learner.fullName}</strong>
+                    {learner.canViewWork && (
+                      <Link to={portalContextLink("/portal/work", learner.id)}>
+                        All work
+                      </Link>
+                    )}
+                    {learner.canViewFinance && (
+                      <Link
+                        to={portalContextLink("/portal/payments", learner.id)}
+                      >
+                        Payments
+                      </Link>
+                    )}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </Section>
+      )}
     </div>
   );
 }

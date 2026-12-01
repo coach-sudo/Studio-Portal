@@ -1,7 +1,5 @@
 import { localSchedulingConflicts } from "../../domain/schedulingConflicts";
 import "../../styles/dashboards.css";
-import { CoachFinanceSnapshot } from "./FinanceCenter";
-import { DashboardSystemAlerts } from "./SystemHealth";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { recordLink } from "../../app/recordLinks";
 import {
@@ -11,7 +9,6 @@ import {
   isSharedLesson,
 } from "../../domain/coachingContext";
 import { JoinLessonBanner } from "../../components/JoinLessonBanner";
-import { coachOperationalSummary } from "../../domain/coachOperationalSummary";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -44,7 +41,6 @@ import type {
   StudioSnapshot,
 } from "../../domain/model";
 import {
-  formatStudioDate,
   formatStudioDateTime,
   formatStudioTime,
   studioDateKey,
@@ -84,7 +80,6 @@ export function TodayView({
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const now = Date.now();
-  const operational = coachOperationalSummary(data, now);
   const upNext = data.lessons
     .filter(
       (lesson) =>
@@ -428,25 +423,15 @@ export function TodayView({
       <div className="today-dashboard">
         <Section title="Up next" marked>
           {upNext ? (
-            <div className="today-hero">
-              {nextContext?.student.profilePhotoUrl ? (
+            <div
+              className={`today-hero${nextContext?.student.profilePhotoUrl ? " has-portrait" : ""}`}
+            >
+              {nextContext?.student.profilePhotoUrl && (
                 <img
                   className="dashboard-portrait"
                   src={nextContext.student.profilePhotoUrl}
                   alt=""
                 />
-              ) : (
-                <div
-                  className="dashboard-portrait dashboard-portrait-fallback"
-                  aria-hidden="true"
-                >
-                  {studentName(data, upNext.studentId)
-                    .trim()
-                    .split(/\s+/)
-                    .slice(0, 2)
-                    .map((part) => part[0])
-                    .join("")}
-                </div>
               )}
               <div className="today-hero-content">
                 <p className="dashboard-featured-name">
@@ -481,6 +466,11 @@ export function TodayView({
                       >
                         {nextContext.feedback[0].title}
                       </Link>
+                      {nextContext.feedback[0].body.trim() && (
+                        <p className="dashboard-feedback-excerpt">
+                          {nextContext.feedback[0].body}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -533,11 +523,6 @@ export function TodayView({
             </Link>
           }
         >
-          <p className="dashboard-date">
-            {formatStudioDate(new Date(now), data.settings.timezone, {
-              weekday: "long",
-            })}
-          </p>
           <ol className="dashboard-timeline">
             {lessons.map((lesson) => {
               const completed = lesson.status === "completed";
@@ -559,7 +544,9 @@ export function TodayView({
                       )}
                     </time>
                     <div>
-                      <strong>{studentName(data, lesson.studentId)}</strong>
+                      <Link to={coachLessonLink(lesson)}>
+                        {studentName(data, lesson.studentId)}
+                      </Link>
                       <span>{lesson.topic}</span>
                     </div>
                     <Status
@@ -584,7 +571,7 @@ export function TodayView({
                     <summary
                       aria-label={`Lesson actions for ${studentName(data, lesson.studentId)} · ${lesson.topic}`}
                     >
-                      Lesson actions
+                      <span aria-hidden="true">···</span>
                     </summary>
                     <div className="form-actions">
                       <button onClick={() => navigate(coachLessonLink(lesson))}>
@@ -674,17 +661,13 @@ export function TodayView({
             open={hash === "#verification" || undefined}
           >
             <summary>All studio queues</summary>
-            <aside className="workspace-summary" aria-label="Today at a glance">
-              <strong>Today at a glance</strong>
-              <span>
-                {lessons.length} lessons · {operational.readyCount} ready
-              </span>
-              <CoachFinanceSnapshot data={data} isDemo={isDemo} />
-              <button onClick={() => navigate("/coach/inbox")}>
-                {operational.upcomingCommunication} communications queued
-              </button>
-            </aside>
-            <DashboardSystemAlerts studio={data.studioId} isDemo={isDemo} />
+            <nav
+              className="dashboard-queue-links"
+              aria-label="Related studio queues"
+            >
+              <Link to="/coach/finance">Finance</Link>
+              <Link to="/coach/inbox">Communications</Link>
+            </nav>
             <Section title="Notes due within 48 hours" marked>
               <div className="workflow-list">
                 {notePage.visible.map((lesson) => {

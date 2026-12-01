@@ -1,10 +1,20 @@
+.drawer-backdrop:has(> .actor-builder-dialog) {
+  padding: 0;
+  background: var(--app-canvas);
+}
+
 .workflow-dialog.workflow-drawer.actor-builder-dialog {
   display: flex;
   flex-direction: column;
-  width: min(1120px, 98vw);
-  max-width: 98vw;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
   overflow: hidden;
   background: var(--app-canvas);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  animation: none;
 }
 
 .actor-builder-dialog > header,
@@ -13,11 +23,22 @@
   background: var(--app-surface);
 }
 
+.actor-builder-dialog > header {
+  padding: 0.5rem clamp(1rem, 5vw, 4.5rem);
+}
+
+.actor-builder-dialog > header h2 {
+  font: 500 clamp(1.45rem, 3.1vw, 2.15rem) / 1.1 var(--font-heading);
+  color: var(--ink);
+}
+
 .actor-builder-dialog > .actor-builder-layout {
   min-height: 0;
   flex: 1;
   overflow: auto;
-  padding: clamp(12px, 2.5vw, 28px);
+  width: min(100%, 1320px);
+  margin-inline: auto;
+  padding: 0.75rem clamp(0.85rem, 3vw, 2.5rem) 1rem;
   scroll-padding-block: 70px 16px;
 }
 
@@ -33,12 +54,12 @@
 
 .actor-builder-stages {
   position: sticky;
-  top: -28px;
+  top: -0.75rem;
   z-index: 4;
   padding-block: var(--space-2);
   background: var(--app-canvas);
   border-bottom: 1px solid var(--app-border);
-  margin-bottom: var(--space-4);
+  margin-bottom: clamp(1rem, 3vw, 1.8rem);
 }
 
 .actor-builder-stages .status {
@@ -55,6 +76,11 @@
   border-radius: var(--radius-control);
 }
 
+.actor-builder-stages button {
+  background: transparent;
+  border-color: transparent;
+}
+
 .actor-builder-stages button[aria-current="step"] {
   background: var(--forest);
   color: var(--on-forest);
@@ -66,12 +92,12 @@
       210px,
       0.9fr
     );
-  gap: var(--space-4);
+  gap: clamp(1rem, 2.4vw, 2rem);
   align-items: start;
 }
 
 .actor-build-shell:has(.actor-builder-workspace[hidden]) {
-  grid-template-columns: minmax(0, 1.35fr) minmax(250px, 1fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.9fr);
 }
 
 .actor-builder-sections,
@@ -79,16 +105,13 @@
 .actor-builder-review,
 .actor-builder-overview-preview {
   min-width: 0;
-  padding: clamp(16px, 3vw, 26px);
-  border: 1px solid var(--app-border);
-  border-radius: var(--radius-card);
-  background: var(--app-surface);
+  padding: 0;
   color: var(--ink);
 }
 
 .actor-builder-sections {
   display: grid;
-  gap: var(--space-2);
+  gap: 0;
 }
 
 .actor-builder-sections h2,
@@ -100,13 +123,15 @@
 
 .actor-builder-sections > button {
   display: grid;
-  min-height: 58px;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
+  min-height: 54px;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2);
-  border: 1px solid var(--app-border);
-  border-radius: var(--radius-control);
-  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--app-border);
+  border-radius: 0;
+  background: transparent;
+  padding: 0.35rem 0.45rem;
   text-align: start;
 }
 
@@ -129,7 +154,8 @@
 }
 
 .actor-builder-sections[data-has-selection="true"] {
-  padding: var(--space-2);
+  padding-inline-end: 0.65rem;
+  border-inline-end: 1px solid var(--app-border);
 }
 
 .actor-builder-sections[data-has-selection="true"]
@@ -140,6 +166,9 @@
 
 .actor-builder-overview-preview {
   grid-column: -2 / -1;
+  padding: clamp(0.9rem, 2vw, 1.4rem);
+  border-radius: var(--radius-card);
+  background: var(--app-surface-soft);
 }
 
 .actor-build-shell:not(:has(.actor-builder-workspace[hidden]))
@@ -177,20 +206,11 @@
   font: 600 var(--text-section) / 1.15 var(--font-heading);
 }
 
-.actor-builder-portrait-card img,
-.actor-builder-portrait-fallback {
+.actor-builder-portrait-card img {
   width: 100%;
   aspect-ratio: 5 / 3;
   object-fit: cover;
   border-radius: var(--radius-control);
-}
-
-.actor-builder-portrait-fallback {
-  display: grid;
-  place-items: center;
-  background: var(--app-surface-soft);
-  color: var(--ink);
-  font: 400 clamp(2.5rem, 5vw, 4rem) / 1 var(--font-heading);
 }
 
 .actor-builder-overview-preview {
@@ -238,8 +258,8 @@
 .actor-builder-actions {
   display: flex;
   justify-content: space-between;
-  padding: var(--space-3) var(--space-6)
-    max(var(--space-3), env(safe-area-inset-bottom));
+  padding: 0.4rem clamp(1rem, 5vw, 4.5rem)
+    max(0.4rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--app-border);
 }
 
@@ -251,6 +271,15 @@
 .actor-builder-review dl {
   display: grid;
   gap: var(--space-3);
+}
+
+.actor-builder-review {
+  max-width: 55rem;
+  margin-inline: auto;
+}
+
+.actor-builder-review h2 {
+  font: 600 clamp(1.65rem, 4vw, 2.3rem) / 1.1 var(--font-heading);
 }
 
 .actor-builder-review dl > div {
@@ -336,7 +365,7 @@
   }
 
   .actor-builder-stages {
-    top: -12px;
+    top: -0.75rem;
   }
 
   .actor-builder-viewport.mobile {
@@ -345,5 +374,14 @@
 
   .actor-builder-actions {
     padding-inline: var(--space-3);
+  }
+
+  .actor-builder-actions > span {
+    font-size: var(--text-meta);
+  }
+
+  .actor-builder-actions .form-actions > button {
+    min-height: 44px;
+    padding-inline: 0.55rem;
   }
 }

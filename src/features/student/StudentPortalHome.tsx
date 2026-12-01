@@ -36,7 +36,13 @@ import {
   portalContextLink,
 } from "../../domain/coachingContext";
 
-export function Header({ data }: { data: Snapshot }) {
+export function Header({
+  data,
+  actions,
+}: {
+  data: Snapshot;
+  actions?: React.ReactNode;
+}) {
   return (
     <header className="dashboard-welcome">
       <div>
@@ -47,12 +53,13 @@ export function Header({ data }: { data: Snapshot }) {
         </small>
         <h1>Welcome back, {data.displayName}</h1>
         {data.settings.welcomeMessage && (
-          <details className="disclosure-section">
+          <details className="training-welcome-disclosure">
             <summary>Studio welcome message</summary>
             <p>{data.settings.welcomeMessage}</p>
           </details>
         )}
       </div>
+      {actions}
     </header>
   );
 }
@@ -60,6 +67,7 @@ function PortalRow({
   icon: Icon,
   title,
   detail,
+  description,
   action,
   compact = false,
   onClick,
@@ -67,6 +75,7 @@ function PortalRow({
   icon: typeof FileText;
   title: string;
   detail: string;
+  description?: string;
   action: string;
   compact?: boolean;
   onClick: () => void;
@@ -77,6 +86,9 @@ function PortalRow({
       <div>
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
+        {description && (
+          <p className="training-practice-excerpt">{description}</p>
+        )}
       </div>
       <button
         aria-label={compact ? action + ": " + title : undefined}
@@ -105,7 +117,53 @@ export function StudentHome({
 }) {
   return (
     <div className="student-page training-home">
-      <Header data={data} />
+      <Header
+        data={data}
+        actions={
+          (data.settings.showContactButtons ||
+            data.settings.showBookingButton ||
+            (data.settings.showDriveFolder &&
+              data.students[0]?.driveFolderUrl)) && (
+            <details className="training-studio-actions">
+              <summary>Studio actions</summary>
+              <div>
+                {data.settings.showContactButtons && (
+                  <Link className="primary-contact-action" to={`${base}/inbox`}>
+                    <MessageSquare />
+                    Message coach
+                  </Link>
+                )}
+                {data.settings.showBookingButton && (
+                  <a href={data.settings.bookingUrl}>
+                    <CalendarDays />
+                    Book a lesson
+                  </a>
+                )}
+                {data.settings.showContactButtons && (
+                  <a
+                    className="secondary-contact-action"
+                    href={`mailto:${data.settings.contactEmail}`}
+                  >
+                    <Mail />
+                    Email coach
+                  </a>
+                )}
+                {data.settings.showDriveFolder &&
+                  data.students[0]?.driveFolderUrl && (
+                    <a
+                      href={data.students[0].driveFolderUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <FolderOpen />
+                      Drive folder
+                    </a>
+                  )}
+              </div>
+            </details>
+          )
+        }
+      />
       <JoinLessonBanner lessons={data.lessons} />
       <HomePriorities
         data={data}
@@ -113,39 +171,6 @@ export function StudentHome({
         isDemo={isDemo}
         showAccount={!data.students[0]?.isMinor}
       />
-      <div className="student-quick-actions">
-        {data.settings.showContactButtons && (
-          <Link className="primary-contact-action" to={`${base}/inbox`}>
-            <MessageSquare />
-            Message coach
-          </Link>
-        )}
-        {data.settings.showBookingButton && (
-          <a href={data.settings.bookingUrl}>
-            <CalendarDays />
-            Book a lesson
-          </a>
-        )}
-        {data.settings.showContactButtons && (
-          <a
-            className="secondary-contact-action"
-            href={`mailto:${data.settings.contactEmail}`}
-          >
-            <Mail />
-            Email coach
-          </a>
-        )}
-        {data.settings.showDriveFolder && data.students[0]?.driveFolderUrl && (
-          <a
-            href={data.students[0].driveFolderUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <FolderOpen />
-            Drive folder
-          </a>
-        )}
-      </div>
     </div>
   );
 }
@@ -233,6 +258,16 @@ export function GuardianHome({
       ) : (
         <>
           {canViewSchedule && <JoinLessonBanner lessons={data.lessons} />}
+          {canViewSchedule && (
+            <FamilyHub
+              data={data}
+              isDemo={isDemo}
+              learners={authorizedLearners.filter(
+                (learner) => learner.id === studentId,
+              )}
+              scheduleOnly
+            />
+          )}
           <HomePriorities
             data={data}
             base={base}
@@ -240,6 +275,7 @@ export function GuardianHome({
             showAccount={canViewFinance}
             showWork={canViewWork}
             showSchedule={canViewSchedule}
+            showLesson={false}
           />
         </>
       )}
@@ -254,6 +290,7 @@ function HomePriorities({
   isDemo,
   showWork = true,
   showSchedule = true,
+  showLesson = showSchedule,
 }: {
   data: Snapshot;
   base: string;
@@ -261,6 +298,7 @@ function HomePriorities({
   isDemo: boolean;
   showWork?: boolean;
   showSchedule?: boolean;
+  showLesson?: boolean;
 }) {
   const student = data.students[0];
   const open = useNavigate();
@@ -284,29 +322,19 @@ function HomePriorities({
   const script = showWork ? context.scripts[0] : undefined;
   return (
     <div className="training-dashboard">
-      {showSchedule && (
+      {showLesson && (
         <div className="training-lesson">
           <Section title="Up next">
             {lesson ? (
-              <article className="training-hero">
-                {student.profilePhotoUrl ? (
+              <article
+                className={`training-hero${student.profilePhotoUrl ? " has-portrait" : ""}`}
+              >
+                {student.profilePhotoUrl && (
                   <img
                     className="dashboard-portrait"
                     src={student.profilePhotoUrl}
                     alt=""
                   />
-                ) : (
-                  <div
-                    className="dashboard-portrait dashboard-portrait-fallback"
-                    aria-hidden="true"
-                  >
-                    {(student.preferredName || student.fullName)
-                      .trim()
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((part) => part[0])
-                      .join("")}
-                  </div>
                 )}
                 <div className="training-hero-content">
                   <h3>{lesson.topic}</h3>
@@ -350,53 +378,63 @@ function HomePriorities({
       )}
       {showWork && (
         <div className="training-work">
-          <Section
-            title="Your practice"
-            aside={
-              <Link
-                className="button-link"
-                to={portalContextLink(`${base}/work`, student.id)}
-              >
-                All work
-              </Link>
-            }
-          >
-            {context.practice.active.length ? (
-              <div className="training-practice">
-                {context.practice.active.slice(0, 3).map((item) => (
-                  <PortalRow
-                    key={item.id}
-                    icon={CheckSquare}
-                    title={item.title}
-                    detail={
-                      item.dueAt
-                        ? `Due ${formatStudioDate(item.dueAt, data.settings.timezone)}`
-                        : item.status.replaceAll("_", " ")
-                    }
-                    action="Open practice"
-                    compact
-                    onClick={() => navigate(`${base}/work#practice-${item.id}`)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                title="No active practice"
-                detail="New studio assignments appear here."
-              />
-            )}
-          </Section>
-          <AssignedWorkSummary
-            data={data}
-            isDemo={isDemo}
-            studentId={student.id}
-          />
-          <PublishedFeedback
-            data={data}
-            isDemo={isDemo}
-            studentId={student.id}
-            featured
-          />
+          <div className="training-practice-section">
+            <Section
+              title="Your practice"
+              aside={
+                <Link
+                  className="button-link"
+                  to={portalContextLink(`${base}/work`, student.id)}
+                >
+                  All work
+                </Link>
+              }
+            >
+              {context.practice.active.length ? (
+                <div className="training-practice">
+                  {context.practice.active.slice(0, 3).map((item) => (
+                    <PortalRow
+                      key={item.id}
+                      icon={CheckSquare}
+                      title={item.title}
+                      detail={
+                        item.dueAt
+                          ? `Due ${formatStudioDate(item.dueAt, data.settings.timezone)}`
+                          : item.status.replaceAll("_", " ")
+                      }
+                      description={item.details || undefined}
+                      action="Open practice"
+                      compact
+                      onClick={() =>
+                        navigate(`${base}/work#practice-${item.id}`)
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  title="No active practice"
+                  detail="New studio assignments appear here."
+                />
+              )}
+            </Section>
+          </div>
+          <div className="training-resource-section">
+            <AssignedWorkSummary
+              data={data}
+              isDemo={isDemo}
+              studentId={student.id}
+              featured
+            />
+          </div>
+          <div className="training-feedback-section">
+            <PublishedFeedback
+              data={data}
+              isDemo={isDemo}
+              studentId={student.id}
+              featured
+            />
+          </div>
         </div>
       )}
       {showAccount && student && (

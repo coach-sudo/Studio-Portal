@@ -1,13 +1,24 @@
 import { expect, test, type Page } from "@playwright/test";
+import { fileURLToPath } from "node:url";
 import type { StudioSnapshot } from "../../src/domain/model";
 
 const now = new Date("2026-11-26T17:00:00Z");
 const widths = [1440, 768, 390];
+const headshot = "/synthetic-performer-headshot.jpg";
+const headshotFile = fileURLToPath(
+  new URL("./performer-headshot.jpg", import.meta.url),
+);
 
 test.use({ serviceWorkers: "block" });
 
 async function seedDashboard(page: Page, baseURL: string) {
-  await page.route((url) => url.origin !== baseURL, (route) => route.abort());
+  await page.route(
+    (url) => url.origin !== baseURL,
+    (route) => route.abort(),
+  );
+  await page.route(`**${headshot}`, (route) =>
+    route.fulfill({ path: headshotFile, contentType: "image/jpeg" }),
+  );
   await page.clock.setFixedTime(now);
   await page.goto("/coach/today");
   await expect(
@@ -21,6 +32,7 @@ async function seedDashboard(page: Page, baseURL: string) {
   });
   const maya = data.students.find((item) => item.id === "student-maya")!;
   const sarah = data.students.find((item) => item.id === "student-sarah")!;
+  maya.profilePhotoUrl = headshot;
   data.displayName = "Candidate Coach";
   data.settings.coachName = "Candidate Coach";
   data.settings.studioName = "Rehearsal Studio";
@@ -40,6 +52,7 @@ async function seedDashboard(page: Page, baseURL: string) {
       offeringId: undefined,
       joinUrl: undefined,
       locationLabel: "Studio",
+      preparation: { planned: true, setupReady: true, materialsReady: false },
     },
     {
       ...template,
@@ -52,6 +65,16 @@ async function seedDashboard(page: Page, baseURL: string) {
       offeringId: undefined,
       joinUrl: undefined,
       locationLabel: "Online",
+    },
+    {
+      ...template,
+      id: "voice-dashboard",
+      studentId: sarah.id,
+      topic: "Voice and text",
+      status: "completed",
+      startsAt: "2026-11-26T15:00:00Z",
+      endsAt: "2026-11-26T16:00:00Z",
+      locationLabel: "Studio 2",
     },
     ...[25, 24, 23, 22].map((day) => ({
       ...template,
@@ -69,7 +92,7 @@ async function seedDashboard(page: Page, baseURL: string) {
       studentId: maya.id,
       lessonId: "scene-study-dashboard",
       title: "Adjusting the stakes",
-      body: "Listen before responding.",
+      body: "Let the silence land before the first line. When you listen for the change in your scene partner, the decision to stay becomes much clearer.",
       status: "published",
       version: 1,
       updatedAt: now.toISOString(),
@@ -80,8 +103,21 @@ async function seedDashboard(page: Page, baseURL: string) {
       id: "practice-dashboard",
       studentId: maya.id,
       title: "Run the scene",
-      details: "Test two approaches.",
+      details:
+        "Run the last page twice, each time with a different objective. Mark the beat where your partner changes your mind.",
+      dueAt: "2026-11-27T22:00:00Z",
       status: "assigned",
+      helpRequested: false,
+      version: 1,
+      updatedAt: now.toISOString(),
+    },
+    {
+      id: "selftape-dashboard",
+      studentId: maya.id,
+      title: "Record a second self-tape",
+      details:
+        "Try the new opening and keep the framing the same in both takes.",
+      status: "in_progress",
       helpRequested: false,
       version: 1,
       updatedAt: now.toISOString(),
@@ -108,6 +144,22 @@ async function seedDashboard(page: Page, baseURL: string) {
     canViewFinance: student.id === maya.id,
   }));
   data.integrationImports = [];
+  data.materials = [
+    ...data.materials,
+    {
+      id: "warmup-dashboard",
+      studentId: maya.id,
+      title: "Vocal warm-up for rehearsal",
+      instructions: "Listen through once before rehearsing the opening beat.",
+      category: "Audio",
+      role: "library",
+      status: "active",
+      approvalStatus: "not_public",
+      mediaKind: "audio",
+      version: 1,
+      updatedAt: now.toISOString(),
+    },
+  ];
   data.bookings = [];
   data.actorProfiles = [];
   await page.evaluate((snapshot) => {
@@ -162,6 +214,11 @@ test("Coach dashboard keeps three regions and exact lesson actions at each width
     .getByRole("button", { name: "Open lesson workspace", exact: true })
     .click();
   await expect(page).toHaveURL(/\/lessons\/scene-study-dashboard/);
+  await page.goto("/coach/today");
+  await page.getByRole("link", { name: "New booking", exact: true }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Create a booking" }),
+  ).toBeVisible();
 });
 
 test("Student dashboard keeps lesson, practice and published feedback distinct at each width", async ({
@@ -257,6 +314,9 @@ test("Family Hub combines authorized schedules while keeping work and payments l
     }
   }
   await filter.getByRole("link", { name: /Sarah/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Upcoming lessons" }),
+  ).toBeVisible();
   await expect(
     page.getByText("Monologue rehearsal", { exact: true }),
   ).toBeVisible();

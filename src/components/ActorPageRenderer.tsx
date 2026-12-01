@@ -397,27 +397,13 @@ export function ActorPageContent({
           </section>
         ))}
       <footer className="actor-footer">
-        {actor.studio.branding.logoUrl ? (
-          <img
-            className="booking-logo"
-            src={actor.studio.branding.logoUrl}
-            alt={actor.studio.name}
-          />
+        {actor.studio.websiteUrl ? (
+          <a href={actor.studio.websiteUrl} target="_blank" rel="noreferrer">
+            Portfolio supported by {actor.studio.name}
+          </a>
         ) : (
-          <div className="wordmark">{actor.studio.name}</div>
+          <span>Portfolio supported by {actor.studio.name}</span>
         )}
-        <div>
-          {actor.studio.actorCta?.url && (
-            <a className="actor-coaching-cta" href={actor.studio.actorCta.url}>
-              {actor.studio.actorCta.label || "Book coaching"}
-            </a>
-          )}
-          {actor.studio.websiteUrl && (
-            <a href={actor.studio.websiteUrl} target="_blank" rel="noreferrer">
-              Visit {actor.studio.name}
-            </a>
-          )}
-        </div>
       </footer>
     </main>
   );

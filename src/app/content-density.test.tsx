@@ -115,20 +115,25 @@ describe("content disclosure and decision context", () => {
     );
     expect(details).not.toHaveTextContent(/credit/i);
   });
-  it("consolidates coach readiness and queued communications in Today at a glance", async () => {
+  it("keeps full queues reachable from the three-region coach dashboard", async () => {
     const user = userEvent.setup();
     renderApp("/coach");
     await user.click(
       await screen.findByText("All studio queues", { exact: true }),
     );
-    const heading = await screen.findByText("Today at a glance");
-    const rail = heading.closest("aside")!;
+    const rail = screen.getByRole("navigation", {
+      name: "Related studio queues",
+    });
     expect(document.querySelector(".operational-counts")).toBeNull();
     expect(document.querySelector(".home-today-link")).toBeNull();
     expect(
-      within(rail).getByRole("button", { name: /communications queued/ }),
-    ).toBeVisible();
-    expect(rail).not.toHaveTextContent("$0.00 at risk");
+      within(rail).getByRole("link", { name: "Communications" }),
+    ).toHaveAttribute("href", "/coach/inbox");
+    expect(within(rail).getByRole("link", { name: "Finance" })).toHaveAttribute(
+      "href",
+      "/coach/finance",
+    );
+    expect(screen.queryByText("Today at a glance")).not.toBeInTheDocument();
   });
   it("keeps saved-method renewal consent visible before checkout", async () => {
     const user = userEvent.setup();

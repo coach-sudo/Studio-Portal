@@ -107,6 +107,13 @@ export function BookingCenter() {
     item?: any;
     lessonId?: string;
   }>();
+  useEffect(() => {
+    if (searchParams.get("create") !== "booking") return;
+    setDialog({ type: "manual" });
+    const next = new URLSearchParams(searchParams);
+    next.delete("create");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const { data, isLoading, isDemo } = useStudioRoute(
     "coach",
     undefined,
