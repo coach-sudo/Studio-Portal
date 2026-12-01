@@ -375,6 +375,12 @@ test("public portfolio displays approved sections and links at phone, tablet and
   await expect(
     page.getByRole("link", { name: "View or download résumé" }),
   ).toBeVisible();
+  const resumePreview = page.getByText("Preview résumé", { exact: true });
+  const resumeFrame = page.locator("iframe[title$='résumé preview']");
+  await expect(resumeFrame).toBeHidden();
+  await resumePreview.click();
+  await expect(resumeFrame).toBeVisible();
+  await resumePreview.click();
   await expect(page.locator('audio[aria-label="Voice sample"]')).toHaveCount(1);
   const contents = page.getByRole("navigation", { name: "Portfolio sections" });
   await expect(contents.getByRole("link", { name: "Biography" })).toBeVisible();

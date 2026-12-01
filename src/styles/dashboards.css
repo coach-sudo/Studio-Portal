@@ -676,6 +676,10 @@
 .training-resource > .button-link {
   grid-column: 2;
 }
+.training-work .table-list .button-link {
+  justify-self: start;
+  width: fit-content;
+}
 .training-work .button-link,
 .dashboard-attention .button-link,
 .dashboard-family-row .button-link,
@@ -709,6 +713,16 @@
 }
 .student-shell:has(.training-home) .demo-banner {
   padding-block: 0.35rem;
+}
+
+@media (720px <= width <= 1000px) {
+  .family-dashboard:not(.family-individual-schedule) {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .family-dashboard .section:nth-child(2) {
+    border-inline-start: 1px solid var(--app-border);
+    padding-inline-start: var(--space-3);
+  }
 }
 
 @media (max-width: 600px) {

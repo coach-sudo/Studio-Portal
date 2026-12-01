@@ -380,8 +380,18 @@
     font-size: var(--text-meta);
   }
 
+  .actor-builder-dialog .actor-builder-actions .form-actions {
+    display: flex;
+    flex: 1 1 15rem;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    border: 0;
+  }
+
   .actor-builder-actions .form-actions > button {
     min-height: 44px;
+    flex: 1 1 auto;
+    width: auto;
     padding-inline: 0.55rem;
   }
 }

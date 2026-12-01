@@ -92,15 +92,18 @@ function ActorMedia({ item }: { item: ActorMaterial }) {
       ) : item.mime_type === "application/pdf" ||
         /\.pdf(?:$|\?)/i.test(item.url) ? (
         <div className="actor-document-preview">
-          <iframe
-            src={`${item.url}#toolbar=0&navpanes=0`}
-            title={`${item.title} preview`}
-            loading="lazy"
-          />
           <a href={item.url} target="_blank" rel="noreferrer">
             <FileText />
             View or download résumé
           </a>
+          <details>
+            <summary>Preview résumé</summary>
+            <iframe
+              src={`${item.url}#toolbar=0&navpanes=0`}
+              title={`${item.title} preview`}
+              loading="lazy"
+            />
+          </details>
         </div>
       ) : (
         <a href={item.url} target="_blank" rel="noreferrer">
