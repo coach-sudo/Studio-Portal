@@ -294,6 +294,7 @@ test("public portfolio displays approved sections and links at phone, tablet and
               draftStatus: "draft",
               draftContent: {
                 profileLabel: "Stage & screen actor",
+                primaryHeadshotMaterialId: "public-portrait",
                 credits:
                   "The Seagull — Nina · Rehearsal Studio\nThe Quiet Room — June · Studio Lab\nSummer Rooms — Ensemble · New Works Reading",
                 skills:

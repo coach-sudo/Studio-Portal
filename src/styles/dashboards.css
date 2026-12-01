@@ -757,6 +757,9 @@
 .today-prep-checks .compact-check {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-start;
+  width: auto;
+  flex: 0 0 auto;
   min-width: max-content;
   padding: 0.15rem 0.35rem;
   background: transparent;
@@ -820,6 +823,12 @@
   border-radius: 0;
 }
 @media (max-width: 700px) {
+  .today-hero > .dashboard-portrait {
+    grid-row: 1;
+  }
+  .today-featured-preparation {
+    grid-column: 1 / -1;
+  }
   .today-mobile-brand {
     display: block;
     margin-inline-end: auto;
