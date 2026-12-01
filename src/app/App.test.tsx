@@ -23,7 +23,7 @@ describe("studio surfaces", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Week preview")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Today’s lessons" }),
+      screen.getByRole("heading", { name: "Today’s schedule" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", {

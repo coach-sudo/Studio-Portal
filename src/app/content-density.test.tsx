@@ -115,16 +115,25 @@ describe("content disclosure and decision context", () => {
     );
     expect(details).not.toHaveTextContent(/credit/i);
   });
-  it("consolidates coach readiness and queued communications in Today at a glance", async () => {
+  it("keeps full queues reachable from the three-region coach dashboard", async () => {
+    const user = userEvent.setup();
     renderApp("/coach");
-    const heading = await screen.findByText("Today at a glance");
-    const rail = heading.closest("aside")!;
+    await user.click(
+      await screen.findByText("All studio queues", { exact: true }),
+    );
+    const rail = screen.getByRole("navigation", {
+      name: "Related studio queues",
+    });
     expect(document.querySelector(".operational-counts")).toBeNull();
     expect(document.querySelector(".home-today-link")).toBeNull();
     expect(
-      within(rail).getByRole("button", { name: /communications queued/ }),
-    ).toBeVisible();
-    expect(rail).not.toHaveTextContent("$0.00 at risk");
+      within(rail).getByRole("link", { name: "Communications" }),
+    ).toHaveAttribute("href", "/coach/inbox");
+    expect(within(rail).getByRole("link", { name: "Finance" })).toHaveAttribute(
+      "href",
+      "/coach/finance",
+    );
+    expect(screen.queryByText("Today at a glance")).not.toBeInTheDocument();
   });
   it("keeps saved-method renewal consent visible before checkout", async () => {
     const user = userEvent.setup();
@@ -193,7 +202,11 @@ describe("content disclosure and decision context", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    await user.click(screen.getByRole("button", { name: "Verify" }));
+    await user.click(screen.getByText("All studio queues", { exact: true }));
+    const queue = screen
+      .getByRole("heading", { name: "Verify imported lessons" })
+      .closest("section")!;
+    await user.click(within(queue).getByRole("button", { name: "Verify" }));
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Confirming creates or links this lesson in the selected student profile.",
     );
@@ -207,7 +220,7 @@ describe("content disclosure and decision context", () => {
     );
     renderApp("/portal");
     const summary = await screen.findByText(
-      "Studio welcome message",
+      "More studio actions",
       {},
       { timeout: 10000 },
     );

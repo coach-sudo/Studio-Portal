@@ -609,7 +609,7 @@ for (const role of ["student", "guardian"] as const)
     await installFixture(context, role);
     await page.goto("/portal");
     await page
-      .getByRole("button", { name: "View lesson›", exact: true })
+      .getByRole("button", { name: "View lesson", exact: true })
       .click();
     await expect(page).toHaveURL(new RegExp(`/portal/lessons/${ids.lesson}$`));
     await expect(

@@ -299,8 +299,14 @@ describe("50 start-to-finish studio workflows", () => {
         await screen.findByRole("button", { name: /Create draft/i }),
       );
       expect(
-        await screen.findByText("/actors/sarah-patterson"),
+        await screen.findByRole("heading", {
+          name: "Sarah Patterson",
+          level: 2,
+        }),
       ).toBeInTheDocument();
+      expect(screen.getByText("Private Actor Page")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Build page" })).toBeEnabled();
+      expect(screen.queryByRole("link", { name: "View live page" })).toBeNull();
     });
     it("13 updates studio identity", async () => {
       const user = userEvent.setup();
@@ -359,7 +365,7 @@ describe("50 start-to-finish studio workflows", () => {
     });
     it("17 keeps Today as the preparation and action queue", async () => {
       renderApp("/coach/today");
-      expect(await screen.findByText("Today’s lessons")).toBeInTheDocument();
+      expect(await screen.findByText("Today’s schedule")).toBeInTheDocument();
       expect(
         screen.getAllByLabelText(/Preparation for/i).length,
       ).toBeGreaterThan(0);
@@ -473,10 +479,16 @@ describe("50 start-to-finish studio workflows", () => {
       renderApp("/portal/actor-page");
       await user.click(await screen.findByRole("button", { name: "Edit" }));
       const dialog = screen.getByRole("dialog");
+      await user.click(
+        within(dialog).getByRole("button", { name: /^Biography/ }),
+      );
       await user.clear(within(dialog).getByLabelText("Bio"));
       await user.type(
         within(dialog).getByLabelText("Bio"),
         "New actor biography.",
+      );
+      await user.click(
+        within(dialog).getByRole("button", { name: /^Review$/ }),
       );
       await user.click(
         within(dialog).getByRole("button", { name: "Submit for coach review" }),
@@ -743,7 +755,7 @@ describe("50 start-to-finish studio workflows", () => {
       expect(screen.getByText("Coach'D")).toBeInTheDocument();
       expect(screen.getByText("Dana Patterson")).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Up next" }),
+        screen.getByRole("heading", { name: "Upcoming lessons" }),
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Household context")).toBeInTheDocument();
     });

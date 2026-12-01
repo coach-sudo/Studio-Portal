@@ -29,14 +29,21 @@ async function auditPage(page: Page, name: string) {
 }
 
 async function openSearch(page: Page) {
-  const opener = page.locator(".shell-search");
-  await opener.waitFor({ state: "attached" });
+  const opener = page.getByRole("button", {
+    name: "Search records and destinations",
+    exact: true,
+  });
+  const more = page.getByRole("button", { name: "More", exact: true });
+  await expect(opener.or(more).first()).toBeVisible();
   if (await opener.isVisible()) await opener.click();
   else {
-    await page.getByRole("button", { name: "More", exact: true }).click();
+    await more.click();
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "Search", exact: true })
+      .getByRole("button", {
+        name: "Search records and destinations",
+        exact: true,
+      })
       .click();
   }
   return page.getByRole("combobox", {
@@ -169,7 +176,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.goto("/coach/today");
     await expect(
       page.getByRole("heading", { name: "Today", exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15000 });
     await auditPage(page, "today-a11y");
     expect(
       await page.evaluate(
@@ -198,10 +205,13 @@ for (const width of [320, 390, 768, 1440]) {
     ).toEqual([]);
     await input.press("ArrowDown");
     await input.press("ArrowUp");
+    await expect(
+      page.getByRole("option", { name: "Students: Maya Kim", selected: true }),
+    ).toBeVisible();
     await input.press("Enter");
     await expect(
       page.getByRole("heading", { name: "Maya Kim", exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15000 });
   });
 }
 

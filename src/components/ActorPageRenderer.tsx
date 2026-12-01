@@ -1,5 +1,5 @@
 import { ArrowLeft, FileText, Mail, MapPin, Phone } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect } from "react";
 import { readActorLayout, type ActorLayout } from "../domain/actorLayout";
 import { Link } from "react-router-dom";
 import { applyStudioBranding } from "../lib/branding";
@@ -92,15 +92,18 @@ function ActorMedia({ item }: { item: ActorMaterial }) {
       ) : item.mime_type === "application/pdf" ||
         /\.pdf(?:$|\?)/i.test(item.url) ? (
         <div className="actor-document-preview">
-          <iframe
-            src={`${item.url}#toolbar=0&navpanes=0`}
-            title={`${item.title} preview`}
-            loading="lazy"
-          />
           <a href={item.url} target="_blank" rel="noreferrer">
             <FileText />
             View or download résumé
           </a>
+          <details>
+            <summary>Preview résumé</summary>
+            <iframe
+              src={`${item.url}#toolbar=0&navpanes=0`}
+              title={`${item.title} preview`}
+              loading="lazy"
+            />
+          </details>
         </div>
       ) : (
         <a href={item.url} target="_blank" rel="noreferrer">
@@ -195,7 +198,7 @@ export function ActorPageContent({
       title: string;
       items: ActorMaterial[];
       className: string;
-      body?: ReactNode;
+      body?: string;
     }
   > = {
     biography: {
@@ -237,15 +240,37 @@ export function ActorPageContent({
         .map((id) => candidates[id])
         .filter((s) => s.items.length || s.body)
     : legacySections;
+  const heroBiography =
+    !actor.presentation || layout.sections[0] === "biography";
   return (
     <main
-      className={`actor-public actor-layout-${layout.layout}${preview ? " actor-render-preview" : ""}`}
+      className={`actor-public actor-layout-${layout.layout} ${preview ? "actor-render-preview" : "actor-portfolio"}`}
     >
       <header className="actor-public-kicker">
-        <span>{actor.displayName} · Actor</span>
+        {preview ? (
+          <span>{actor.displayName} · Actor</span>
+        ) : (
+          <>
+            <span className="actor-portfolio-studio">{actor.studio.name}</span>
+            {sections.length > 0 && (
+              <nav aria-label="Portfolio sections">
+                {sections.map(({ key, title }) => (
+                  <a key={key} href={`#portfolio-${key}`}>
+                    {title}
+                  </a>
+                ))}
+              </nav>
+            )}
+          </>
+        )}
       </header>
       <article
         className={`actor-public-hero ${headshot ? "" : "actor-public-hero-sparse"}`}
+        id={
+          !preview && heroBiography && actor.bio
+            ? "portfolio-biography"
+            : undefined
+        }
       >
         {headshot ? (
           <img
@@ -284,7 +309,9 @@ export function ActorPageContent({
               )}
             </div>
           )}
-          {!actor.presentation && <p>{actor.bio}</p>}
+          {heroBiography && actor.bio && (
+            <p className="actor-hero-biography">{actor.bio}</p>
+          )}
           {actor.location && (
             <span>
               <MapPin />
@@ -341,47 +368,45 @@ export function ActorPageContent({
           )}
         </div>
       </article>
-      {sections.map((section, index) => (
-        <section
-          key={section.key}
-          className={`actor-public-section ${section.key === "reel" ? "actor-reel-section" : ""}`}
-        >
-          <div className="actor-section-heading">
-            <span>{String(index + 1).padStart(2, "0")}</span>
-            <h2>{section.title}</h2>
-          </div>
-          <div className={`actor-media-grid ${section.className}`}>
-            {section.body && (
-              <p className="actor-section-prose">{section.body}</p>
-            )}
-            {section.items.map((item) => (
-              <ActorMedia key={item.id} item={item} />
-            ))}
-          </div>
-        </section>
-      ))}
+      {sections
+        .filter((section) => section.key !== "biography" || !heroBiography)
+        .map((section) => (
+          <section
+            key={section.key}
+            id={preview ? undefined : `portfolio-${section.key}`}
+            className={`actor-public-section ${section.key === "reel" ? "actor-reel-section" : ""}`}
+          >
+            <div className="actor-section-heading">
+              <h2>{section.title}</h2>
+            </div>
+            <div className={`actor-media-grid ${section.className}`}>
+              {section.key === "credits" && section.body ? (
+                <ul className="actor-credit-list">
+                  {section.body
+                    .split(/\r?\n/)
+                    .map((line, index) =>
+                      line.trim() ? <li key={index}>{line}</li> : null,
+                    )}
+                </ul>
+              ) : (
+                section.body && (
+                  <p className="actor-section-prose">{section.body}</p>
+                )
+              )}
+              {section.items.map((item) => (
+                <ActorMedia key={item.id} item={item} />
+              ))}
+            </div>
+          </section>
+        ))}
       <footer className="actor-footer">
-        {actor.studio.branding.logoUrl ? (
-          <img
-            className="booking-logo"
-            src={actor.studio.branding.logoUrl}
-            alt={actor.studio.name}
-          />
+        {actor.studio.websiteUrl ? (
+          <a href={actor.studio.websiteUrl} target="_blank" rel="noreferrer">
+            Portfolio supported by {actor.studio.name}
+          </a>
         ) : (
-          <div className="wordmark">{actor.studio.name}</div>
+          <span>Portfolio supported by {actor.studio.name}</span>
         )}
-        <div>
-          {actor.studio.actorCta?.url && (
-            <a className="actor-coaching-cta" href={actor.studio.actorCta.url}>
-              {actor.studio.actorCta.label || "Book coaching"}
-            </a>
-          )}
-          {actor.studio.websiteUrl && (
-            <a href={actor.studio.websiteUrl} target="_blank" rel="noreferrer">
-              Visit {actor.studio.name}
-            </a>
-          )}
-        </div>
       </footer>
     </main>
   );

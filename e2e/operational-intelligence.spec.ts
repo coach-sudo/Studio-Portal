@@ -140,8 +140,14 @@ test.describe("Stateful operational acceptance", () => {
     });
     await test.step("02 Correct payer appears on due lesson", async () => {
       const panel = page.getByTestId(`readiness-${ids.lessonDue}`);
+      const lesson = page
+        .locator(".dashboard-timeline > li")
+        .filter({ has: panel });
+      await lesson.getByLabel(/^Lesson actions for /).click();
       await panel.locator("summary").click();
-      await expect(panel).toContainText("E2E Primary payer");
+      await expect(
+        panel.getByText("E2E Primary payer", { exact: true }),
+      ).toBeVisible();
       await page.clock.setFixedTime(Date.now());
     });
     await test.step("03 Minor never becomes the finance recipient", async () => {

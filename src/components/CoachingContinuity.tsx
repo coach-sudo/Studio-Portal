@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { BookOpen, FileText, Film, Headphones } from "lucide-react";
 import { Section, EmptyState } from "./Primitives";
 import { recordLink } from "../app/recordLinks";
 import { useResourceSearch } from "../data/library";
@@ -13,11 +14,13 @@ export function PublishedFeedback({
   isDemo,
   studentId,
   lessonId,
+  featured = false,
 }: {
   data: StudioSnapshot;
   isDemo: boolean;
   studentId: string;
   lessonId?: string;
+  featured?: boolean;
 }) {
   const remote = usePaginatedStudioRows(
     {
@@ -45,18 +48,24 @@ export function PublishedFeedback({
         note.status === "published" &&
         (!lessonId || note.lessonId === lessonId),
     )
-    .slice(0, 3);
+    .slice(0, featured ? 1 : 3);
   return (
     <Section title="Published feedback">
       <div className="table-list">
         {notes.map((note) => (
-          <article key={note.id}>
+          <article
+            key={note.id}
+            className={featured ? "training-featured-feedback" : undefined}
+          >
             <div>
               <strong>{note.title}</strong>
               <small>
                 {formatStudioDate(note.updatedAt, data.settings.timezone)}
               </small>
             </div>
+            {featured && note.body.trim() && (
+              <blockquote>{note.body}</blockquote>
+            )}
             <Link
               className="button-link"
               to={recordLink(data.role, {
@@ -97,10 +106,12 @@ export function AssignedWorkSummary({
   data,
   isDemo,
   studentId,
+  featured = false,
 }: {
   data: StudioSnapshot;
   isDemo: boolean;
   studentId: string;
+  featured?: boolean;
 }) {
   const query = useResourceSearch(
     {
@@ -121,30 +132,45 @@ export function AssignedWorkSummary({
   return (
     <Section title="Assigned resources">
       <div className="table-list">
-        {resources.map((item) => (
-          <article key={item.assignmentId || item.id}>
-            <div>
-              <strong>{item.title}</strong>
-              <small>
-                {item.instructions ||
-                  (item.hasInstructions
-                    ? "Includes coach instructions"
-                    : "Ready to study")}
-              </small>
-            </div>
-            <Link
-              className="button-link"
-              to={recordLink(data.role, {
-                kind: "resource",
-                id: item.id,
-                studentId,
-                assignmentId: item.assignmentId,
-              })}
+        {resources.map((item) => {
+          const Icon =
+            item.mediaKind === "video"
+              ? Film
+              : item.mediaKind === "audio"
+                ? Headphones
+                : item.mediaKind === "document"
+                  ? FileText
+                  : BookOpen;
+          return (
+            <article
+              key={item.assignmentId || item.id}
+              className={featured ? "training-resource" : undefined}
             >
-              Open resource
-            </Link>
-          </article>
-        ))}
+              {featured && <Icon aria-hidden="true" size={20} />}
+              <div>
+                <strong>{item.title}</strong>
+                <small>
+                  {item.instructions ||
+                    (featured && item.description) ||
+                    (item.hasInstructions
+                      ? "Includes coach instructions"
+                      : "Ready to study")}
+                </small>
+              </div>
+              <Link
+                className="button-link"
+                to={recordLink(data.role, {
+                  kind: "resource",
+                  id: item.id,
+                  studentId,
+                  assignmentId: item.assignmentId,
+                })}
+              >
+                Open resource
+              </Link>
+            </article>
+          );
+        })}
         {!resources.length && (
           <EmptyState
             title={

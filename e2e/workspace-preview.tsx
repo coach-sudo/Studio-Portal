@@ -1,9 +1,10 @@
 // Role adapter for local browser journeys, using the real portal and router.
 import { demoSnapshot } from "../src/data/demo";
 import ReactDOM from "react-dom/client";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { StudioStoreProvider } from "../src/state/StudioStore";
+import { StudioStoreProvider, useStudioStore } from "../src/state/StudioStore";
 import { StudentPortal } from "../src/features/student/StudentPortal";
 import {
   WorkspaceLocationProvider,
@@ -35,20 +36,36 @@ if (!localStorage.getItem("stage-story-studio-core-v2")) {
   );
 }
 installWorkspaceHistoryGuard();
+export function GuardianFixture({ children }: { children: ReactNode }) {
+  const { transact } = useStudioStore();
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => {
+    const contacts = sessionStorage.getItem("fixture-guardian-permissions");
+    if (contacts) {
+      transact((snapshot) => {
+        snapshot.linkedContacts = JSON.parse(contacts);
+      });
+    }
+    setReady(true);
+  }, [transact]);
+  return ready ? children : null;
+}
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <QueryClientProvider
     client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
   >
     <BrowserRouter>
       <StudioStoreProvider>
-        <WorkspaceLocationProvider>
-          <Routes>
-            <Route
-              path="/portal/*"
-              element={<StudentPortal role="guardian" />}
-            />
-          </Routes>
-        </WorkspaceLocationProvider>
+        <GuardianFixture>
+          <WorkspaceLocationProvider>
+            <Routes>
+              <Route
+                path="/portal/*"
+                element={<StudentPortal role="guardian" />}
+              />
+            </Routes>
+          </WorkspaceLocationProvider>
+        </GuardianFixture>
       </StudioStoreProvider>
     </BrowserRouter>
   </QueryClientProvider>,

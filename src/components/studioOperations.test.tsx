@@ -154,11 +154,13 @@ it("previews both Actor layouts and reorders sections without publishing", async
       onSave={save}
     />,
   );
+  await user.click(screen.getByRole("button", { name: /^Appearance/ }));
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Layout" }),
     "spotlight",
   );
   await user.click(screen.getByRole("button", { name: "Move media up" }));
+  await user.click(screen.getByRole("button", { name: "Preview" }));
   expect(document.querySelector(".actor-layout-spotlight")).toBeInTheDocument();
   expect(save).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Save draft" }));

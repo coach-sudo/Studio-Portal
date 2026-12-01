@@ -1,4 +1,6 @@
 import {
+  ArrowRight,
+  ChevronRight,
   CalendarDays,
   CheckSquare,
   CircleDollarSign,
@@ -7,11 +9,13 @@ import {
   Mail,
   MessageSquare,
 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import type { ReactNode } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { FamilyHub, type HouseholdLearner } from "./FamilyHub";
 import "../../components/IdentityActions.css";
+import "../../styles/dashboards.css";
 import { JoinLessonBanner } from "../../components/JoinLessonBanner";
 import { EmptyState, Section } from "../../components/Primitives";
-import { isJoinableLesson } from "../../domain/lessonExperience";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import {
   trainingArrangement,
@@ -33,26 +37,24 @@ import {
   portalContextLink,
 } from "../../domain/coachingContext";
 
-export function Header({ data }: { data: Snapshot }) {
+export function Header({
+  data,
+  actions,
+}: {
+  data: Snapshot;
+  actions?: ReactNode;
+}) {
   return (
-    <header className="creative-welcome student-welcome">
+    <header className="dashboard-welcome">
       <div>
         <small>
           {formatStudioDate(new Date(), data.settings.timezone, {
             weekday: "long",
           })}
         </small>
-        <span className="eyebrow">{data.settings.portalLabel}</span>
         <h1>Welcome back, {data.displayName}</h1>
-        {data.settings.welcomeMessage && (
-          <details className="disclosure-section">
-            <summary>Studio welcome message</summary>
-            <p>{data.settings.welcomeMessage}</p>
-          </details>
-        )}
       </div>
-      <i />
-      <b />
+      {actions}
     </header>
   );
 }
@@ -60,13 +62,17 @@ function PortalRow({
   icon: Icon,
   title,
   detail,
+  description,
   action,
+  compact = false,
   onClick,
 }: {
   icon: typeof FileText;
   title: string;
   detail: string;
+  description?: string;
   action: string;
+  compact?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -75,10 +81,22 @@ function PortalRow({
       <div>
         <strong>{title}</strong>
         {detail && <small>{detail}</small>}
+        {description && (
+          <p className="training-practice-excerpt">{description}</p>
+        )}
       </div>
-      <button onClick={onClick}>
-        {action}
-        <span>›</span>
+      <button
+        aria-label={compact ? action + ": " + title : undefined}
+        onClick={onClick}
+      >
+        {compact ? (
+          <ChevronRight size={18} aria-hidden="true" />
+        ) : (
+          <>
+            {action}
+            <span aria-hidden="true">›</span>
+          </>
+        )}
       </button>
     </div>
   );
@@ -93,8 +111,60 @@ export function StudentHome({
   isDemo?: boolean;
 }) {
   return (
-    <div className="student-page">
-      <Header data={data} />
+    <div className="student-page training-home">
+      <Header
+        data={data}
+        actions={
+          <div className="training-header-actions">
+            {data.settings.showContactButtons && (
+              <Link to={`${base}/inbox`}>
+                <MessageSquare size={16} aria-hidden="true" />
+                Message coach
+              </Link>
+            )}
+            {(data.settings.welcomeMessage ||
+              data.settings.showContactButtons ||
+              data.settings.showBookingButton ||
+              (data.settings.showDriveFolder &&
+                data.students[0]?.driveFolderUrl)) && (
+              <details className="training-studio-actions">
+                <summary>More studio actions</summary>
+                <div>
+                  {data.settings.welcomeMessage && (
+                    <p>{data.settings.welcomeMessage}</p>
+                  )}
+                  {data.settings.showBookingButton && (
+                    <a href={data.settings.bookingUrl}>
+                      <CalendarDays />
+                      Book a lesson
+                    </a>
+                  )}
+                  {data.settings.showContactButtons && (
+                    <a
+                      className="secondary-contact-action"
+                      href={`mailto:${data.settings.contactEmail}`}
+                    >
+                      <Mail />
+                      Email coach
+                    </a>
+                  )}
+                  {data.settings.showDriveFolder &&
+                    data.students[0]?.driveFolderUrl && (
+                      <a
+                        href={data.students[0].driveFolderUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <FolderOpen />
+                        Drive folder
+                      </a>
+                    )}
+                </div>
+              </details>
+            )}
+          </div>
+        }
+      />
       <JoinLessonBanner lessons={data.lessons} />
       <HomePriorities
         data={data}
@@ -102,39 +172,6 @@ export function StudentHome({
         isDemo={isDemo}
         showAccount={!data.students[0]?.isMinor}
       />
-      <div className="student-quick-actions">
-        {data.settings.showContactButtons && (
-          <Link className="primary-contact-action" to={`${base}/inbox`}>
-            <MessageSquare />
-            Message coach
-          </Link>
-        )}
-        {data.settings.showBookingButton && (
-          <a href={data.settings.bookingUrl}>
-            <CalendarDays />
-            Book a lesson
-          </a>
-        )}
-        {data.settings.showContactButtons && (
-          <a
-            className="secondary-contact-action"
-            href={`mailto:${data.settings.contactEmail}`}
-          >
-            <Mail />
-            Email coach
-          </a>
-        )}
-        {data.settings.showDriveFolder && data.students[0]?.driveFolderUrl && (
-          <a
-            href={data.students[0].driveFolderUrl}
-            target="_blank"
-            rel="noreferrer"
-          >
-            <FolderOpen />
-            Drive folder
-          </a>
-        )}
-      </div>
     </div>
   );
 }
@@ -145,6 +182,7 @@ export function GuardianHome({
   canViewWork,
   canViewSchedule,
   canViewFinance,
+  learners,
 }: {
   data: Snapshot;
   base: string;
@@ -152,19 +190,96 @@ export function GuardianHome({
   canViewWork: boolean;
   canViewSchedule: boolean;
   canViewFinance: boolean;
+  learners: HouseholdLearner[];
 }) {
+  const [params] = useSearchParams();
+  const studentId = data.students[0].id;
+  const multiple = learners.length > 1;
+  const all =
+    multiple && (params.get("household") === "all" || !params.has("student"));
+  const authorizedLearners = learners.map((learner) =>
+    learner.id !== studentId
+      ? learner
+      : { ...learner, canViewSchedule, canViewWork, canViewFinance },
+  );
+
   return (
-    <div className="student-page">
-      <Header data={data} />
-      {canViewSchedule && <JoinLessonBanner lessons={data.lessons} />}
-      <HomePriorities
-        data={data}
-        base={base}
-        isDemo={isDemo}
-        showAccount={canViewFinance}
-        showWork={canViewWork}
-        showSchedule={canViewSchedule}
-      />
+    <div className="student-page training-home family-home">
+      <header className="dashboard-welcome family-welcome">
+        <div>
+          <small>
+            {formatStudioDate(new Date(), data.settings.timezone, {
+              weekday: "long",
+            })}
+          </small>
+          <h1>Family Hub</h1>
+          {!all && (
+            <p>{data.students[0].preferredName || data.students[0].fullName}</p>
+          )}
+        </div>
+      </header>
+      {multiple && (
+        <nav
+          className="dashboard-learner-filter"
+          aria-label="Household learners"
+        >
+          <Link
+            aria-current={all ? "page" : undefined}
+            to={portalContextLink(base + "?household=all", studentId)}
+          >
+            All students
+          </Link>
+          {learners.map((learner) => {
+            const name = learner.preferredName || learner.fullName;
+            const initials = name
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0])
+              .join("");
+            return (
+              <Link
+                aria-current={
+                  !all && learner.id === studentId ? "page" : undefined
+                }
+                key={learner.id}
+                to={portalContextLink(base + "?household=student", learner.id)}
+              >
+                <span className="family-initials" aria-hidden="true">
+                  {initials}
+                </span>
+                {name}
+              </Link>
+            );
+          })}
+        </nav>
+      )}
+      {all ? (
+        <FamilyHub data={data} isDemo={isDemo} learners={authorizedLearners} />
+      ) : (
+        <>
+          {canViewSchedule && <JoinLessonBanner lessons={data.lessons} />}
+          {canViewSchedule && (
+            <FamilyHub
+              data={data}
+              isDemo={isDemo}
+              learners={authorizedLearners.filter(
+                (learner) => learner.id === studentId,
+              )}
+              scheduleOnly
+            />
+          )}
+          <HomePriorities
+            data={data}
+            base={base}
+            isDemo={isDemo}
+            showAccount={canViewFinance}
+            showWork={canViewWork}
+            showSchedule={canViewSchedule}
+            showLesson={false}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -176,6 +291,7 @@ function HomePriorities({
   isDemo,
   showWork = true,
   showSchedule = true,
+  showLesson = showSchedule,
 }: {
   data: Snapshot;
   base: string;
@@ -183,6 +299,7 @@ function HomePriorities({
   isDemo: boolean;
   showWork?: boolean;
   showSchedule?: boolean;
+  showLesson?: boolean;
 }) {
   const student = data.students[0];
   const open = useNavigate();
@@ -203,138 +320,159 @@ function HomePriorities({
       : undefined;
   const readyToPay =
     next?.payment === "unpaid" && Boolean(next.lesson.invoiceId);
-  const work = showWork ? context.scripts[0] : undefined;
-  const practice = showWork ? context.practice.active[0] : undefined;
-  const lessonIsJoinable = Boolean(lesson && isJoinableLesson(lesson));
-  const actions = [
-    !lessonIsJoinable && lesson
-      ? {
-          key: "lesson",
-          icon: CalendarDays,
-          title: lesson.topic,
-          detail: `${formatStudioDateTime(lesson.startsAt, data.settings.timezone)} · ${lesson.locationLabel}`,
-          action: "View lesson",
-          route: `${base}/lessons/${lesson.id}`,
-        }
-      : undefined,
-    practice
-      ? {
-          key: "practice",
-          icon: CheckSquare,
-          title: practice.title,
-          detail: practice.details,
-          action: "Open practice",
-          route: `${base}/work#practice-${practice.id}`,
-        }
-      : undefined,
-    work
-      ? {
-          key: "work",
-          icon: FileText,
-          title: work.title,
-          detail: "Current script",
-          action: "Open script",
-          route: `${base}/work?view=scripts`,
-        }
-      : undefined,
-  ].filter(Boolean) as Array<{
-    key: string;
-    icon: typeof FileText;
-    title: string;
-    detail: string;
-    action: string;
-    route: string;
-  }>;
-  const [primary, ...secondary] = actions;
+  const script = showWork ? context.scripts[0] : undefined;
   return (
-    <div className="portal-home-grid portal-home-prioritized">
-      <div className="portal-priority-stack">
-        <Section title="Up next" marked>
-          {primary ? (
-            <PortalRow
-              icon={primary.icon}
-              title={primary.title}
-              detail={primary.detail}
-              action={primary.action}
-              onClick={() => navigate(primary.route)}
-            />
-          ) : (
-            <EmptyState
-              title="No upcoming lesson or practice"
-              detail={
-                showWork
-                  ? "Your resources and shared feedback are below."
-                  : "Your next scheduled lesson appears here."
-              }
-            />
-          )}
-        </Section>
-        {secondary.length > 0 && (
-          <Section title="Current work">
-            <div className="portal-action-queue">
-              {secondary.map((item) => (
-                <PortalRow
-                  key={item.key}
-                  icon={item.icon}
-                  title={item.title}
-                  detail={item.detail}
-                  action={item.action}
-                  onClick={() => navigate(item.route)}
-                />
-              ))}
-            </div>
-          </Section>
-        )}
-        {showAccount && student && (
-          <section className="portal-account-summary" aria-label="Account">
-            {failed && (
-              <p className="portal-notice" role="status">
-                A lesson payment needs attention.{" "}
-                <Link
-                  to={portalContextLink(
-                    "/portal/payments?recurring=arrangements",
-                    student.id,
+    <div className="training-dashboard">
+      {showLesson && (
+        <div className="training-lesson">
+          <Section title="Up next">
+            {lesson ? (
+              <article
+                className={`training-hero${student.profilePhotoUrl ? " has-portrait" : ""}`}
+              >
+                {student.profilePhotoUrl && (
+                  <img
+                    className="dashboard-portrait"
+                    src={student.profilePhotoUrl}
+                    alt=""
+                  />
+                )}
+                <div className="training-hero-content">
+                  <h3>{lesson.topic}</h3>
+                  <p className="dashboard-lesson-meta">
+                    <CalendarDays aria-hidden="true" />
+                    <time dateTime={lesson.startsAt}>
+                      {formatStudioDateTime(
+                        lesson.startsAt,
+                        data.settings.timezone,
+                      )}
+                    </time>{" "}
+                    · {lesson.locationLabel}
+                  </p>
+                  {script && (
+                    <Link
+                      className="training-script"
+                      to={portalContextLink(
+                        `${base}/work?view=scripts`,
+                        student.id,
+                      )}
+                    >
+                      <FileText size={18} aria-hidden="true" /> {script.title}
+                    </Link>
                   )}
-                >
-                  Review automatic payments
-                </Link>
-              </p>
+                  <button
+                    className="primary"
+                    onClick={() => navigate(`${base}/lessons/${lesson.id}`)}
+                  >
+                    View lesson <ArrowRight size={18} aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
+            ) : (
+              <EmptyState
+                title="No upcoming lesson"
+                detail="Your next scheduled lesson appears here."
+              />
             )}
-            <PortalRow
-              icon={CircleDollarSign}
-              title="Lesson payments"
-              detail={
-                next
-                  ? next.lesson.topic +
-                    " · " +
-                    (nextAutomatic
-                      ? `Automatic payment ${formatStudioDateTime(nextAutomatic.payAt, automatic?.timeZone)}`
-                      : trainingPaymentLabel[next.payment])
-                  : "Invoices and packages"
-              }
-              action={readyToPay ? "Pay for this lesson" : "View payments"}
-              onClick={() =>
-                readyToPay && lesson
-                  ? open(lessonPaymentPath(student.id, lesson.id))
-                  : navigate(`${base}/payments`)
-              }
-            />
-          </section>
-        )}
-      </div>
+          </Section>
+        </div>
+      )}
       {showWork && (
-        <>
-          <AssignedWorkSummary
-            data={data}
-            isDemo={isDemo}
-            studentId={student.id}
+        <div className="training-work">
+          <div className="training-practice-section">
+            <Section
+              title="Your practice"
+              aside={
+                <Link
+                  className="button-link"
+                  to={portalContextLink(`${base}/work`, student.id)}
+                >
+                  All work
+                </Link>
+              }
+            >
+              {context.practice.active.length ? (
+                <div className="training-practice">
+                  {context.practice.active.slice(0, 3).map((item) => (
+                    <PortalRow
+                      key={item.id}
+                      icon={CheckSquare}
+                      title={item.title}
+                      detail={
+                        item.dueAt
+                          ? `Due ${formatStudioDate(item.dueAt, data.settings.timezone)}`
+                          : item.status.replaceAll("_", " ")
+                      }
+                      description={item.details || undefined}
+                      action="Open practice"
+                      compact
+                      onClick={() =>
+                        navigate(`${base}/work#practice-${item.id}`)
+                      }
+                    />
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  title="No active practice"
+                  detail="New studio assignments appear here."
+                />
+              )}
+            </Section>
+          </div>
+          <div className="training-resource-section">
+            <AssignedWorkSummary
+              data={data}
+              isDemo={isDemo}
+              studentId={student.id}
+              featured
+            />
+          </div>
+          <div className="training-feedback-section">
+            <PublishedFeedback
+              data={data}
+              isDemo={isDemo}
+              studentId={student.id}
+              featured
+            />
+          </div>
+        </div>
+      )}
+      {showAccount && student && (
+        <section className="portal-account-summary" aria-label="Account">
+          {failed && (
+            <p className="portal-notice" role="status">
+              A lesson payment needs attention.{" "}
+              <Link
+                to={portalContextLink(
+                  "/portal/payments?recurring=arrangements",
+                  student.id,
+                )}
+              >
+                Review automatic payments
+              </Link>
+            </p>
+          )}
+          <PortalRow
+            icon={CircleDollarSign}
+            title="Lesson payments"
+            detail={
+              next
+                ? next.lesson.topic +
+                  " · " +
+                  (nextAutomatic
+                    ? `Automatic payment ${formatStudioDateTime(nextAutomatic.payAt, automatic?.timeZone)}`
+                    : trainingPaymentLabel[next.payment])
+                : "Invoices and packages"
+            }
+            action={readyToPay ? "Pay for this lesson" : "View payments"}
+            onClick={() =>
+              readyToPay && lesson
+                ? open(lessonPaymentPath(student.id, lesson.id))
+                : navigate(`${base}/payments`)
+            }
           />
-          <PublishedFeedback
-            data={data}
-            isDemo={isDemo}
-            studentId={student.id}
-          />
-        </>
+        </section>
       )}
     </div>
   );

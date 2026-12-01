@@ -258,9 +258,6 @@
   align-items: center;
   justify-content: space-between;
 }
-.actor-footer img {
-  max-height: 38px;
-}
 .actor-footer a {
   font-size: 11px;
   font-weight: 700;
@@ -425,15 +422,7 @@
   padding: 90px 0 110px !important;
 }
 .actor-section-heading {
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  align-items: baseline;
   margin-bottom: 40px;
-}
-.actor-section-heading > span {
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 900;
 }
 .actor-section-heading h2 {
   margin: 0;
@@ -592,28 +581,8 @@
   }
 }
 
-.actor-footer > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.actor-coaching-cta {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  background: var(--gold);
-  color: var(--on-gold);
-  display: inline-flex;
-  align-items: center;
-  font-weight: 850;
-}
-
 @media (max-width: 700px) {
-  .actor-footer,
-  .actor-footer > div {
+  .actor-footer {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -653,5 +622,134 @@
   }
   .actor-public.actor-render-preview .actor-media-grid {
     grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+.actor-portfolio > .actor-public-kicker {
+  background: #14382f;
+  color: #fffdf8;
+}
+.actor-portfolio > .actor-public-kicker {
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding-block: 10px;
+  letter-spacing: normal !important;
+}
+.actor-portfolio-studio {
+  font:
+    1.35rem Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}
+.actor-portfolio .actor-public-kicker nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.actor-portfolio .actor-public-kicker a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fffdf8;
+  text-underline-offset: 0.2em;
+}
+.actor-portfolio > .actor-footer {
+  margin-top: clamp(1rem, 4vw, 3rem);
+  padding-block: 0.35rem;
+  border-radius: 0;
+  justify-content: center;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.actor-portfolio > .actor-footer a {
+  align-content: center;
+  min-height: 44px;
+  color: inherit;
+  font-weight: 500;
+  text-underline-offset: 0.2em;
+}
+.actor-portfolio .actor-public-hero {
+  min-height: auto !important;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr) !important;
+  gap: clamp(32px, 5vw, 72px) !important;
+  padding-block: clamp(32px, 6vw, 80px);
+}
+.actor-portfolio .actor-public-hero::after {
+  content: none;
+}
+.actor-portfolio.actor-layout-spotlight .actor-public-hero {
+  grid-template-columns: minmax(0, 1fr) !important;
+  padding-inline: clamp(20px, 5vw, 48px);
+}
+.actor-portfolio.actor-layout-spotlight .actor-public-hero .actor-public-intro {
+  color: #fffdf8;
+}
+.actor-portfolio .actor-public-intro {
+  min-width: 0;
+}
+.actor-portfolio h1 {
+  max-width: 16ch;
+  font-family: var(--font-heading, Georgia), serif;
+  font-size: clamp(2.65rem, 5vw, 4.6rem);
+  line-height: 1.03;
+  overflow-wrap: anywhere;
+}
+
+.actor-public-intro > .actor-hero-biography {
+  max-width: 58ch;
+  margin-block: 20px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.actor-hero-biography::before {
+  display: block;
+  margin-bottom: 16px;
+  width: 3rem;
+  height: 2px;
+  background: var(--actor-accent, var(--gold));
+  content: "";
+}
+
+.actor-credit-list {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.actor-credit-list li {
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--app-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.actor-portfolio .actor-public-section {
+  padding-block: clamp(24px, 3.5vw, 48px) !important;
+  scroll-margin-block-start: 16px;
+}
+.actor-portfolio .actor-section-heading {
+  margin-bottom: 20px;
+}
+.actor-portfolio .actor-section-heading h2 {
+  font-family: Georgia, serif;
+  font-size: clamp(1.55rem, 3.5vw, 2.25rem);
+}
+.actor-portfolio .actor-eyebrow {
+  color: #795424;
+}
+.actor-portfolio.actor-layout-spotlight .actor-eyebrow {
+  color: #efcc91;
+}
+@media (max-width: 700px) {
+  .actor-portfolio .actor-public-hero {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 32px !important;
+  }
+  .actor-portfolio .actor-headshot {
+    width: min(calc(100% - 14px), 250px);
+    box-shadow: 12px 12px 0
+      color-mix(in srgb, var(--actor-accent, var(--gold)), transparent 12%);
   }
 }

@@ -23,7 +23,11 @@ Release A integration [#125](https://github.com/coach-sudo/Studio-Portal/pull/12
 
 The single production deployment `6b089767d3f364a950eac72e` is published and locked. Production health reports `73693d9ab316`, and automated builds are stopped. The Actor API function digest matches the privacy-safe Release A deployment. The previous production deploy URL returned 404 under historical deployment containment, and the staging candidate returned 401 without team sign-in. The Calendar tests passed as part of required browser CI. The preceding privacy-safe production deployment `6b0871c359ec737f4657d524` is the independent UI rollback target.
 
-## Release C · Writing and interaction pilots
+## Release C · Published
+
+[PR #127](https://github.com/coach-sudo/Studio-Portal/pull/127) passed required CI on the approved staging tree. Production health reports `dde13dc045a6` from the single locked deployment `6b09f66dd53496de60245825`. All four approved additive migrations are present. The prior production deployment URLs remain contained. Keep the privacy-safe Release B deployment available for a UI rollback and retain the additive migrations.
+
+Staging verified the Gmail callback, sender identity, token refresh and Vault storage with delivery held. Dedicated Gmail recovery remains inactive in production, which retains its existing legacy authorization. Release D now includes the published Release C commit in its isolated history.
 
 On November 26, 2026, the owner reviewed and approved the visual appearance and interaction direction of the pilots at `4362852`. This approval covers unchanged pilots. Review new visuals only where later work materially changes the approved experience. Assignment access, draft recovery, device behavior and release readiness have separate technical gates.
 
@@ -35,11 +39,11 @@ Coach attachment flows reuse the existing authenticated file assets and the reso
 
 Assignment attachments use a private bucket with the existing studio formats and 50 MB file limit. The upload and attachment are separate. Hash reuse is scoped to the exact assignment. The student owns pending files and can remove their links before submission. An explicit assignment completion makes those files available to the authorized coach and household members with work access. Reopening preserves prior submissions. Storage rechecks the same relationship on download. Unlinking revokes access and retains the object for safe retry. Assignment files stay outside the shared Library and Actor media.
 
-The additive `20261127211000_guard_assignment_attachment_reassignment.sql` migration keeps linked assignment files in their original student scope. A roster merge that would move such an assignment stops before either profile changes. Merges can still move assignments that have no linked files. Retain the guard during a UI rollback to protect existing attachments.
+The additive `20261127211000_guard_assignment_attachment_reassignment.sql` migration keeps linked assignment files in their original student scope. A roster merge that would move such an assignment rolls back the entire transaction. Merges can still move assignments that have no linked files. Retain the guard during a UI rollback to protect existing attachments.
 
 Private note recovery uses a separate record scoped to the authenticated coach, studio, student and note. Debounced changes have versioned write receipts. A recovery record can precede the first explicit save or hold unpublished changes to an existing live note. It expires after 30 days without a new save, and a service-only maintenance routine can prune expired rows. A live note remains readable from its published record until explicit publication. The application keeps unacknowledged changes in memory.
 
-The additive migrations are `20261126204459_release_c_lesson_note_recovery.sql` and `20261126204511_assignment_attachment_access.sql`. For a UI rollback, deploy the accepted Release B revision and retain the additive records and private storage policies. Review retention before any later removal. Dropping an attachment link or recovery table would discard recorded state. Review the production migration separately before enabling Release C.
+The core additive migrations are `20261126204459_release_c_lesson_note_recovery.sql` and `20261126204511_assignment_attachment_access.sql`. For a UI rollback, deploy the accepted Release B revision and retain the additive records and private storage policies. Review retention before any later removal. Dropping an attachment link or recovery table would discard recorded state.
 
 TypeScript, the production-mode build, bundle gates, 67 focused tests and ten browser cases across Chromium and WebKit passed for the approved pilots. The browser cases included a loopback upload with actual multipart bytes and retry of the same uploaded asset after attachment failed. See [Release C pilot captures](VISUAL_ACCEPTANCE.md#release-c-writing-and-upload-evidence). Physical keyboard tests and real staged file authorization remain integration checks before broader use in dashboards or the full Actor Page redesign.
 
@@ -70,3 +74,37 @@ Reserved for Release F. The mailing workflows, existing preferences, and holds c
 - Continue delivering prompt in-app notifications independently of email batching.
 
 Implement the batching logic, migrations, workers, and delivery settings during Release F.
+
+## Release D · Dashboard compositions
+
+On December 1, 2026, the owner completed review of protected staging revision `310b022932cd` and approved its visual direction and functionality. The approval covers Coach Today, Training Home, Family Hub, the Actor workspace and publishing index, and the public portfolio. Device-specific evidence and the technical release gates are tracked separately.
+
+The owner confirmed that review on a physical Android phone. Physical iOS Safari remains unverified. The desktop WebKit keyboard flow passed three consecutive checks after the test began verifying the active option before opening the exact student record. The release candidate updates React Router from 7.18.2 to the security-patched 7.18.5 and retains the accepted application presentation.
+
+The owner's Android captures identified gaps in the December 1 candidate. The mobile Coach masthead lacked the studio identity, the preparation label broke within a word, the next lesson's payment coverage read like part of a contradictory readiness badge, and the empty schedule used a full card. The correction restores the branded header, keeps preparation labels intact, puts the lesson and note actions on one row where they fit, and gives an empty day a compact timeline state. The expanded queue uses flat, browsable sections. Training Home consolidates its header actions, and Family Hub gives the learner filter and next exact lesson a visual anchor.
+
+The December 1 reconstruction makes the upcoming lesson the Coach focal point, uses connected timeline markers for schedule rows, and limits the home view to the three approved regions. Training Home separates rehearsal tasks, resource types and published feedback. Family Hub uses the same authorized timeline for the household and a selected learner, with work and payment actions attached to their learner context.
+
+The owner reviewed and rejected the first Release D visual candidate. The revised Coach composition pairs a learner-led featured lesson and actionable preparation with the schedule, then limits the attention area to three priorities. Notes in Up Next resolve against the exact learner and lesson plus the signed-in coach's recovery state. The Student view features the next lesson, current material and one published feedback excerpt. The Family Hub separates the learner filter, schedule, responsibilities and permission-gated links. Real authorized profile photos occupy the featured portrait space when available. The application uses initials when a photo is absent.
+
+The Coach dashboard uses three areas from the Adaptive Command Center direction. Up Next carries the exact lesson, prep and financial context. Today's Schedule retains lesson actions. Needs Attention displays up to three prioritized entries and links to the underlying queues.
+
+Training Home groups the next lesson, active practice, assigned resources, published feedback and permission-aware payment actions. Family Hub combines authorized schedules and work across learners. It reuses learner-scoped reads, hides restricted actions and omits the learner filter for single-student households.
+
+Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted household permission and physical-device acceptance remain part of the Release D integration gate. [Dashboard evidence](evidence/d-dashboards/)
+
+## Release D · Actor Page Builder
+
+The initial comparison missed the Coach publishing index and the hosted fixture's missing portrait. The v4 audit now includes the publishing index and Coach actor workspace. The index separates the live revision from the edit draft and gives review, live view, and workspace navigation distinct positions. The staging fixture formerly pointed to an older protected deploy that required sign-in for the image. Its generated portrait is now approved storage-backed media in a new synthetic published revision. The synthetic student's profile photo uses a separate private object. Existing published and draft text were preserved.
+
+The December 1 candidate gives Build, Preview and Review a full-viewport workspace using the existing focus and close behavior. Selected sections retain draft content across stages. The public portfolio keeps the existing portrait and editorial treatment, with a single discreet studio attribution in the footer. Visual acceptance remains with the owner.
+
+The revised Build stage gives the six workspaces distinct entry points and a private draft portrait summary. The selected workspace, section index and private preview sit alongside one another where width allows. Preview and Review retain their own actions. The public portfolio gives the biography a featured position only when the actor chooses it first, and displays credits in separate text rows.
+
+The Actor Builder moves through Build, Preview and Review. Build groups identity and headshot, biography, credits, media and résumé, appearance and contact visibility into six focused editors. The private preview keeps unsaved edits in context and has a visible return to Build. Review keeps draft saving and submission explicit. The builder reuses the released overlay, current writing area, and Actor media picker.
+
+The additive `20261126204952_actor_explicit_review_intents.sql` migration separates Request changes from Unpublish. A request for changes retains the current public revision and its approved media. Unpublish explicitly removes visibility. The legacy operation keeps its prior behavior for older clients. The existing anonymous response and historical deployment containment carry through.
+
+Synthetic browser captures at 390, 768 and 1440 CSS pixels use the actual builder. The permission and review pgTAP matrix passed against the isolated migration. Physical-device acceptance and authorized hosted integration are still required. [Actor evidence](evidence/d-actor/)
+
+The integrated D worktree combines the dashboards and Actor Builder on the reviewed Release C candidate. The public portfolio adds a forest studio header, links to available sections, compact editorial headings, and a portrait-first phone layout from the v4 references. The page retains the actor's selected layout and section order. The references use illustrative credits and media. The portal renders the actor's existing published text and approved media. Browser evidence uses a synthetic portrait. [Public portfolio evidence](evidence/d-actor/)

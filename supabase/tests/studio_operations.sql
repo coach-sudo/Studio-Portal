@@ -30,6 +30,12 @@ select lives_ok($$select public.command_actor_page('e5500000-0000-4000-8000-0000
 select is((select status::text from public.actor_profiles where id='e5500000-0000-4000-8000-000000000005'),'published','Draft edits retain the live public state');
 select is((select draft_content->>'bio' from public.actor_profiles where id='e5500000-0000-4000-8000-000000000005'),'Legacy biography','Legacy metadata survives an authorized portfolio edit');
 select throws_ok($$select public.command_actor_page('e5500000-0000-4000-8000-000000000005','save','{"portfolio":{"unapprovedField":"injected"}}',4,'pgtap-wave-five-unknown-field')$$,'P0001','VALIDATION_FAILED','New unknown portfolio keys are rejected');
+select lives_ok($$select public.command_actor_page('e5500000-0000-4000-8000-000000000005','save','{"status":"review_requested","portfolio":{}}',4,'pgtap-actor-review-request')$$,'Actor submits the working revision separately');
+select lives_ok($$select public.command_actor_page('e5500000-0000-4000-8000-000000000005','review','{"status":"request_changes"}',5,'pgtap-actor-request-changes')$$,'Authorized coach requests changes without touching the live revision');
+select is((select status::text from public.actor_profiles where id='e5500000-0000-4000-8000-000000000005'),'published','Requesting changes preserves public availability');
+select is((select draft_status from public.actor_profiles where id='e5500000-0000-4000-8000-000000000005'),'changes_requested','Review feedback applies only to the draft');
+select lives_ok($$select public.command_actor_page('e5500000-0000-4000-8000-000000000005','review','{"status":"unpublish"}',6,'pgtap-actor-unpublish')$$,'Unpublishing is a separate explicit operation');
+select is((select status::text from public.actor_profiles where id='e5500000-0000-4000-8000-000000000005'),'changes_requested','Explicit unpublish removes availability');
 -- Inspect the private revision as the test oracle; do not grant browser access.
 reset role;
 select is((select r.content->>'bio' from public.actor_profile_revisions r join public.actor_profiles p on p.published_revision_id=r.id where p.id='e5500000-0000-4000-8000-000000000005'),'Original biography','Public revision is unchanged by draft edits');

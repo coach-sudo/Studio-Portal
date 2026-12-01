@@ -136,7 +136,7 @@ export function StudentWorkspace() {
     | "note"
     | null
   >(null);
-  const { data, isDemo } = useStudioRoute(
+  const { data, isDemo, isError, isFetching } = useStudioRoute(
     "coach",
     undefined,
     studentWorkspaceDomains(location.pathname, !dialog),
@@ -170,24 +170,53 @@ export function StudentWorkspace() {
       );
   }, [location.pathname]);
   useEffect(() => {
-    const requested = new URLSearchParams(location.search).get("writeNote");
-    if (!requested || !data || !student) return;
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("writeNote");
+    const target = params.get("noteTarget");
+    if (!requested || !data || !student || (target && isFetching)) return;
     const lesson = data.lessons.find(
       (item) =>
         item.id === requested && belongsToStudent(data, item, student.id),
     );
-    if (!lesson) return;
-    const draft = lessonDraft(data, student.id, requested);
-    setWorkflowLessonId(requested);
-    setEditingNote(draft);
-    setDialog("note");
-    const params = new URLSearchParams(location.search);
+    const notes = data.notes.filter(
+      (note) =>
+        note.lessonId === requested &&
+        note.studentId === student.id &&
+        (note.status === "draft" || note.status === "published"),
+    );
+    const current =
+      target && target !== "new"
+        ? notes.find((note) => note.id === target)
+        : lessonDraft(data, student.id, requested);
+    if (
+      !lesson ||
+      (target && isError) ||
+      (target === "new" && notes.length) ||
+      (target && target !== "new" && !current)
+    ) {
+      setNotice(
+        "This lesson or its note changed. Return to Today and reopen it.",
+      );
+    } else {
+      setWorkflowLessonId(requested);
+      setEditingNote(current);
+      setDialog("note");
+    }
     params.delete("writeNote");
+    params.delete("noteTarget");
     navigate(
       { pathname: location.pathname, search: params.toString() },
       { replace: true },
     );
-  }, [data, student, location.pathname, location.search, navigate]);
+  }, [
+    data,
+    student,
+    isError,
+    isFetching,
+    location.pathname,
+    location.search,
+    navigate,
+  ]);
   if (!data) return <div className="loading">Opening student record…</div>;
   if (!student) return <RecordUnavailable fallback="/coach/students" />;
 

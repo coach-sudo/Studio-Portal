@@ -136,8 +136,14 @@ for (const width of [390, 768, 1440]) {
         ),
       ).toBe(true);
       if (role === "coach") {
+        await page
+          .locator(".dashboard-timeline .dashboard-lesson-actions > summary")
+          .first()
+          .click();
         const brokenWords = await page
-          .locator(".today-lesson-row .row-actions")
+          .locator(
+            ".dashboard-timeline .dashboard-lesson-actions[open] .form-actions",
+          )
           .evaluateAll((actions) => {
             const broken: string[] = [];
             for (const action of actions) {
@@ -161,6 +167,10 @@ for (const width of [390, 768, 1440]) {
             return broken;
           });
         expect(brokenWords).toEqual([]);
+        await page
+          .locator(".dashboard-timeline .dashboard-lesson-actions > summary")
+          .first()
+          .click();
       }
       await page.screenshot({
         path: info.outputPath(`${role}-${width}.png`),

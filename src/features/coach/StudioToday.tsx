@@ -1,6 +1,5 @@
 import { localSchedulingConflicts } from "../../domain/schedulingConflicts";
-import { CoachFinanceSnapshot } from "./FinanceCenter";
-import { DashboardSystemAlerts } from "./SystemHealth";
+import "../../styles/dashboards.css";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { recordLink } from "../../app/recordLinks";
 import {
@@ -10,10 +9,11 @@ import {
   isSharedLesson,
 } from "../../domain/coachingContext";
 import { JoinLessonBanner } from "../../components/JoinLessonBanner";
-import { coachOperationalSummary } from "../../domain/coachOperationalSummary";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "react-router-dom";
 import {
   CalendarDays,
+  ArrowRight,
   CheckCircle2,
   FileText,
   FolderOpen,
@@ -46,6 +46,11 @@ import {
   studioDateKey,
 } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
+import { useSearchIdentity } from "../../data/globalSearch";
+import {
+  lessonNoteAction,
+  readLessonNoteAction,
+} from "../../data/lessonNoteAction";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { sourceLabel, studentName } from "./StudioOperations.shared";
@@ -65,16 +70,16 @@ export function TodayView({
     [rescheduling, setRescheduling] = useState<Lesson>(),
     [rescheduleBusy, setRescheduleBusy] = useState(false),
     [prepBusy, setPrepBusy] = useState("");
+  const { hash } = useLocation();
   const today = studioDateKey(new Date(), data.settings.timezone);
   const lessons = data.lessons
     .filter(
       (i) =>
-        i.status === "scheduled" &&
+        ["scheduled", "completed"].includes(i.status) &&
         studioDateKey(i.startsAt, data.settings.timezone) === today,
     )
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const now = Date.now();
-  const operational = coachOperationalSummary(data, now);
   const upNext = data.lessons
     .filter(
       (lesson) =>
@@ -84,13 +89,76 @@ export function TodayView({
   const nextContext = upNext?.studentId
     ? coachingContext(data, upNext.studentId, now)
     : undefined;
+  const noteIdentity = useSearchIdentity();
+  const noteStudent = upNext && !upNext.offeringId ? upNext.studentId : "";
+  const nextNote = useQuery({
+    queryKey: ["dashboard-lesson-note", noteIdentity, noteStudent, upNext?.id],
+    queryFn: ({ signal }) =>
+      readLessonNoteAction(noteIdentity!, noteStudent!, upNext!.id, signal),
+    enabled: !isDemo && !!noteIdentity && !!noteStudent,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
+  });
+  const noteOpening = useRef(false);
+  const [openingNote, setOpeningNote] = useState(false);
+  const openedLessonKey = useRef("");
+  openedLessonKey.current = `${noteIdentity}:${noteStudent}:${upNext?.id}`;
+  const demoNote = isDemo
+    ? lessonNoteAction(
+        data.notes
+          .filter(
+            (note) =>
+              note.studentId === noteStudent && note.lessonId === upNext?.id,
+          )
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+      )
+    : undefined;
+  const noteAction = demoNote ?? (nextNote.isError ? undefined : nextNote.data);
+  const openNextNote = async () => {
+    if (!noteStudent || !upNext || noteOpening.current) return;
+    const key = openedLessonKey.current;
+    noteOpening.current = true;
+    setOpeningNote(true);
+    try {
+      const fresh =
+        demoNote ?? (await nextNote.refetch({ throwOnError: true })).data;
+      if (!fresh || key !== openedLessonKey.current) return;
+      if (fresh.view && fresh.noteId) {
+        navigate(
+          recordLink("coach", {
+            kind: "note",
+            id: fresh.noteId,
+            studentId: noteStudent,
+          }),
+        );
+        return;
+      }
+      const params = new URLSearchParams({
+        writeNote: upNext.id,
+        noteTarget: fresh.noteId ?? "new",
+      });
+      navigate(`${coachLessonLink(upNext)}?${params}`);
+    } catch {
+      // The query presents the unavailable state and a retry action.
+    } finally {
+      noteOpening.current = false;
+      setOpeningNote(false);
+    }
+  };
   const featuredLessonId =
     lessons.find(
       (lesson) =>
+        lesson.status === "scheduled" &&
         new Date(lesson.startsAt).getTime() <= now &&
         new Date(lesson.endsAt).getTime() >= now,
     )?.id ||
-    lessons.find((lesson) => new Date(lesson.startsAt).getTime() >= now)?.id;
+    lessons.find(
+      (lesson) =>
+        lesson.status === "scheduled" && Date.parse(lesson.startsAt) >= now,
+    )?.id;
   const noteFollowups = data.lessons
     .filter((lesson) => {
       const ended = new Date(lesson.endsAt).getTime();
@@ -248,48 +316,202 @@ export function TodayView({
       setPrepBusy("");
     }
   };
+  const attention = [
+    ...bookingAttention.map((item) => ({
+      key: `booking-${item.id}`,
+      title: item.guestName,
+      detail: "Booking needs attention",
+      label: "Open booking",
+      open: () =>
+        navigate(
+          recordLink("coach", {
+            kind: "booking",
+            id: item.id,
+            studentId: item.studentId,
+          }),
+        ),
+    })),
+    ...noteFollowups.map((lesson) => ({
+      key: `note-${lesson.id}`,
+      title: studentName(data, lesson.studentId) + " · " + lesson.topic,
+      detail:
+        Date.parse(lesson.endsAt) + 48 * 3_600_000 <= now
+          ? "Lesson note overdue"
+          : "Lesson note due",
+      label: lesson.offeringId
+        ? "Open class"
+        : lessonDraft(data, lesson.studentId, lesson.id)
+          ? "Continue draft"
+          : "Write note",
+      open: () => navigate(coachLessonLink(lesson, true)),
+    })),
+    ...helpRequests.map((item) => ({
+      key: `help-${item.id}`,
+      title: studentName(data, item.studentId) + " · " + item.title,
+      detail: "Practice help requested",
+      label: "Open work",
+      open: () =>
+        navigate(
+          item.lessonId
+            ? `/coach/students/${item.studentId}/lessons/${item.lessonId}#practice-${item.id}`
+            : `/coach/students/${item.studentId}/work#practice-${item.id}`,
+        ),
+    })),
+    ...reviewGroups.map(([item]) => ({
+      key: `import-${item.id}`,
+      title: importSummary(item),
+      detail: sourceLabel(item.detectedSource) + " · Import to verify",
+      label: "Verify",
+      open: () => setReviewing(item),
+    })),
+    ...pendingMaterials.map((item) => ({
+      key: `material-${item.id}`,
+      title: item.title,
+      detail: studentName(data, item.studentId) + " · Actor material approval",
+      label: "Review material",
+      open: () =>
+        navigate(
+          recordLink("coach", {
+            kind: "resource",
+            id: item.resourceId || item.id,
+            studentId: item.studentId,
+          }),
+        ),
+    })),
+    ...pendingActorPages.map((item) => ({
+      key: `actor-${item.id}`,
+      title: item.displayName,
+      detail: "Actor page review requested",
+      label: "Review actor page",
+      open: () => navigate(`/coach/students/${item.studentId}/actor-page`),
+    })),
+  ];
+  const prepControls = (lesson: Lesson) => (
+    <fieldset
+      className="today-prep-checks"
+      aria-label={`Preparation for ${studentName(data, lesson.studentId)}`}
+    >
+      <legend>Preparation</legend>
+      {(
+        [
+          ["planned", "Plan"],
+          ["setupReady", "Setup"],
+          ["materialsReady", "Materials"],
+        ] as const
+      ).map(([key, label]) => (
+        <label key={key} className="compact-check">
+          <input
+            type="checkbox"
+            checked={Boolean(lesson.preparation?.[key])}
+            disabled={Boolean(prepBusy)}
+            onChange={() => void togglePreparation(lesson, key)}
+          />
+          <span>{label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+
   return (
     <>
       <JoinLessonBanner lessons={data.lessons} />
-      <div className="today-focus-grid">
+      {notice && (
+        <p className="portal-notice" role="status">
+          {notice}
+        </p>
+      )}
+      <div className="today-dashboard">
         <Section title="Up next" marked>
           {upNext ? (
-            <div className="coaching-next">
-              <div>
-                <h3>
-                  {studentName(data, upNext.studentId)} · {upNext.topic}
-                </h3>
-                <p>
-                  {formatStudioDateTime(
-                    upNext.startsAt,
-                    data.settings.timezone,
-                  )}{" "}
-                  · {upNext.locationLabel}
+            <div
+              className={`today-hero${nextContext?.student.profilePhotoUrl ? " has-portrait" : ""}`}
+            >
+              {nextContext?.student.profilePhotoUrl && (
+                <img
+                  className="dashboard-portrait"
+                  src={nextContext.student.profilePhotoUrl}
+                  alt=""
+                />
+              )}
+              <div className="today-hero-content">
+                <p className="dashboard-featured-name">
+                  {studentName(data, upNext.studentId)}
+                </p>
+                <h3>{upNext.topic}</h3>
+                <p className="dashboard-lesson-meta">
+                  <CalendarDays aria-hidden="true" />
+                  <time dateTime={upNext.startsAt}>
+                    {formatStudioDateTime(
+                      upNext.startsAt,
+                      data.settings.timezone,
+                    )}
+                  </time>
+                  {" · "}
+                  {upNext.locationLabel}
                 </p>
                 {nextContext?.student.focusArea && (
-                  <small>{nextContext.student.focusArea}</small>
+                  <p>{nextContext.student.focusArea}</p>
+                )}
+                {nextContext?.feedback[0] && (
+                  <div className="dashboard-context">
+                    <FileText size={17} aria-hidden="true" />
+                    <div>
+                      <strong>Recent feedback</strong>
+                      <Link
+                        to={recordLink("coach", {
+                          kind: "note",
+                          id: nextContext.feedback[0].id,
+                          studentId: nextContext.feedback[0].studentId,
+                        })}
+                      >
+                        {nextContext.feedback[0].title}
+                      </Link>
+                      {nextContext.feedback[0].body.trim() && (
+                        <p className="dashboard-feedback-excerpt">
+                          {nextContext.feedback[0].body}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
-              <div className="form-actions">
+              <div className="today-featured-preparation">
+                {prepControls(upNext)}
+                <LessonReadinessPanel
+                  lesson={upNext}
+                  data={data}
+                  now={now}
+                  compact
+                />
+              </div>
+              <div className="today-featured-actions">
                 <button
                   className="primary"
+                  aria-label="Open lesson workspace"
                   onClick={() => navigate(coachLessonLink(upNext))}
                 >
-                  Open lesson workspace
+                  Open lesson <ArrowRight size={18} aria-hidden="true" />
                 </button>
-                {!upNext.offeringId && upNext.studentId && (
-                  <button
-                    onClick={() => navigate(coachLessonLink(upNext, true))}
-                  >
-                    {lessonDraft(data, upNext.studentId, upNext.id)
-                      ? "Continue draft"
-                      : "Write note"}
-                  </button>
-                )}
+                {noteStudent &&
+                  (noteAction ? (
+                    <button
+                      disabled={openingNote}
+                      onClick={() => void openNextNote()}
+                    >
+                      <FileText size={18} aria-hidden="true" />{" "}
+                      {noteAction.label}
+                    </button>
+                  ) : nextNote.isError ? (
+                    <button
+                      disabled={nextNote.isFetching}
+                      onClick={() => void nextNote.refetch()}
+                    >
+                      Retry loading notes
+                    </button>
+                  ) : (
+                    <span role="status">Checking lesson notes…</span>
+                  ))}
               </div>
-              {nextContext?.feedback[0] && (
-                <small>Recent feedback · {nextContext.feedback[0].title}</small>
-              )}
             </div>
           ) : (
             <EmptyState
@@ -298,326 +520,378 @@ export function TodayView({
             />
           )}
         </Section>
-        <Section title="Today’s lessons" marked>
-          {notice && <p className="portal-notice">{notice}</p>}
-          <div className="workflow-list">
-            {lessons.map((lesson, index) => {
+        <Section
+          title="Today’s schedule"
+          aside={
+            <Link className="button-link" to="/coach/bookings">
+              View calendar
+            </Link>
+          }
+        >
+          <ol className="dashboard-timeline">
+            {lessons.map((lesson) => {
+              const completed = lesson.status === "completed";
               const isActive =
-                new Date(lesson.startsAt).getTime() <= now &&
-                new Date(lesson.endsAt).getTime() >= now;
+                !completed &&
+                Date.parse(lesson.startsAt) <= now &&
+                Date.parse(lesson.endsAt) >= now;
               const isFeatured = lesson.id === featuredLessonId;
               return (
-                <article
+                <li
                   key={lesson.id}
-                  className={`today-lesson-row${isFeatured ? " featured" : ""}`}
+                  className={isFeatured ? "featured" : undefined}
                 >
-                  <span>{index + 1}</span>
-                  <div className="today-lesson-copy">
-                    <strong>
-                      {studentName(data, lesson.studentId)} · {lesson.topic}
-                    </strong>
-                    <small>
+                  <div className="dashboard-timeline-row">
+                    <time dateTime={lesson.startsAt}>
                       {formatStudioTime(
                         lesson.startsAt,
                         data.settings.timezone,
-                      )}{" "}
-                      · {lesson.locationLabel} ·{" "}
-                      {sourceLabel(lesson.sourceProvider)}
-                    </small>
-                    <div
-                      className="today-prep-checks"
-                      aria-label={`Preparation for ${studentName(data, lesson.studentId)}`}
-                    >
-                      {(
-                        [
-                          ["planned", "Plan"],
-                          ["setupReady", "Setup"],
-                          ["materialsReady", "Materials"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <label key={key} className="compact-check">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(lesson.preparation?.[key])}
-                            disabled={Boolean(prepBusy)}
-                            onChange={() => void togglePreparation(lesson, key)}
-                          />
-                          <span>{label}</span>
-                        </label>
-                      ))}
+                      )}
+                    </time>
+                    <div>
+                      <Link to={coachLessonLink(lesson)}>
+                        {studentName(data, lesson.studentId)}
+                      </Link>
+                      <span>{lesson.topic}</span>
                     </div>
-                    <LessonReadinessPanel
-                      lesson={lesson}
-                      data={data}
-                      now={now}
-                    />
+                    <Status
+                      tone={
+                        isActive
+                          ? "warn"
+                          : completed || isFeatured
+                            ? "good"
+                            : "neutral"
+                      }
+                    >
+                      {completed
+                        ? "Completed"
+                        : isActive
+                          ? "In progress"
+                          : isFeatured
+                            ? "Up next"
+                            : "Scheduled"}
+                    </Status>
                   </div>
-                  <Status
-                    tone={isActive ? "warn" : isFeatured ? "good" : "neutral"}
-                  >
-                    {isActive
-                      ? "in progress"
-                      : isFeatured
-                        ? "next"
-                        : "scheduled"}
-                  </Status>
-                  <div className="row-actions">
-                    <button onClick={() => navigate(coachLessonLink(lesson))}>
-                      Open lesson
-                    </button>
-                    <button onClick={() => setRescheduling(lesson)}>
-                      Reschedule
-                    </button>
-                    {!isSharedLesson(data, lesson) && (
-                      <button onClick={() => void complete(lesson)}>
-                        Complete
+                  <details className="dashboard-lesson-actions">
+                    <summary
+                      aria-label={`Lesson actions for ${studentName(data, lesson.studentId)} · ${lesson.topic}`}
+                    >
+                      <span aria-hidden="true">···</span>
+                    </summary>
+                    <div className="form-actions">
+                      <button onClick={() => navigate(coachLessonLink(lesson))}>
+                        Open lesson
                       </button>
+                      {!completed && (
+                        <button onClick={() => setRescheduling(lesson)}>
+                          Reschedule
+                        </button>
+                      )}
+                      {!completed && !isSharedLesson(data, lesson) && (
+                        <button onClick={() => void complete(lesson)}>
+                          Complete
+                        </button>
+                      )}
+                    </div>
+                    {!completed && lesson.id !== upNext?.id && (
+                      <>
+                        {prepControls(lesson)}
+                        <LessonReadinessPanel
+                          lesson={lesson}
+                          data={data}
+                          now={now}
+                        />
+                      </>
                     )}
-                  </div>
-                </article>
+                  </details>
+                </li>
               );
             })}
-            {!lessons.length && (
-              <EmptyState
-                title="The rest of today is clear"
-                detail="Open the week preview for upcoming lessons."
-              />
-            )}
-          </div>
+          </ol>
+          {!lessons.length && (
+            <p className="dashboard-clear-day">
+              <CalendarDays size={17} aria-hidden="true" />
+              No lessons today
+            </p>
+          )}
+          <details className="dashboard-lesson-actions">
+            <summary>Week preview</summary>
+            <div className="table-list">
+              {data.lessons
+                .filter(
+                  (lesson) =>
+                    lesson.status === "scheduled" &&
+                    Date.parse(lesson.startsAt) >= now &&
+                    Date.parse(lesson.startsAt) < now + 7 * 86400000,
+                )
+                .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+                .map((lesson) => (
+                  <button
+                    key={lesson.id}
+                    onClick={() => navigate(coachLessonLink(lesson))}
+                  >
+                    {studentName(data, lesson.studentId)} · {lesson.topic} ·{" "}
+                    {formatStudioDateTime(
+                      lesson.startsAt,
+                      data.settings.timezone,
+                    )}
+                  </button>
+                ))}
+            </div>
+          </details>
         </Section>
-      </div>
-      <aside className="workspace-summary" aria-label="Today at a glance">
-        <strong>Today at a glance</strong>
-        <span>
-          {lessons.length} lessons · {operational.readyCount} ready
-        </span>
-        <CoachFinanceSnapshot data={data} isDemo={isDemo} />
-        <button onClick={() => navigate("/coach/inbox")}>
-          {operational.upcomingCommunication} communications queued
-        </button>
-      </aside>
-      <DashboardSystemAlerts studio={data.studioId} isDemo={isDemo} />
-      <details>
-        <summary>Week preview</summary>
-        <div className="table-list">
-          {data.lessons
-            .filter(
-              (l) =>
-                l.status === "scheduled" &&
-                Date.parse(l.startsAt) >= now &&
-                Date.parse(l.startsAt) < now + 7 * 86400000,
-            )
-            .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-            .map((l) => (
-              <button key={l.id} onClick={() => navigate(coachLessonLink(l))}>
-                {studentName(data, l.studentId)} · {l.topic} ·{" "}
-                {formatStudioDateTime(l.startsAt, data.settings.timezone)}
-              </button>
-            ))}
-        </div>
-      </details>
-      <Section title="Notes due within 48 hours" marked>
-        <div className="workflow-list">
-          {notePage.visible.map((lesson) => {
-            const due = new Date(
-                new Date(lesson.endsAt).getTime() + 48 * 60 * 60 * 1000,
-              ),
-              remaining = due.getTime() - Date.now();
-            return (
-              <article className="note-followup-row" key={`note-${lesson.id}`}>
-                <FileText />
-                <div>
-                  <strong>
-                    {studentName(data, lesson.studentId)} · {lesson.topic}
-                  </strong>
-                  <small>
-                    {remaining > 0
-                      ? `${Math.max(1, Math.ceil(remaining / 3_600_000))} hours remaining`
-                      : `Overdue since ${formatStudioDateTime(due, data.settings.timezone)}`}
-                  </small>
-                </div>
-                <Status
-                  tone={
-                    remaining <= 0
-                      ? "danger"
-                      : remaining < 12 * 3_600_000
-                        ? "warn"
-                        : "neutral"
-                  }
-                >
-                  {remaining <= 0 ? "overdue" : "due"}
-                </Status>
-                <button onClick={() => navigate(coachLessonLink(lesson, true))}>
-                  {lesson.offeringId
-                    ? "Open class"
-                    : lessonDraft(data, lesson.studentId, lesson.id)
-                      ? "Continue draft"
-                      : "Write note"}
-                </button>
-              </article>
-            );
-          })}
-          {!noteFollowups.length && (
+        <Section title="Needs attention" marked>
+          {attention.length ? (
+            <ul className="dashboard-attention">
+              {attention.slice(0, 3).map((item) => (
+                <li key={item.key}>
+                  <span className="dashboard-attention-mark" aria-hidden="true">
+                    <FileText size={16} />
+                  </span>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <span>{item.detail}</span>
+                  </div>
+                  <button className="button-link" onClick={item.open}>
+                    {item.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
             <EmptyState
-              title="Lesson notes are caught up"
-              detail="A reminder appears here after each lesson and remains until a note is published."
+              title="No actions waiting"
+              detail="Lesson follow-ups and review requests appear here."
             />
           )}
-        </div>
-        {noteFollowups.length > 0 && (
-          <ListControls
-            page={notePage.page}
-            pageCount={notePage.pageCount}
-            pageSize={notePage.pageSize}
-            total={notePage.total}
-            onPage={notePage.setPage}
-            onPageSize={notePage.setPageSize}
-            label="note follow-ups"
-          />
-        )}
-      </Section>
-      {reviewGroups.length > 0 && (
-        <div id="verification">
-          <Section title="Verify imported lessons">
-            <div className="table-list">
-              {importPage.visible.map((group) => {
-                const item = group[0];
-                return (
-                  <article key={item.id}>
-                    <CalendarDays />
-                    <div>
-                      <strong>
-                        {sourceLabel(item.detectedSource)}
-                        {group.length > 1
-                          ? ` · ${group.length} matching lessons`
-                          : " lesson"}
-                      </strong>
-                      <small>
-                        {importSummary(item)} ·{" "}
-                        {item.studentId
-                          ? `suggested: ${studentName(data, item.studentId)} · `
-                          : "student not matched · "}
-                        {Math.round(item.confidence * 100)}% confidence
-                        {item.matchedBy ? ` by ${item.matchedBy}` : ""}
-                      </small>
-                    </div>
-                    <Status tone="warn">needs decision</Status>
-                    <button onClick={() => setReviewing(item)}>Verify</button>
-                  </article>
-                );
-              })}
-            </div>
-            <ListControls
-              page={importPage.page}
-              pageCount={importPage.pageCount}
-              pageSize={importPage.pageSize}
-              total={importPage.total}
-              onPage={importPage.setPage}
-              onPageSize={importPage.setPageSize}
-              label="import groups"
-            />
-          </Section>
-        </div>
-      )}
-      {(pendingMaterials.length > 0 ||
-        pendingActorPages.length > 0 ||
-        helpRequests.length > 0 ||
-        bookingAttention.length > 0) && (
-        <Section title="Approve & resolve" marked>
-          <div className="table-list">
-            {pendingMaterials.map((item) => (
-              <article key={`material-${item.id}`}>
-                <FolderOpen />
-                <div>
-                  <strong>Review {item.title}</strong>
-                  <small>
-                    {studentName(data, item.studentId)} · actor material
-                  </small>
+          <details
+            className="dashboard-queues"
+            open={hash === "#verification" || undefined}
+          >
+            <summary>All studio queues</summary>
+            <nav
+              className="dashboard-queue-links"
+              aria-label="Related studio queues"
+            >
+              <Link to="/coach/finance">Finance</Link>
+              <Link to="/coach/inbox">Communications</Link>
+            </nav>
+            <Section title="Notes due within 48 hours" marked>
+              <div className="workflow-list">
+                {notePage.visible.map((lesson) => {
+                  const due = new Date(
+                      new Date(lesson.endsAt).getTime() + 48 * 60 * 60 * 1000,
+                    ),
+                    remaining = due.getTime() - Date.now();
+                  return (
+                    <article
+                      className="note-followup-row"
+                      key={`note-${lesson.id}`}
+                    >
+                      <FileText />
+                      <div>
+                        <strong>
+                          {studentName(data, lesson.studentId)} · {lesson.topic}
+                        </strong>
+                        <small>
+                          {remaining > 0
+                            ? `${Math.max(1, Math.ceil(remaining / 3_600_000))} hours remaining`
+                            : `Overdue since ${formatStudioDateTime(due, data.settings.timezone)}`}
+                        </small>
+                      </div>
+                      <Status
+                        tone={
+                          remaining <= 0
+                            ? "danger"
+                            : remaining < 12 * 3_600_000
+                              ? "warn"
+                              : "neutral"
+                        }
+                      >
+                        {remaining <= 0 ? "overdue" : "due"}
+                      </Status>
+                      <button
+                        onClick={() => navigate(coachLessonLink(lesson, true))}
+                      >
+                        {lesson.offeringId
+                          ? "Open class"
+                          : lessonDraft(data, lesson.studentId, lesson.id)
+                            ? "Continue draft"
+                            : "Write note"}
+                      </button>
+                    </article>
+                  );
+                })}
+                {!noteFollowups.length && (
+                  <EmptyState
+                    title="Lesson notes are caught up"
+                    detail="A reminder appears here after each lesson and remains until a note is published."
+                  />
+                )}
+              </div>
+              {noteFollowups.length > 0 && (
+                <ListControls
+                  page={notePage.page}
+                  pageCount={notePage.pageCount}
+                  pageSize={notePage.pageSize}
+                  total={notePage.total}
+                  onPage={notePage.setPage}
+                  onPageSize={notePage.setPageSize}
+                  label="note follow-ups"
+                />
+              )}
+            </Section>
+            {reviewGroups.length > 0 && (
+              <div id="verification">
+                <Section title="Verify imported lessons">
+                  <div className="table-list">
+                    {importPage.visible.map((group) => {
+                      const item = group[0];
+                      return (
+                        <article key={item.id}>
+                          <CalendarDays />
+                          <div>
+                            <strong>
+                              {sourceLabel(item.detectedSource)}
+                              {group.length > 1
+                                ? ` · ${group.length} matching lessons`
+                                : " lesson"}
+                            </strong>
+                            <small>
+                              {importSummary(item)} ·{" "}
+                              {item.studentId
+                                ? `suggested: ${studentName(data, item.studentId)} · `
+                                : "student not matched · "}
+                              {Math.round(item.confidence * 100)}% confidence
+                              {item.matchedBy ? ` by ${item.matchedBy}` : ""}
+                            </small>
+                          </div>
+                          <Status tone="warn">needs decision</Status>
+                          <button onClick={() => setReviewing(item)}>
+                            Verify
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                  <ListControls
+                    page={importPage.page}
+                    pageCount={importPage.pageCount}
+                    pageSize={importPage.pageSize}
+                    total={importPage.total}
+                    onPage={importPage.setPage}
+                    onPageSize={importPage.setPageSize}
+                    label="import groups"
+                  />
+                </Section>
+              </div>
+            )}
+            {(pendingMaterials.length > 0 ||
+              pendingActorPages.length > 0 ||
+              helpRequests.length > 0 ||
+              bookingAttention.length > 0) && (
+              <Section title="Approve & resolve" marked>
+                <div className="table-list">
+                  {pendingMaterials.map((item) => (
+                    <article key={`material-${item.id}`}>
+                      <FolderOpen />
+                      <div>
+                        <strong>Review {item.title}</strong>
+                        <small>
+                          {studentName(data, item.studentId)} · actor material
+                        </small>
+                      </div>
+                      <Status tone="warn">approval</Status>
+                      <button
+                        onClick={() =>
+                          navigate(
+                            recordLink("coach", {
+                              kind: "resource",
+                              id: item.resourceId || item.id,
+                              studentId: item.studentId,
+                            }),
+                          )
+                        }
+                      >
+                        Review
+                      </button>
+                    </article>
+                  ))}
+                  {pendingActorPages.map((item) => (
+                    <article key={`actor-${item.id}`}>
+                      <UserRound />
+                      <div>
+                        <strong>Review {item.displayName}’s actor page</strong>
+                        <small>Requested by the student</small>
+                      </div>
+                      <Status tone="warn">approval</Status>
+                      <button
+                        onClick={() =>
+                          navigate(
+                            `/coach/students/${item.studentId}/actor-page`,
+                          )
+                        }
+                      >
+                        Review
+                      </button>
+                    </article>
+                  ))}
+                  {helpRequests.map((item) => (
+                    <article key={`help-${item.id}`}>
+                      <CheckCircle2 />
+                      <div>
+                        <strong>
+                          {studentName(data, item.studentId)} asked for help
+                        </strong>
+                        <small>{item.title}</small>
+                      </div>
+                      <Status tone="warn">reply</Status>
+                      <button
+                        onClick={() =>
+                          navigate(
+                            item.lessonId
+                              ? `/coach/students/${item.studentId}/lessons/${item.lessonId}#practice-${item.id}`
+                              : `/coach/students/${item.studentId}/work#practice-${item.id}`,
+                          )
+                        }
+                      >
+                        Open work
+                      </button>
+                    </article>
+                  ))}
+                  {bookingAttention.map((item) => (
+                    <article key={`booking-${item.id}`}>
+                      <CalendarDays />
+                      <div>
+                        <strong>
+                          {item.guestName} · {item.reference}
+                        </strong>
+                        <small>
+                          Booking or integration delivery needs attention
+                        </small>
+                      </div>
+                      <Status tone="warn">resolve</Status>
+                      <button
+                        onClick={() =>
+                          navigate(
+                            recordLink("coach", {
+                              kind: "booking",
+                              id: item.id,
+                              studentId: item.studentId,
+                            }),
+                          )
+                        }
+                      >
+                        Open
+                      </button>
+                    </article>
+                  ))}
                 </div>
-                <Status tone="warn">approval</Status>
-                <button
-                  onClick={() =>
-                    navigate(
-                      recordLink("coach", {
-                        kind: "resource",
-                        id: item.resourceId || item.id,
-                        studentId: item.studentId,
-                      }),
-                    )
-                  }
-                >
-                  Review
-                </button>
-              </article>
-            ))}
-            {pendingActorPages.map((item) => (
-              <article key={`actor-${item.id}`}>
-                <UserRound />
-                <div>
-                  <strong>Review {item.displayName}’s actor page</strong>
-                  <small>Requested by the student</small>
-                </div>
-                <Status tone="warn">approval</Status>
-                <button
-                  onClick={() =>
-                    navigate(`/coach/students/${item.studentId}/actor-page`)
-                  }
-                >
-                  Review
-                </button>
-              </article>
-            ))}
-            {helpRequests.map((item) => (
-              <article key={`help-${item.id}`}>
-                <CheckCircle2 />
-                <div>
-                  <strong>
-                    {studentName(data, item.studentId)} asked for help
-                  </strong>
-                  <small>{item.title}</small>
-                </div>
-                <Status tone="warn">reply</Status>
-                <button
-                  onClick={() =>
-                    navigate(
-                      item.lessonId
-                        ? `/coach/students/${item.studentId}/lessons/${item.lessonId}#practice-${item.id}`
-                        : `/coach/students/${item.studentId}/work#practice-${item.id}`,
-                    )
-                  }
-                >
-                  Open work
-                </button>
-              </article>
-            ))}
-            {bookingAttention.map((item) => (
-              <article key={`booking-${item.id}`}>
-                <CalendarDays />
-                <div>
-                  <strong>
-                    {item.guestName} · {item.reference}
-                  </strong>
-                  <small>Booking or integration delivery needs attention</small>
-                </div>
-                <Status tone="warn">resolve</Status>
-                <button
-                  onClick={() =>
-                    navigate(
-                      recordLink("coach", {
-                        kind: "booking",
-                        id: item.id,
-                        studentId: item.studentId,
-                      }),
-                    )
-                  }
-                >
-                  Open
-                </button>
-              </article>
-            ))}
-          </div>
+              </Section>
+            )}
+          </details>
         </Section>
-      )}
+      </div>
       {reviewing && (
         <ImportReviewDialog
           item={reviewing}
