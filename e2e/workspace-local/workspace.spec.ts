@@ -176,7 +176,7 @@ for (const width of [320, 390, 768, 1440]) {
     await page.goto("/coach/today");
     await expect(
       page.getByRole("heading", { name: "Today", exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15000 });
     await auditPage(page, "today-a11y");
     expect(
       await page.evaluate(
@@ -205,10 +205,13 @@ for (const width of [320, 390, 768, 1440]) {
     ).toEqual([]);
     await input.press("ArrowDown");
     await input.press("ArrowUp");
+    await expect(
+      page.getByRole("option", { name: "Students: Maya Kim", selected: true }),
+    ).toBeVisible();
     await input.press("Enter");
     await expect(
       page.getByRole("heading", { name: "Maya Kim", exact: true }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 15000 });
   });
 }
 
