@@ -18,9 +18,9 @@ test("@journey Journey 02: home and schedule present deterministic lesson delive
   await expect(
     page.getByRole("heading", { name: /Welcome back/i }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Message coach" })).toHaveClass(
-    /primary-contact-action/,
-  );
+  const messageCoach = page.getByRole("link", { name: "Message coach" });
+  await expect(messageCoach).toBeVisible();
+  await expect(messageCoach).toHaveAttribute("href", "/portal/inbox");
   await expect(
     page.getByRole("link", { name: "Join Google Meet" }),
   ).toBeVisible();
