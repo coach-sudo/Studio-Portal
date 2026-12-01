@@ -299,8 +299,14 @@ describe("50 start-to-finish studio workflows", () => {
         await screen.findByRole("button", { name: /Create draft/i }),
       );
       expect(
-        await screen.findByText("/actors/sarah-patterson"),
+        await screen.findByRole("heading", {
+          name: "Sarah Patterson",
+          level: 2,
+        }),
       ).toBeInTheDocument();
+      expect(screen.getByText("Private Actor Page")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Build page" })).toBeEnabled();
+      expect(screen.queryByRole("link", { name: "View live page" })).toBeNull();
     });
     it("13 updates studio identity", async () => {
       const user = userEvent.setup();

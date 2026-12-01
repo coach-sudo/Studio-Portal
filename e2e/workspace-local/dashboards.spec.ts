@@ -181,6 +181,7 @@ test("Coach dashboard keeps three regions and exact lesson actions at each width
   await seedDashboard(page, baseURL!);
   await page.goto("/coach/today");
   const dashboard = page.locator(".today-dashboard");
+  await expect(dashboard).toBeVisible({ timeout: 15_000 });
   const priority = dashboard.locator(":scope > section:last-child");
   for (const width of widths) {
     await page.setViewportSize({ width, height: 980 });
