@@ -46,7 +46,7 @@
     "pdfjs-dist": "6.4.299",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.5",
     "sharp": "0.35.5",
     "stripe": "^22.5.0",
     "zod": "4.6.6"
