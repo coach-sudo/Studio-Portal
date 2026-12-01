@@ -77,6 +77,8 @@ Implement the batching logic, migrations, workers, and delivery settings during 
 
 ## Release D · Dashboard compositions
 
+On December 1, 2026, the owner completed review of protected staging revision `310b022932cd` and approved its visual direction and functionality. The approval covers Coach Today, Training Home, Family Hub, the Actor workspace and publishing index, and the public portfolio. Device-specific evidence and the technical release gates are tracked separately.
+
 The owner's Android captures identified gaps in the December 1 candidate. The mobile Coach masthead lacked the studio identity, the preparation label broke within a word, the next lesson's payment coverage read like part of a contradictory readiness badge, and the empty schedule used a full card. The correction restores the branded header, keeps preparation labels intact, puts the lesson and note actions on one row where they fit, and gives an empty day a compact timeline state. The expanded queue uses flat, browsable sections. Training Home consolidates its header actions, and Family Hub gives the learner filter and next exact lesson a visual anchor.
 
 The December 1 reconstruction makes the upcoming lesson the Coach focal point, uses connected timeline markers for schedule rows, and limits the home view to the three approved regions. Training Home separates rehearsal tasks, resource types and published feedback. Family Hub uses the same authorized timeline for the household and a selected learner, with work and payment actions attached to their learner context.
