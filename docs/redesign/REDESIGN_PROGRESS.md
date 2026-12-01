@@ -91,13 +91,13 @@ The Coach dashboard uses three areas from the Adaptive Command Center direction.
 
 Training Home groups the next lesson, active practice, assigned resources, published feedback and permission-aware payment actions. Family Hub combines authorized schedules and work across learners. It reuses learner-scoped reads, hides restricted actions and omits the learner filter for single-student households.
 
-Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted household permission and physical-device acceptance remain part of the Release D integration gate. [Dashboard evidence](evidence/d-dashboards/)
+Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted acceptance verified household permissions. The owner confirmed physical Android acceptance. [Dashboard evidence](evidence/d-dashboards/)
 
 ## Release D · Actor Page Builder
 
 The initial comparison missed the Coach publishing index and the hosted fixture's missing portrait. The v4 audit now includes the publishing index and Coach actor workspace. The index separates the live revision from the edit draft and gives review, live view, and workspace navigation distinct positions. The staging fixture formerly pointed to an older protected deploy that required sign-in for the image. Its generated portrait is now approved storage-backed media in a new synthetic published revision. The synthetic student's profile photo uses a separate private object. Existing published and draft text were preserved.
 
-The December 1 candidate gives Build, Preview and Review a full-viewport workspace using the existing focus and close behavior. Selected sections retain draft content across stages. The public portfolio keeps the existing portrait and editorial treatment, with a single discreet studio attribution in the footer. Visual acceptance remains with the owner.
+The December 1 candidate gives Build, Preview and Review a full-viewport workspace using the existing focus and close behavior. Selected sections retain draft content across stages. The public portfolio keeps the existing portrait and editorial treatment, with a single discreet studio attribution in the footer. The owner accepted this direction in the revised candidate.
 
 The revised Build stage gives the six workspaces distinct entry points and a private draft portrait summary. The selected workspace, section index and private preview sit alongside one another where width allows. Preview and Review retain their own actions. The public portfolio gives the biography a featured position only when the actor chooses it first, and displays credits in separate text rows.
 
@@ -105,6 +105,18 @@ The Actor Builder moves through Build, Preview and Review. Build groups identity
 
 The additive `20261126204952_actor_explicit_review_intents.sql` migration separates Request changes from Unpublish. A request for changes retains the current public revision and its approved media. Unpublish explicitly removes visibility. The legacy operation keeps its prior behavior for older clients. The existing anonymous response and historical deployment containment carry through.
 
-Synthetic browser captures at 390, 768 and 1440 CSS pixels use the actual builder. The permission and review pgTAP matrix passed against the isolated migration. Physical-device acceptance and authorized hosted integration are still required. [Actor evidence](evidence/d-actor/)
+Synthetic browser captures at 390, 768 and 1440 CSS pixels use the actual builder. The permission and review pgTAP matrix passed against the isolated migration. The final hosted candidate passed and the owner completed physical Android review. [Actor evidence](evidence/d-actor/)
 
 The integrated D worktree combines the dashboards and Actor Builder on the reviewed Release C candidate. The public portfolio adds a forest studio header, links to available sections, compact editorial headings, and a portrait-first phone layout from the v4 references. The page retains the actor's selected layout and section order. The references use illustrative credits and media. The portal renders the actor's existing published text and approved media. Browser evidence uses a synthetic portrait. [Public portfolio evidence](evidence/d-actor/)
+
+## Release D · Production acceptance
+
+The owner accepted revision `310b022932cd` on a physical Android phone. The verified production revision `85a1e94d37b9` is live in one locked deployment, `6b0f5273c10f034045a41c19`. The squash merge matches [PR #128](https://github.com/coach-sudo/Studio-Portal/pull/128). Required CI passed 64 deployed browser checks and 20 Calendar focus repetitions. The Actor review migration is applied, anonymous review remains denied, and the four Release C migrations are present. The prior B and C deploy URLs return 404, and Google and delivery configuration matches its pre-release snapshot. Live Coach Today, Actor publishing, and Calendar rendered in a signed-in session. Physical iOS Safari testing remains outstanding.
+
+## Release E · Connected workspaces
+
+Use the accepted Release D compositions as the benchmark for the remaining routes. Each workspace should establish a clear primary action, readable record hierarchy, explicit learner or access context, and responsive secondary actions. Carry forward the same exact-record navigation, overlay behavior, and permission checks on phone, tablet, and desktop. Use v3.1 for the visual compositions and v4.0 for touch, focus, state, and wrapping behavior.
+
+The first slice is the Coach Materials workspace. It moves Add material into the shared page header, gives search and filtering dedicated space, and presents continuous library rows with explicit access labels. The existing resource results, collection and classification tools, upload, assignment, and exact-record detail flows remain in use. This slice is isolated from production. Continue with the existing Materials, Assignments, Calendar, Payments, Messages, and Settings roadmap. Smart Notification Batching remains in Release F.
+
+The first slice passed local Chromium and WebKit checks at 390, 768, and 1440 CSS pixels. Search and access filters survive opening an exact resource and returning. The Add material drawer remains accessible from the header. The build stayed within the existing bundle failure limits.

@@ -1233,3 +1233,61 @@ test.describe("portal notification accessibility", () => {
     }
   });
 });
+
+test("Coach Materials keeps search, exact resources, and add actions usable across widths", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const data = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    data.settings.coachName = "Synthetic Coach";
+    data.materials[0].inLibrary = true;
+    data.materials[0].catalogVisibility = "studio";
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.goto("/coach/materials");
+  const search = page.getByRole("searchbox", { name: "Search resources" });
+  const add = page.getByRole("button", { name: "Add material", exact: true });
+  const result = page.locator(".resource-results article").filter({
+    hasText: "Canonical rehearsal text",
+  });
+  await expect(
+    page.getByRole("heading", { name: "Materials", level: 1 }),
+  ).toBeVisible({ timeout: 15_000 });
+  await search.fill("Canonical rehearsal");
+  const filters = page.locator(".resource-advanced > summary");
+  await filters.click();
+  await page
+    .getByRole("combobox", { name: "Access", exact: true })
+    .selectOption("studio", { timeout: 5000 });
+  await expect(filters).toHaveText("Filters (1)");
+  await filters.click();
+  await expect(
+    result.getByText("Student catalog", { exact: true }),
+  ).toBeVisible();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 980 });
+    await expect(add).toBeVisible();
+    await expect(search).toBeVisible();
+    await checkView(page);
+    await page.screenshot({
+      path: info.outputPath(`materials-${width}.png`),
+      fullPage: true,
+    });
+  }
+  await result.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(resourceId));
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(search).toHaveValue("Canonical rehearsal");
+  await expect(page).toHaveURL(/access=studio/);
+  await page.getByText("Library options", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Collections", exact: true }),
+  ).toBeVisible();
+  await add.click();
+  await expect(
+    page.getByRole("dialog", { name: "Add material" }),
+  ).toBeVisible();
+});

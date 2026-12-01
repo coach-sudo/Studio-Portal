@@ -1,3 +1,4 @@
+import { FileText, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { LessonFiles } from "./LessonFiles";
 import { useSearchIdentity } from "../../data/globalSearch";
@@ -12,7 +13,13 @@ import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { ResourceWorkspace } from "./ResourceWorkspace";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Drawer, EmptyState, Section } from "../../components/Primitives";
+import {
+  Drawer,
+  EmptyState,
+  PageHeader,
+  Section,
+  Status,
+} from "../../components/Primitives";
 import { WritingArea } from "../../components/WritingArea";
 import {
   metadataKinds,
@@ -383,6 +390,7 @@ export function ResourceBrowser({
   title,
   excludeScripts = false,
   primaryAction,
+  materialsWorkspace = false,
 }: {
   data: StudioSnapshot;
   isDemo: boolean;
@@ -395,6 +403,7 @@ export function ResourceBrowser({
   title?: string;
   excludeScripts?: boolean;
   primaryAction?: ReactNode;
+  materialsWorkspace?: boolean;
 }) {
   const store = useStudioStore(),
     queryClient = useQueryClient(),
@@ -541,132 +550,150 @@ export function ResourceBrowser({
       setBusy("");
     }
   };
-  return (
-    <Section
-      title={title || (catalog ? "Studio Library" : "My Materials")}
-      aside={
-        primaryAction ||
-        (showActions && canManage && (
-          <div className="page-actions">
-            <button
-              className="primary"
-              type="button"
-              onClick={() => setAdding(true)}
-            >
-              {lessonId ? "Attach resource" : "Add material"}
-            </button>
-            {coach && catalog && (
-              <button type="button" onClick={() => setCollections(true)}>
-                Collections
-              </button>
-            )}
-            {coach && catalog && (
-              <button type="button" onClick={() => setManaging(true)}>
-                Manage classifications
-              </button>
-            )}
-          </div>
-        ))
-      }
-    >
-      <div className="resource-search">
-        <label>
-          Search resources
+  const canAdd = showActions && canManage;
+  const addMaterial = canAdd && (
+    <button className="primary" type="button" onClick={() => setAdding(true)}>
+      {materialsWorkspace && <Plus size={18} aria-hidden="true" />}
+      {lessonId ? "Attach resource" : "Add material"}
+    </button>
+  );
+  const librarySettings = (
+    <>
+      <button type="button" onClick={() => setCollections(true)}>
+        Collections
+      </button>
+      <button type="button" onClick={() => setManaging(true)}>
+        Manage classifications
+      </button>
+    </>
+  );
+  const accessFilter = (
+    <label>
+      Access
+      <select
+        value={visibility}
+        onChange={(e) => setVisibility(e.target.value)}
+      >
+        <option value="all">All access</option>
+        <option value="assigned">Assigned students</option>
+        <option value="studio">Shared student catalog</option>
+      </select>
+    </label>
+  );
+  const sortControl = (
+    <label>
+      Sort
+      <select
+        aria-label="Sort"
+        value={sort}
+        onChange={(e) => setSort(e.target.value)}
+      >
+        <option value="title">Title</option>
+        <option value="date">Date added</option>
+        {!catalog && <option value="pinned">Pinned first</option>}
+      </select>
+    </label>
+  );
+  const catalogState = (
+    <label>
+      {catalog ? "Catalog state" : "Materials"}
+      <select
+        aria-label={catalog ? "Catalog state" : "Materials"}
+        value={status}
+        onChange={(e) => setStatus(e.target.value)}
+      >
+        <option value="active">{catalog ? "Active" : "Current"}</option>
+        <option value="vaulted">Vaulted</option>
+        <option value="archived">Archived</option>
+        <option value="all">All</option>
+      </select>
+    </label>
+  );
+  const searchBar = (
+    <div className="resource-search">
+      <label>
+        Search resources
+        <input
+          type="search"
+          value={search}
+          placeholder="Title, topic, level, or keyword"
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
+      {!materialsWorkspace && coach && catalog && accessFilter}
+      {!materialsWorkspace && sortControl}
+      {!materialsWorkspace && catalogState}
+      {!catalog && (
+        <label className="check-row">
           <input
-            type="search"
-            value={search}
-            placeholder="Title, topic, level, or keyword"
-            onKeyDown={(event) => {
-              if (event.key === "Enter") event.preventDefault();
-            }}
-            onChange={(e) => setSearch(e.target.value)}
+            type="checkbox"
+            checked={pinned}
+            onChange={(e) => setPinned(e.target.checked)}
           />
+          Pinned only
         </label>
-        {coach && catalog && (
-          <label>
-            Access
-            <select
-              value={visibility}
-              onChange={(e) => setVisibility(e.target.value)}
-            >
-              <option value="all">All access</option>
-              <option value="assigned">Assigned students</option>
-              <option value="studio">Shared student catalog</option>
-            </select>
-          </label>
+      )}
+    </div>
+  );
+  const filterCount =
+    filters.length +
+    (materialsWorkspace
+      ? Number(!!collectionId) +
+        Number(visibility !== "all") +
+        Number(status !== "active")
+      : 0);
+  const advancedFilters = (
+    <details className="resource-advanced">
+      <summary>Filters{filterCount ? ` (${filterCount})` : ""}</summary>
+      <div className="resource-filters">
+        {materialsWorkspace && (
+          <div className="materials-access-filters">
+            {accessFilter}
+            {catalogState}
+          </div>
         )}
-        <label>
-          Sort
-          <select
-            aria-label="Sort"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            <option value="title">Title</option>
-            <option value="date">Date added</option>
-            {!catalog && <option value="pinned">Pinned first</option>}
-          </select>
-        </label>
-        <label>
-          {catalog ? "Catalog state" : "Materials"}
-          <select
-            aria-label={catalog ? "Catalog state" : "Materials"}
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="active">{catalog ? "Active" : "Current"}</option>
-            <option value="vaulted">Vaulted</option>
-            <option value="archived">Archived</option>
-            <option value="all">All</option>
-          </select>
-        </label>
-        {!catalog && (
-          <label className="check-row">
-            <input
-              type="checkbox"
-              checked={pinned}
-              onChange={(e) => setPinned(e.target.checked)}
-            />
-            Pinned only
-          </label>
-        )}
-      </div>
-      <details className="resource-advanced">
-        <summary>Filters{filters.length ? ` (${filters.length})` : ""}</summary>
-        <div className="resource-filters">
-          <CollectionFilter
+        <CollectionFilter
+          data={source}
+          isDemo={isDemo}
+          value={collectionId}
+          onChange={setCollectionId}
+        />
+        {metadataKinds.map((kind) => (
+          <MetadataPicker
+            key={kind}
             data={source}
             isDemo={isDemo}
-            value={collectionId}
-            onChange={setCollectionId}
+            kind={kind}
+            label={
+              kind === "category"
+                ? "Categories"
+                : kind === "medium"
+                  ? "Mediums"
+                  : `${kind[0].toUpperCase()}${kind.slice(1)}s`
+            }
+            selected={filters.filter((o) => o.kind === kind)}
+            onChange={(next) =>
+              setFilters([...filters.filter((o) => o.kind !== kind), ...next])
+            }
           />
-          {metadataKinds.map((kind) => (
-            <MetadataPicker
-              key={kind}
-              data={source}
-              isDemo={isDemo}
-              kind={kind}
-              label={
-                kind === "category"
-                  ? "Categories"
-                  : kind === "medium"
-                    ? "Mediums"
-                    : `${kind[0].toUpperCase()}${kind.slice(1)}s`
-              }
-              selected={filters.filter((o) => o.kind === kind)}
-              onChange={(next) =>
-                setFilters([...filters.filter((o) => o.kind !== kind), ...next])
-              }
-            />
-          ))}
-        </div>
-      </details>
-      <div className="resource-result-status" aria-live="polite">
-        {query.isFetching
-          ? "Searching…"
-          : total === undefined
-            ? ""
-            : `${total} resource${total === 1 ? "" : "s"}`}
+        ))}
+      </div>
+    </details>
+  );
+  const resourceResults = (
+    <>
+      <div className="resource-result-status">
+        <span aria-live="polite">
+          {query.isFetching
+            ? "Searching…"
+            : total === undefined
+              ? ""
+              : `${total} resource${total === 1 ? "" : "s"}`}
+        </span>
+        {materialsWorkspace && sortControl}
         {(search ||
           collectionId ||
           filters.length ||
@@ -701,11 +728,25 @@ export function ResourceBrowser({
         {resources.map((resource) => (
           <article key={resource.assignmentId || resource.id}>
             <div>
+              {materialsWorkspace && (
+                <span className="materials-resource-icon" aria-hidden="true">
+                  <FileText size={21} />
+                </span>
+              )}
               <strong>{resource.title}</strong>
               <small>
                 {resource.mimeType || resource.mediaKind || "Resource"}
                 {resource.pinned ? " · Pinned" : ""}
               </small>
+              {materialsWorkspace && (
+                <Status
+                  tone={resource.visibility === "studio" ? "good" : "neutral"}
+                >
+                  {resource.visibility === "studio"
+                    ? "Student catalog"
+                    : "By assignment"}
+                </Status>
+              )}
               <div className="resource-tags">
                 {resource.options.map((option) => (
                   <span key={option.id}>{option.name}</span>
@@ -833,6 +874,10 @@ export function ResourceBrowser({
           {query.isFetchingNextPage ? "Loading…" : "Load More"}
         </button>
       )}
+    </>
+  );
+  const resourceDialogs = (
+    <>
       {adding && (
         <AddResourceFlow
           data={data}
@@ -888,7 +933,51 @@ export function ResourceBrowser({
           onClose={() => setCollections(false)}
         />
       )}
-    </Section>
+    </>
+  );
+  return (
+    <>
+      {materialsWorkspace && (
+        <PageHeader title="Materials" action={addMaterial}>
+          Scripts, scenes, lesson resources, and shared files.
+        </PageHeader>
+      )}
+      <Section
+        title={title || (catalog ? "Studio Library" : "My Materials")}
+        aside={
+          primaryAction ||
+          (canAdd && (!materialsWorkspace || (coach && catalog)) && (
+            <div className="page-actions">
+              {!materialsWorkspace && addMaterial}
+              {coach &&
+                catalog &&
+                (materialsWorkspace ? (
+                  <details className="materials-library-options">
+                    <summary>Library options</summary>
+                    <div className="page-actions">{librarySettings}</div>
+                  </details>
+                ) : (
+                  librarySettings
+                ))}
+            </div>
+          ))
+        }
+      >
+        {searchBar}
+        {materialsWorkspace ? (
+          <div className="materials-browse">
+            {advancedFilters}
+            <div className="materials-browse-results">{resourceResults}</div>
+          </div>
+        ) : (
+          <>
+            {advancedFilters}
+            {resourceResults}
+          </>
+        )}
+        {resourceDialogs}
+      </Section>
+    </>
   );
 }
 
