@@ -321,6 +321,7 @@ test("public portfolio displays approved sections and links at phone, tablet and
               studentId: "student-maya",
               title: "Synthetic headshot",
               category: "Headshot",
+              role: "actor_material",
               mediaKind: "image",
               mimeType: "image/jpeg",
               approvalStatus: "approved",
@@ -403,10 +404,14 @@ test("public portfolio displays approved sections and links at phone, tablet and
   }
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("/coach/actor-pages");
+  await expect(
+    page.getByRole("heading", { name: "Publishing workflow" }),
+  ).toBeVisible({ timeout: 15000 });
   const record = page
     .getByRole("listitem")
     .filter({ has: page.getByRole("heading", { name: actorName }) });
   await expect(record.getByText("published", { exact: true })).toBeVisible();
+  await expect(record.locator(".actor-publishing-identity img")).toBeVisible();
   await expect(
     record.getByText("Draft in progress", { exact: true }),
   ).toBeVisible();
