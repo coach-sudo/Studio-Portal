@@ -477,15 +477,20 @@ export function TodayView({
               </div>
               <div className="today-featured-preparation">
                 {prepControls(upNext)}
-                <LessonReadinessPanel lesson={upNext} data={data} now={now} />
+                <LessonReadinessPanel
+                  lesson={upNext}
+                  data={data}
+                  now={now}
+                  compact
+                />
               </div>
               <div className="today-featured-actions">
                 <button
                   className="primary"
+                  aria-label="Open lesson workspace"
                   onClick={() => navigate(coachLessonLink(upNext))}
                 >
-                  Open lesson workspace{" "}
-                  <ArrowRight size={18} aria-hidden="true" />
+                  Open lesson <ArrowRight size={18} aria-hidden="true" />
                 </button>
                 {noteStudent &&
                   (noteAction ? (
@@ -604,10 +609,10 @@ export function TodayView({
             })}
           </ol>
           {!lessons.length && (
-            <EmptyState
-              title="No lessons today"
-              detail="View the calendar for upcoming lessons."
-            />
+            <p className="dashboard-clear-day">
+              <CalendarDays size={17} aria-hidden="true" />
+              No lessons today
+            </p>
           )}
           <details className="dashboard-lesson-actions">
             <summary>Week preview</summary>
@@ -640,6 +645,9 @@ export function TodayView({
             <ul className="dashboard-attention">
               {attention.slice(0, 3).map((item) => (
                 <li key={item.key}>
+                  <span className="dashboard-attention-mark" aria-hidden="true">
+                    <FileText size={16} />
+                  </span>
                   <div>
                     <strong>{item.title}</strong>
                     <span>{item.detail}</span>

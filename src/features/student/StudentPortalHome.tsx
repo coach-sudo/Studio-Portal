@@ -52,12 +52,6 @@ export function Header({
           })}
         </small>
         <h1>Welcome back, {data.displayName}</h1>
-        {data.settings.welcomeMessage && (
-          <details className="training-welcome-disclosure">
-            <summary>Studio welcome message</summary>
-            <p>{data.settings.welcomeMessage}</p>
-          </details>
-        )}
       </div>
       {actions}
     </header>
@@ -120,13 +114,17 @@ export function StudentHome({
       <Header
         data={data}
         actions={
-          (data.settings.showContactButtons ||
+          (data.settings.welcomeMessage ||
+            data.settings.showContactButtons ||
             data.settings.showBookingButton ||
             (data.settings.showDriveFolder &&
               data.students[0]?.driveFolderUrl)) && (
             <details className="training-studio-actions">
               <summary>Studio actions</summary>
               <div>
+                {data.settings.welcomeMessage && (
+                  <p>{data.settings.welcomeMessage}</p>
+                )}
                 {data.settings.showContactButtons && (
                   <Link className="primary-contact-action" to={`${base}/inbox`}>
                     <MessageSquare />

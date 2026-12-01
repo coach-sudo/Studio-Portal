@@ -192,6 +192,18 @@ test("Coach dashboard keeps three regions and exact lesson actions at each width
     await expect(
       page.getByText("Monologue rehearsal", { exact: true }),
     ).toBeVisible();
+    const preparation = dashboard.getByRole("checkbox", { name: "Materials" });
+    await expect(preparation).toBeVisible();
+    expect(
+      await preparation.evaluate((checkbox) => {
+        const label = checkbox.closest("label");
+        const text = label?.querySelector("span");
+        if (!text) return false;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getClientRects().length === 1;
+      }),
+    ).toBe(true);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width);

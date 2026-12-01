@@ -130,6 +130,7 @@ export function AppShell() {
         <WorkspaceScrollRestoration />
         {today && (
           <div className="today-toolbar" aria-label="Studio tools">
+            <span className="today-mobile-brand">Coach’D</span>
             <button
               type="button"
               onClick={() => setSearchOpen(true)}

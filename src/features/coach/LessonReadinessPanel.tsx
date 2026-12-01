@@ -14,10 +14,12 @@ export function LessonReadinessPanel({
   lesson,
   data,
   now = Date.now(),
+  compact = false,
 }: {
   lesson: Lesson;
   data: ReadinessData;
   now?: number;
+  compact?: boolean;
 }) {
   const readiness = evaluateLessonReadiness(lesson, data, now);
   if (!readiness.active) return null;
@@ -29,32 +31,40 @@ export function LessonReadinessPanel({
       data-testid={`readiness-${lesson.id}`}
     >
       <summary>
-        <Status
-          tone={
-            readiness.state === "ready"
-              ? "good"
+        {!compact && (
+          <Status
+            tone={
+              readiness.state === "ready"
+                ? "good"
+                : readiness.state === "blocked"
+                  ? "danger"
+                  : "warn"
+            }
+          >
+            {readiness.state === "ready"
+              ? "Ready"
               : readiness.state === "blocked"
-                ? "danger"
-                : "warn"
-          }
-        >
-          {readiness.state === "ready"
-            ? "Ready"
-            : readiness.state === "blocked"
-              ? "Blocked"
-              : "Needs attention"}
-        </Status>
+                ? "Blocked"
+                : "Needs attention"}
+          </Status>
+        )}
         <span>
           {coverageLabels[financial.state]}
           {financial.amountDueMinor > 0
             ? ` · ${formatMoney(financial.amountDueMinor, data.settings.currency)} due`
             : ""}
         </span>
-        <span className="readiness-signals">
-          Preparation {prepared ? "ready" : "pending"} · Reminder{" "}
-          {readiness.communication.reminderState.replaceAll("_", " ")} · Meeting{" "}
-          {readiness.logistics.meetingReady ? "ready" : "pending"}
-        </span>
+        {compact ? (
+          <span className="readiness-compact-label">
+            Preparation & payment details
+          </span>
+        ) : (
+          <span className="readiness-signals">
+            Preparation {prepared ? "ready" : "pending"} · Reminder{" "}
+            {readiness.communication.reminderState.replaceAll("_", " ")} ·
+            Meeting {readiness.logistics.meetingReady ? "ready" : "pending"}
+          </span>
+        )}
       </summary>
       <dl className="detail-grid">
         <div>

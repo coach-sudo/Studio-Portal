@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { FolderOpen, Plus, UserRound } from "lucide-react";
+import { FolderOpen, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ActorProfilePreview } from "../../components/ActorProfilePreview";
@@ -16,6 +16,7 @@ import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { now, uid, type Data } from "./StudentWorkspace.shared";
+import "./ActorPublishing.css";
 
 export function ActorPage({
   data,
@@ -110,6 +111,10 @@ export function ActorPage({
   const actorMaterials = data.materials.filter(
     (item) => item.studentId === student.id && item.role === "actor_material",
   );
+  const portrait =
+    actorMaterials.find(
+      (item) => item.id === profile?.draftContent?.primaryHeadshotMaterialId,
+    )?.externalUrl || student.profilePhotoUrl;
   const mediaPanel = (
     <Section
       title="Headshots, gallery, reel & résumé"
@@ -158,30 +163,42 @@ export function ActorPage({
       )}
       <Section title="Actor page" marked>
         {profile ? (
-          <div className="profile-preview">
-            <UserRound />
+          <div
+            className={`actor-coach-preview${portrait ? " has-portrait" : ""}`}
+          >
+            {portrait && <img src={portrait} alt="" />}
             <div>
-              <span>/actors/{profile.slug}</span>
               <h2>{profile.displayName}</h2>
+              <Status
+                tone={profile.status === "published" ? "good" : "neutral"}
+              >
+                {profile.status === "published"
+                  ? "Live portfolio"
+                  : "Private Actor Page"}
+              </Status>
               <p>{profile.bio}</p>
             </div>
-            <Status tone={profile.status === "published" ? "good" : "warn"}>
-              {profile.status.replaceAll("_", " ")}
-            </Status>
-            <Link to="/coach/actor-pages">Open publishing workflow</Link>
-            <button onClick={() => setEditing(true)}>Build page</button>
-            <button className="text-button" onClick={() => setPreviewing(true)}>
-              Preview draft
-            </button>
-            {profile.status === "published" && (
-              <a
-                href={`/actors/${profile.slug}`}
-                target="_blank"
-                rel="noreferrer"
+            <div className="actor-coach-links">
+              <button className="primary" onClick={() => setEditing(true)}>
+                Build page
+              </button>
+              <button
+                className="text-button"
+                onClick={() => setPreviewing(true)}
               >
-                View live page
-              </a>
-            )}
+                Preview draft
+              </button>
+              {profile.status === "published" && (
+                <a
+                  href={`/actors/${profile.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  View live page
+                </a>
+              )}
+              <Link to="/coach/actor-pages">Open publishing workflow</Link>
+            </div>
           </div>
         ) : (
           <div>

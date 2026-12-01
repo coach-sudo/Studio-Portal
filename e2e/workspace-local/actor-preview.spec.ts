@@ -291,6 +291,7 @@ test("public portfolio displays approved sections and links at phone, tablet and
               displayName: name,
               bio: biography,
               status: "published",
+              draftStatus: "draft",
               draftContent: {
                 profileLabel: "Stage & screen actor",
                 credits:
@@ -398,5 +399,27 @@ test("public portfolio displays approved sections and links at phone, tablet and
         fullPage: true,
         animations: "disabled",
       });
+  }
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("/coach/actor-pages");
+  const record = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("heading", { name: actorName }) });
+  await expect(record.getByText("published", { exact: true })).toBeVisible();
+  await expect(record.getByText("Draft: draft", { exact: true })).toBeVisible();
+  await expect(
+    record.getByRole("link", { name: "View live page" }),
+  ).toHaveAttribute("href", "/actors/synthetic-published");
+  await expect(
+    record.getByRole("link", { name: "Open actor workspace" }),
+  ).toHaveAttribute("href", "/coach/students/student-maya/actor-page");
+  await record.getByText("More actions", { exact: true }).click();
+  await expect(record.getByRole("button", { name: "Unpublish" })).toBeVisible();
+  await record.getByText("More actions", { exact: true }).click();
+  if (info.project.name === "v2-chromium") {
+    await page.screenshot({
+      path: info.outputPath("actor-publishing-390.png"),
+      fullPage: true,
+    });
   }
 });

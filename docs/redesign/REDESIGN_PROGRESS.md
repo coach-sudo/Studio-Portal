@@ -77,6 +77,8 @@ Implement the batching logic, migrations, workers, and delivery settings during 
 
 ## Release D · Dashboard compositions
 
+The owner's Android captures identified gaps in the December 1 candidate. The mobile Coach masthead lacked the studio identity, the preparation label broke within a word, the next lesson's payment coverage read like part of a contradictory readiness badge, and the empty schedule used a full card. The correction restores the branded header, keeps preparation labels intact, puts the lesson and note actions on one row where they fit, and gives an empty day a compact timeline state. The expanded queue uses flat, browsable sections. Training Home consolidates its header actions, and Family Hub gives the learner filter and next exact lesson a visual anchor.
+
 The December 1 reconstruction makes the upcoming lesson the Coach focal point, uses connected timeline markers for schedule rows, and limits the home view to the three approved regions. Training Home separates rehearsal tasks, resource types and published feedback. Family Hub uses the same authorized timeline for the household and a selected learner, with work and payment actions attached to their learner context.
 
 The owner reviewed and rejected the first Release D visual candidate. The revised Coach composition pairs a learner-led featured lesson and actionable preparation with the schedule, then limits the attention area to three priorities. Notes in Up Next resolve against the exact learner and lesson plus the signed-in coach's recovery state. The Student view features the next lesson, current material and one published feedback excerpt. The Family Hub separates the learner filter, schedule, responsibilities and permission-gated links. Real authorized profile photos occupy the featured portrait space when available. The application uses initials when a photo is absent.
@@ -88,6 +90,8 @@ Training Home groups the next lesson, active practice, assigned resources, publi
 Synthetic captures show all three dashboards at 390, 768 and 1440 CSS pixels. The mobile navigation remains fixed while the content scrolls. Hosted household permission and physical-device acceptance remain part of the Release D integration gate. [Dashboard evidence](evidence/d-dashboards/)
 
 ## Release D · Actor Page Builder
+
+The initial comparison missed the Coach publishing index and the hosted fixture's missing portrait. The v4 audit now includes the publishing index and Coach actor workspace. The index separates the live revision from the edit draft and gives review, live view, and workspace navigation distinct positions. The staging fixture formerly pointed to an older protected deploy that required sign-in for the image. Its generated portrait is now approved storage-backed media in a new synthetic published revision. The synthetic student's profile photo uses a separate private object. Existing published and draft text were preserved.
 
 The December 1 candidate gives Build, Preview and Review a full-viewport workspace using the existing focus and close behavior. Selected sections retain draft content across stages. The public portfolio keeps the existing portrait and editorial treatment, with a single discreet studio attribution in the footer. Visual acceptance remains with the owner.
 

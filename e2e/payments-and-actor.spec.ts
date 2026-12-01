@@ -90,7 +90,9 @@ test("@journey @a11y Journey 09: student submits an actor edit, coach publishes 
 
   const coach = await openAs(browser, "coach");
   await coach.page.goto("/coach/actor-pages");
-  const profileRow = coach.page.locator("article", { hasText: updatedName });
+  const profileRow = coach.page
+    .getByRole("listitem")
+    .filter({ hasText: updatedName });
   await expect(profileRow).toContainText("review requested");
   await profileRow
     .getByRole("button", { name: "Review draft", exact: true })
@@ -115,11 +117,7 @@ test("@journey @a11y Journey 09: student submits an actor edit, coach publishes 
   ).toBeVisible();
   await expect(
     coach.page.getByRole("link", { name: "Book coaching" }),
-  ).toBeVisible();
-  await expect(coach.page.locator(".actor-public-hero-sparse")).toHaveCSS(
-    "min-height",
-    "340px",
-  );
+  ).toHaveCount(0);
   await expect(coach.page.getByText(/being prepared/i)).toHaveCount(0);
   await expectNoSeriousAxeViolations(coach.page);
   await coach.page.screenshot({

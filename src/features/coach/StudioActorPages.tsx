@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { UserRound } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   EmptyState,
   Section,
@@ -16,6 +16,7 @@ import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { studentName } from "./StudioOperations.shared";
+import "./ActorPublishing.css";
 
 type ReviewIntent = "approved" | "published" | "request_changes" | "unpublish";
 
@@ -27,7 +28,6 @@ export function ActorPagesView({
   isDemo: boolean;
 }) {
   const store = useStudioStore(),
-    navigate = useNavigate(),
     queryClient = useQueryClient(),
     [notice, setNotice] = useState(""),
     [review, setReview] = useState<{
@@ -84,86 +84,122 @@ export function ActorPagesView({
     }
   };
   return (
-    <Section title="Publishing workflow" marked>
-      {notice && <p className="portal-notice">{notice}</p>}
-      <div className="table-list">
-        {data.actorProfiles.map((profile) => (
-          <article key={profile.id}>
-            <UserRound />
-            <div>
-              <strong>{profile.displayName}</strong>
-              <small>
-                /actors/{profile.slug} · {studentName(data, profile.studentId)}
-              </small>
-            </div>
-            <Status tone={profile.status === "published" ? "good" : "warn"}>
-              {profile.status.replaceAll("_", " ")}
-            </Status>
-            {profile.draftStatus && (
-              <Status
-                tone={profile.draftStatus === "approved" ? "good" : "warn"}
-              >
-                Draft: {profile.draftStatus.replaceAll("_", " ")}
-              </Status>
-            )}
-            <button
-              onClick={() =>
-                navigate(`/coach/students/${profile.studentId}/actor-page`)
-              }
-            >
-              Open
-            </button>
-            {(profile.draftStatus || profile.status) !== "approved" && (
-              <button
-                onClick={() => setReview({ profile, status: "approved" })}
-              >
-                Review draft
-              </button>
-            )}
-            {(profile.draftStatus || profile.status) === "approved" && (
-              <button
-                onClick={() => setReview({ profile, status: "published" })}
-              >
-                Review & publish
-              </button>
-            )}
-            {["review_requested", "approved"].includes(
-              profile.draftStatus || profile.status,
-            ) && (
-              <button
-                onClick={() =>
-                  setReview({ profile, status: "request_changes" })
-                }
-              >
-                Request changes
-              </button>
-            )}
-            {profile.status === "published" && (
-              <>
-                <a
-                  className="button-link"
-                  href={`/actors/${profile.slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View live page
-                </a>
-                <button
-                  onClick={() => setReview({ profile, status: "unpublish" })}
-                >
-                  Unpublish
-                </button>
-              </>
-            )}
-          </article>
-        ))}
-        {!data.actorProfiles.length && (
+    <div className="actor-publishing">
+      {notice && (
+        <p className="portal-notice" role="status">
+          {notice}
+        </p>
+      )}
+      <Section title="Publishing workflow">
+        {data.actorProfiles.length ? (
+          <ul className="actor-publishing-list">
+            {data.actorProfiles.map((profile) => {
+              const live = profile.status === "published";
+              const draft = profile.draftStatus || profile.status;
+              const student = data.students.find(
+                (item) => item.id === profile.studentId,
+              );
+              const portrait =
+                data.materials.find(
+                  (item) =>
+                    item.studentId === profile.studentId &&
+                    item.role === "actor_material" &&
+                    item.id === profile.draftContent?.primaryHeadshotMaterialId,
+                )?.externalUrl || student?.profilePhotoUrl;
+              return (
+                <li key={profile.id}>
+                  <div className="actor-publishing-identity">
+                    {portrait && <img src={portrait} alt="" />}
+                    <div>
+                      <h3>{profile.displayName}</h3>
+                      <p>{studentName(data, profile.studentId)}</p>
+                      <div className="actor-publishing-states">
+                        <Status tone={live ? "good" : "neutral"}>
+                          {live ? "published" : "private"}
+                        </Status>
+                        {profile.draftStatus && (
+                          <Status
+                            tone={draft === "approved" ? "good" : "neutral"}
+                          >
+                            Draft: {draft.replaceAll("_", " ")}
+                          </Status>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="actor-publishing-actions">
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        setReview({
+                          profile,
+                          status:
+                            draft === "approved" ? "published" : "approved",
+                        })
+                      }
+                    >
+                      {draft === "approved"
+                        ? "Review & publish"
+                        : "Review draft"}
+                    </button>
+                    {live && (
+                      <a
+                        href={`/actors/${profile.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="actor-live-link"
+                      >
+                        View live page{" "}
+                        <ArrowUpRight size={16} aria-hidden="true" />
+                      </a>
+                    )}
+                    <Link
+                      className="actor-live-link"
+                      to={`/coach/students/${profile.studentId}/actor-page`}
+                    >
+                      Open actor workspace
+                    </Link>
+                    {(live ||
+                      ["review_requested", "approved"].includes(draft)) && (
+                      <details className="actor-publishing-more">
+                        <summary>More actions</summary>
+                        <div>
+                          {["review_requested", "approved"].includes(draft) && (
+                            <button
+                              onClick={() =>
+                                setReview({
+                                  profile,
+                                  status: "request_changes",
+                                })
+                              }
+                            >
+                              Request changes
+                            </button>
+                          )}
+                          {live && (
+                            <button
+                              onClick={() =>
+                                setReview({ profile, status: "unpublish" })
+                              }
+                            >
+                              Unpublish
+                            </button>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
           <EmptyState
             title="No actor pages"
             detail="Create a draft from an eligible student record."
           />
         )}
-      </div>
+      </Section>
       {review && (
         <Dialog
           title={
@@ -228,6 +264,6 @@ export function ActorPagesView({
           </div>
         </Dialog>
       )}
-    </Section>
+    </div>
   );
 }
