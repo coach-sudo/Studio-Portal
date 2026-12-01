@@ -29,14 +29,19 @@ async function auditPage(page: Page, name: string) {
 }
 
 async function openSearch(page: Page) {
-  const opener = page.locator(".shell-search");
-  await opener.waitFor({ state: "attached" });
+  const opener = page.getByRole("button", {
+    name: "Search records and destinations",
+    exact: true,
+  });
   if (await opener.isVisible()) await opener.click();
   else {
     await page.getByRole("button", { name: "More", exact: true }).click();
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "Search", exact: true })
+      .getByRole("button", {
+        name: "Search records and destinations",
+        exact: true,
+      })
       .click();
   }
   return page.getByRole("combobox", {
