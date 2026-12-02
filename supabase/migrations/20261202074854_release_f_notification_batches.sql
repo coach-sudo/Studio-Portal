@@ -37,6 +37,10 @@ alter table public.outbox_messages add column notification_batch_id uuid
 create index outbox_notification_batch on public.outbox_messages(notification_batch_id)
   where notification_batch_id is not null;
 
+-- Authenticated clients can read permitted queue rows. Outbox insertion goes
+-- through server or transactional commands and never through direct client grants.
+revoke insert on public.outbox_messages from anon, authenticated;
+
 create function workspace_internal.collect_notification_batch() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -54,7 +58,7 @@ declare
   previous_start timestamptz;
 begin
   if new.channel <> 'email' or new.status <> 'queued' or new.student_id is null
-    or new.campaign_id is not null or new.dedupe_key is null
+    or new.campaign_id is not null or new.dedupe_key is null or new.dedupe_key like 'manual:%'
     or coalesce(new.recipient_intent, '') not in (
       'lesson_confirmation','schedule_change','cancellation','assignment','lesson_content'
     )

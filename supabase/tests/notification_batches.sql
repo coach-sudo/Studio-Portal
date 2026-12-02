@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(16);
+select plan(18);
 insert into public.studios(id,name,slug) values
  ('a8000000-0000-4000-8000-000000000001','Release F Test Studio','release-f-test');
 insert into public.students(id,studio_id,full_name,email,status) values
@@ -78,5 +78,9 @@ select is((select public.start_notification_batch(l.id,l.lease_id,p.data) from h
 select is((select count(*)::integer from public.outbox_messages
   where recipient='casey@example.test' and delivery_provider_started_at is not null),0,'no provider fence is set after revocation');
 
+select ok(not has_table_privilege('authenticated','public.outbox_messages','INSERT'),'client cannot reach collection via direct insertion');
+insert into public.outbox_messages(studio_id,student_id,channel,recipient,subject,body,status,recipient_intent,event_key,dedupe_key,entity_snapshot)
+values ('a8000000-0000-4000-8000-000000000001','a8000000-0000-4000-8000-000000000002','email','morgan@example.test','Requested resend','Synthetic','queued','assignment','manual.email','manual:release-f','{}');
+select ok((select notification_batch_id is null from public.outbox_messages where dedupe_key='manual:release-f'),'intentional manual sends bypass collection');
 select * from finish();
 rollback;
