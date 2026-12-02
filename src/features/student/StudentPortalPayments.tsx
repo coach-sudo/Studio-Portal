@@ -1,3 +1,5 @@
+import { WorkspaceReturn } from "../../components/WorkspaceReturn";
+import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { LessonPaymentOptions } from "./LessonPaymentOptions";
 import { useTrainingPayers } from "./useTrainingPayers";
 import { LessonAutopayPreview } from "./LessonAutopayPreview";
@@ -55,6 +57,7 @@ export function Payments({
 }) {
   const student = data.students[0];
   const [params] = useSearchParams();
+  const workspace = useWorkspaceNavigation("/portal/payments");
   const lessonId = params.get("lesson");
   const paying = params.get("pay") === "lesson";
   const recurring = params.get("recurring");
@@ -268,35 +271,46 @@ export function Payments({
     }
   };
   return (
-    <div className="student-page">
+    <div className="student-page connected-payments">
       <header className="student-header">
-        <h1>Payments</h1>
-        {!paying && !recurringOnly && student && (
-          <Link
-            className="button-link"
-            to={portalContextLink("/portal/settings#billing", student.id)}
-          >
-            Payment settings
-          </Link>
-        )}
-        {!paying && !recurringOnly && student && (
-          <Link
-            className="button-link primary"
-            to={lessonPaymentPath(student.id)}
-          >
-            Pay for my lesson
-          </Link>
-        )}
-        {!recurringOnly && (hasCalendarOffers || autopay) && student && (
-          <Link
-            className="button-link"
-            to={portalContextLink(
-              "/portal/payments?recurring=arrangements",
-              student.id,
+        <div>
+          <WorkspaceReturn
+            from={/^\/portal\/(lessons\/|bookings(?:[?#]|$))/}
+            label="Back to schedule or lesson"
+          />
+          <h1>Payments</h1>
+        </div>
+        {!recurringOnly && student && (
+          <div className="payment-header-actions">
+            {!paying && (
+              <Link
+                className="button-link primary"
+                to={lessonPaymentPath(student.id)}
+              >
+                Pay for my lesson
+              </Link>
             )}
-          >
-            Make Recurring
-          </Link>
+            {(hasCalendarOffers || autopay) && (
+              <Link
+                className="button-link"
+                to={portalContextLink(
+                  "/portal/payments?recurring=arrangements",
+                  student.id,
+                )}
+              >
+                Make Recurring
+              </Link>
+            )}
+            {!paying && (
+              <Link
+                className="button-link"
+                to={portalContextLink("/portal/settings#billing", student.id)}
+                state={workspace.returnState()}
+              >
+                Payment settings
+              </Link>
+            )}
+          </div>
         )}
       </header>
       {recurringOnly && booked && (

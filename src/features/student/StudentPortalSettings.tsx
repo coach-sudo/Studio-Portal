@@ -1,3 +1,5 @@
+import { Link, useLocation } from "react-router-dom";
+import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useRef, type FormEvent } from "react";
 import { useUnsavedWorkspaceChanges } from "../../hooks/useWorkspaceLocation";
@@ -54,6 +56,26 @@ export function StudentSettings({
       : !student?.isMinor
     : Boolean(student && payer.data?.studentIds.includes(student.id));
   const settingsMutation = useStudioMutation();
+  const { hash, search, state } = useLocation();
+  const sections = [
+    ["profile-timezone", "Profile"],
+    ["preferences-notifications", "Notifications"],
+    ["security", "Security"],
+    ...(showBilling ? [["billing", "Payment settings"]] : []),
+  ];
+  useEffect(() => {
+    const id = hash.slice(1);
+    if (
+      ![
+        "profile-timezone",
+        "preferences-notifications",
+        "security",
+        "billing",
+      ].includes(id)
+    )
+      return;
+    document.getElementById(id)?.focus();
+  }, [hash, showBilling]);
   const [form, setForm] = useState({
       preferredName:
         role === "guardian"
@@ -275,7 +297,11 @@ export function StudentSettings({
     }
   };
   return (
-    <div className="student-page">
+    <div className="student-page personal-settings">
+      <WorkspaceReturn
+        from={/^\/portal\/payments(?:[?#]|$)/}
+        label="Back to payments"
+      />
       <header className="student-header">
         <h1>Settings</h1>
       </header>
@@ -295,13 +321,23 @@ export function StudentSettings({
           {notice}
         </p>
       )}
-      <nav className="settings-section-index" aria-label="Settings sections">
-        <a href="#profile-timezone">Profile &amp; timezone</a>
-        <a href="#preferences-notifications">Preferences &amp; notifications</a>
-        <a href="#security">Security</a>
-        {showBilling && <a href="#billing">Payment settings</a>}
+      <nav className="record-tabs" aria-label="My Settings sections">
+        {sections.map(([id, label], index) => (
+          <Link
+            key={id}
+            to={{ search, hash: `#${id}` }}
+            state={state}
+            aria-current={
+              hash === `#${id}` || (!hash && index === 0)
+                ? "location"
+                : undefined
+            }
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
-      <div id="profile-timezone" className="settings-anchor">
+      <div id="profile-timezone" className="settings-anchor" tabIndex={-1}>
         <Section title="Profile & timezone" marked>
           <form className="settings-form" onSubmit={save}>
             <fieldset
@@ -431,7 +467,11 @@ export function StudentSettings({
           </form>
         </Section>
       </div>
-      <div id="preferences-notifications" className="settings-anchor">
+      <div
+        id="preferences-notifications"
+        className="settings-anchor"
+        tabIndex={-1}
+      >
         <Section title="Preferences & notifications">
           <p className="section-intro">
             These preferences control optional updates. Issued invoices can be
@@ -489,7 +529,7 @@ export function StudentSettings({
           </div>
         </Section>
       </div>
-      <div id="security" className="settings-anchor">
+      <div id="security" className="settings-anchor" tabIndex={-1}>
         <Section title="Password & security">
           <form className="settings-form" onSubmit={saveLogin}>
             <label>

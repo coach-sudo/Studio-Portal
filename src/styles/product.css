@@ -1854,3 +1854,50 @@ input[type="radio"] {
   background: var(--control-disabled-fill);
   border-color: transparent;
 }
+
+/* Release E keeps context and the primary action ahead of secondary tools. */
+.workspace-return {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.personal-settings > .record-tabs {
+  margin-block-end: var(--space-4);
+}
+
+.personal-settings > .record-tabs [aria-current="location"] {
+  background: var(--app-surface);
+  color: var(--brand-text);
+}
+
+.personal-settings .settings-anchor:focus {
+  outline-offset: var(--space-1);
+}
+
+.assignments-list > article.assignment-card {
+  padding-block: var(--space-4);
+  scroll-margin-block-start: var(--space-6);
+}
+
+.assignment-card .assignment-lesson-link {
+  justify-self: start;
+}
+
+.connected-payments .payment-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.connected-payments .payment-header-actions > a {
+  text-align: center;
+}
+
+.booking-center > .record-tabs,
+.studio-settings-workspace .settings-subnav {
+  flex-wrap: wrap;
+  overflow: visible;
+}

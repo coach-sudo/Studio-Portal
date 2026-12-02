@@ -51,14 +51,12 @@ import {
 const settingsAreas: {
   id: Panel;
   label: string;
-  description: string;
   icon: typeof Palette;
   sections: [Panel, string][];
 }[] = [
   {
     id: "profile",
     label: "Studio Settings",
-    description: "Identity, branding and communications",
     icon: Palette,
     sections: [
       ["profile", "Profile and branding"],
@@ -68,14 +66,12 @@ const settingsAreas: {
   {
     id: "integrations",
     label: "Connections",
-    description: "Calendar, Stripe and Gmail",
     icon: Settings2,
     sections: [],
   },
   {
     id: "booking",
     label: "Booking & Finance Configuration",
-    description: "Scheduling and payment policies",
     icon: CalendarClock,
     sections: [
       ["booking", "Booking defaults"],
@@ -85,7 +81,6 @@ const settingsAreas: {
   {
     id: "health",
     label: "System Health",
-    description: "Diagnostics and troubleshooting",
     icon: Database,
     sections: [
       ["health", "Troubleshooting"],
@@ -95,7 +90,6 @@ const settingsAreas: {
   {
     id: "access",
     label: "Security & Access",
-    description: "Accounts and household permissions",
     icon: ShieldCheck,
     sections: [],
   },
@@ -225,7 +219,7 @@ export function StudioSettings({
         id === panel || sections.some(([key]) => key === panel),
     ) ?? settingsAreas[0];
   return (
-    <div className="settings-layout">
+    <div className="settings-layout studio-settings-workspace">
       <label className="settings-mobile-selector">
         Settings section
         <select value={area.id} onChange={(e) => choosePanel(e.target.value)}>
@@ -237,7 +231,7 @@ export function StudioSettings({
         </select>
       </label>
       <aside className="settings-nav" aria-label="Settings categories">
-        {settingsAreas.map(({ id, label, icon: Icon, description }) => (
+        {settingsAreas.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
@@ -246,10 +240,7 @@ export function StudioSettings({
             onClick={() => choosePanel(id)}
           >
             <Icon aria-hidden="true" />
-            <span>
-              <strong>{label}</strong>
-              <small>{description}</small>
-            </span>
+            <strong>{label}</strong>
           </button>
         ))}
       </aside>

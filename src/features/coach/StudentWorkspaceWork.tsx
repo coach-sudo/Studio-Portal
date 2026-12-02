@@ -3,7 +3,10 @@ import { WorkViews } from "../../components/WorkViews";
 import { useWorkView } from "../../hooks/useWorkView";
 import { Notes } from "./StudentWorkspaceNotes";
 import { useSearchParams } from "react-router-dom";
-import { useEffect } from "react";
+import {
+  usePracticeFocus,
+  usePracticeTargetId,
+} from "../../hooks/usePracticeTarget";
 import { CheckSquare, Plus } from "lucide-react";
 import { EmptyState, Section, Status } from "../../components/Primitives";
 import type { Note, Student } from "../../domain/model";
@@ -39,18 +42,16 @@ export function Work({
 }) {
   const [params, setParams] = useSearchParams();
   const view = useWorkView();
-  useEffect(() => {
-    const target = params.get("practice");
-    if (target)
-      document
-        .getElementById(`practice-${target}`)
-        ?.scrollIntoView({ block: "center" });
-  }, [params]);
+  const target = usePracticeTargetId();
   const helpOnly = params.get("help") === "1";
   const assignments = data.assignments.filter(
     (i) =>
       i.studentId === student.id &&
       (!helpOnly || (i.helpRequested && i.status !== "completed")),
+  );
+  usePracticeFocus(
+    target,
+    view === "homework" && assignments.some((item) => item.id === target),
   );
   return (
     <div className="resource-workspace">
@@ -92,7 +93,7 @@ export function Work({
           )}
           <div className="table-list">
             {assignments.map((item) => (
-              <article key={item.id} id={`practice-${item.id}`}>
+              <article key={item.id} id={`practice-${item.id}`} tabIndex={-1}>
                 <CheckSquare />
                 <div>
                   <strong>{item.title}</strong>

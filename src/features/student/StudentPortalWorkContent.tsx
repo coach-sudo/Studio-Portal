@@ -1,6 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckSquare, FolderOpen, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import {
+  usePracticeFocus,
+  usePracticeTargetId,
+} from "../../hooks/usePracticeTarget";
+import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { AssignmentActivity } from "../../components/AssignmentActivity";
 import { AssignmentAttachments } from "../../components/AssignmentAttachments";
 import "../../components/IdentityActions.css";
@@ -24,7 +30,10 @@ import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { type Snapshot } from "./StudentPortal.shared";
-import { coachingContext } from "../../domain/coachingContext";
+import {
+  coachingContext,
+  portalContextLink,
+} from "../../domain/coachingContext";
 import { useUrlNumber } from "../../hooks/useWorkspaceLocation";
 import { usePaginatedStudioRows } from "../../hooks/usePaginatedStudioRows";
 import { mapAssignmentRow } from "../../data/studioMappers";
@@ -43,8 +52,38 @@ export function Practice({
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState("");
   const [showCompleted, setShowCompleted] = useState(false);
-  const assignments = coachingContext(data, data.students[0].id)!.practice;
+  const studentId = data.students[0].id;
+  const context = coachingContext(data, studentId)!;
+  const assignments = context.practice;
+  const { search, pathname } = useLocation();
+  const workspace = useWorkspaceNavigation(pathname);
+  const routeTarget = usePracticeTargetId();
+  const localTarget = [...assignments.active, ...assignments.completed].find(
+    (item) => item.id === routeTarget,
+  );
+  const exact = usePaginatedStudioRows(
+    {
+      domain: "work",
+      table: "assignments",
+      page: 1,
+      pageSize: 1,
+      filters: { id: routeTarget, student_id: studentId },
+      sort: { column: "updated_at", ascending: false },
+    },
+    !isDemo && Boolean(routeTarget && !localTarget),
+  );
+  const requested =
+    localTarget ??
+    (exact.data?.items[0] && mapAssignmentRow(exact.data.items[0]));
+  usePracticeFocus(routeTarget, Boolean(requested));
   const assignmentPage = usePagedList(assignments.active);
+  const visibleAssignments = routeTarget
+    ? requested
+      ? [requested]
+      : []
+    : assignmentPage.visible;
+  const allParams = new URLSearchParams(search);
+  allParams.delete("practice");
   const [historyPage, setHistoryPage] = useUrlNumber("completedPage", 1);
   const [historySize, setHistorySize] = useUrlNumber("completedSize", 10, 100);
   const completedPage = usePagedList(assignments.completed, historySize);
@@ -67,7 +106,9 @@ export function Practice({
     : history.data?.total || 0;
   const change = async (id: string, command: "complete" | "help") => {
     if (busyId) return;
-    const assignment = data.assignments.find((item) => item.id === id);
+    const assignment =
+      data.assignments.find((item) => item.id === id) ??
+      (requested?.id === id ? requested : undefined);
     if (!assignment) return;
     setBusyId(id);
     try {
@@ -90,6 +131,7 @@ export function Practice({
               : "Student requested practice help",
         });
         void invalidateStudioDomains(queryClient, ["work"]);
+        if (exact.data) void exact.refetch();
       }
       setNotice(
         command === "complete"
@@ -135,6 +177,7 @@ export function Practice({
           reason: "Student saved assignment progress",
         });
         await invalidateStudioDomains(queryClient, ["work"]);
+        if (exact.data) await exact.refetch();
       }
       setNotice("Progress saved.");
     } catch (reason) {
@@ -160,21 +203,43 @@ export function Practice({
           {notice}
         </p>
       )}
-      <Section title={compact ? "Active assignments" : "Next practice"} marked>
-        <ListControls
-          page={assignmentPage.page}
-          pageCount={assignmentPage.pageCount}
-          pageSize={assignmentPage.pageSize}
-          total={assignmentPage.total}
-          onPage={assignmentPage.setPage}
-          onPageSize={assignmentPage.setPageSize}
-          label="active assignments"
-        />
-        <div className="table-list">
-          {assignmentPage.visible.map((item) => (
+      <Section
+        title={
+          routeTarget
+            ? "Assignment"
+            : compact
+              ? "Active assignments"
+              : "Next practice"
+        }
+        marked
+        aside={
+          routeTarget && (
+            <Link
+              className="button-link"
+              to={{ pathname, search: allParams.toString() }}
+            >
+              All assignments
+            </Link>
+          )
+        }
+      >
+        {!routeTarget && (
+          <ListControls
+            page={assignmentPage.page}
+            pageCount={assignmentPage.pageCount}
+            pageSize={assignmentPage.pageSize}
+            total={assignmentPage.total}
+            onPage={assignmentPage.setPage}
+            onPageSize={assignmentPage.setPageSize}
+            label="active assignments"
+          />
+        )}
+        <div className="table-list assignments-list">
+          {visibleAssignments.map((item) => (
             <article
               key={item.id}
               id={`practice-${item.id}`}
+              tabIndex={-1}
               className="assignment-card"
             >
               <header>
@@ -193,9 +258,25 @@ export function Practice({
                   {(item.activityType || "instruction").replaceAll("_", " ")}
                 </Status>
               </header>
+              {context.lessons.some(
+                (lesson) => lesson.id === item.lessonId,
+              ) && (
+                <Link
+                  className="button-link assignment-lesson-link"
+                  to={portalContextLink(
+                    `/portal/lessons/${encodeURIComponent(item.lessonId!)}`,
+                    studentId,
+                  )}
+                  state={workspace.returnState()}
+                >
+                  Related lesson
+                </Link>
+              )}
               <AssignmentActivity
                 attachmentStudioId={isDemo ? undefined : data.studioId}
-                readOnly={data.role === "guardian"}
+                readOnly={
+                  data.role === "guardian" || item.status === "completed"
+                }
                 assignment={item}
                 busy={busyId === item.id}
                 onSave={(responses) => saveResponse(item, responses)}
@@ -204,14 +285,30 @@ export function Practice({
               />
             </article>
           ))}
-          {!assignmentPage.total && (
+          {routeTarget &&
+            !requested &&
+            (exact.isError ? (
+              <p role="alert">
+                Could not load assignment.{" "}
+                <button type="button" onClick={() => void exact.refetch()}>
+                  Retry
+                </button>
+              </p>
+            ) : (
+              <p role="status">
+                {!isDemo && exact.isPending
+                  ? "Loading assignment…"
+                  : "Assignment unavailable."}
+              </p>
+            ))}
+          {!routeTarget && !assignmentPage.total && (
             <EmptyState
               title="You’re caught up"
               detail="Completed work moves to the archive so the next useful assignment stays clear."
             />
           )}
         </div>
-        {
+        {!routeTarget && (
           <div className="completed-work-archive">
             <button
               type="button"
@@ -280,7 +377,7 @@ export function Practice({
               </div>
             )}
           </div>
-        }
+        )}
       </Section>
     </div>
   );

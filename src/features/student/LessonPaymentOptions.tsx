@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Dialog, EmptyState, Section } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
 import { useInvoices } from "../../data/invoices";
@@ -76,6 +76,7 @@ export function LessonPaymentOptions({
   householdStudentIds?: readonly string[];
 }) {
   const [params, setParams] = useSearchParams();
+  const navigationState = useLocation().state;
   const queryClient = useQueryClient();
   const identity = useSearchIdentity();
   const selectedLesson = params.get("lesson");
@@ -298,7 +299,7 @@ export function LessonPaymentOptions({
   function showAttempt(id: string) {
     const next = new URLSearchParams(params);
     next.set("attempt", id);
-    setParams(next, { replace: true });
+    setParams(next, { replace: true, state: navigationState });
   }
   async function startPayment() {
     if (
@@ -525,6 +526,7 @@ export function LessonPaymentOptions({
           <p key={saved.id}>
             <Link
               to={makeLink({ attempt: saved.id, student: saved.studentId })}
+              state={navigationState}
             >
               {saved.status === "review"
                 ? "View payment under review"
@@ -564,7 +566,7 @@ export function LessonPaymentOptions({
               <p role="status">{paymentNotice[settlement]}</p>
             )
           )}
-          <Link to={{ search: noAttempt.toString() }}>
+          <Link to={{ search: noAttempt.toString() }} state={navigationState}>
             Back to lesson payments
           </Link>
         </div>
@@ -775,6 +777,7 @@ export function LessonPaymentOptions({
               key={invoice.id}
               className="button-link"
               to={makeLink({ invoice: invoice.id })}
+              state={navigationState}
             >
               {invoice.checkout_key ? "Open payment status" : "Pay invoice"}
               {!selectedLesson && ` ${invoice.number}`}

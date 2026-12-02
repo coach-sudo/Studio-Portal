@@ -116,7 +116,7 @@ export function StudentPaymentSettings({
             : "Off";
 
   return (
-    <div id="billing" className="settings-anchor">
+    <div id="billing" className="settings-anchor" tabIndex={-1}>
       <Section title="Payment settings" marked>
         <div className="settings-list">
           <div className="data-summary">
