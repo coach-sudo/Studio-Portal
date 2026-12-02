@@ -1379,6 +1379,9 @@ test("Payments opens the exact billing section and returns to the same learner",
     .click();
   await expect(page).toHaveURL(/student=student-maya#billing/);
   await expect(page.locator("#billing")).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: "Profile & timezone" }),
+  ).toHaveCount(0);
   await checkView(page);
   await page.screenshot({
     path: info.outputPath("personal-settings-tablet.png"),
@@ -1406,6 +1409,7 @@ test("Calendar opens the exact lesson and returns to its appointment", async ({
   await expect(appointment).toBeVisible({ timeout: 15_000 });
   await page.screenshot({
     path: info.outputPath("calendar-appointment-desktop.png"),
+    animations: "disabled",
   });
   await appointment
     .getByRole("link", { name: "Open lesson", exact: true })

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard } from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Section } from "../../components/Primitives";
 import { readApiClientError } from "../../data/apiClientError";
 import { useSearchIdentity } from "../../data/globalSearch";
@@ -57,6 +57,7 @@ export function StudentPaymentSettings({
   checking: boolean;
   isDemo: boolean;
 }) {
+  const { search, state } = useLocation();
   const identity = useSearchIdentity();
   const [params] = useSearchParams();
   const [busy, setBusy] = useState<Action>();
@@ -125,7 +126,9 @@ export function StudentPaymentSettings({
               <small>
                 {billingEmail || "Add your billing email in your profile."}
               </small>
-              <a href="#profile-timezone">Edit contact details</a>
+              <Link to={{ search, hash: "#profile-timezone" }} state={state}>
+                Edit contact details
+              </Link>
             </div>
           </div>
           {checking ? (

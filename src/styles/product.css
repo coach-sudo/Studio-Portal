@@ -1863,11 +1863,14 @@ input[type="radio"] {
   margin-block-end: var(--space-2);
 }
 
-.personal-settings > .record-tabs {
-  margin-block-end: var(--space-4);
+.personal-settings-layout {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: var(--space-4);
 }
 
-.personal-settings > .record-tabs [aria-current="location"] {
+.personal-settings-layout > .record-tabs [aria-current="location"] {
   background: var(--app-surface);
   color: var(--brand-text);
 }
@@ -1900,4 +1903,14 @@ input[type="radio"] {
 .studio-settings-workspace .settings-subnav {
   flex-wrap: wrap;
   overflow: visible;
+}
+
+@media (min-width: 980px) {
+  .personal-settings-layout {
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 4fr);
+  }
+
+  .personal-settings-layout > .record-tabs {
+    display: grid;
+  }
 }

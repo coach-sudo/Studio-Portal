@@ -58,24 +58,17 @@ export function StudentSettings({
   const settingsMutation = useStudioMutation();
   const { hash, search, state } = useLocation();
   const sections = [
-    ["profile-timezone", "Profile"],
-    ["preferences-notifications", "Notifications"],
+    ["profile-timezone", "Profile & timezone"],
+    ["preferences-notifications", "Preferences & notifications"],
     ["security", "Security"],
     ...(showBilling ? [["billing", "Payment settings"]] : []),
   ];
+  const panel =
+    sections.find(([id]) => `#${id}` === hash)?.[0] ?? sections[0][0];
   useEffect(() => {
-    const id = hash.slice(1);
-    if (
-      ![
-        "profile-timezone",
-        "preferences-notifications",
-        "security",
-        "billing",
-      ].includes(id)
-    )
-      return;
-    document.getElementById(id)?.focus();
-  }, [hash, showBilling]);
+    if (hash === `#${panel}`)
+      document.getElementById(panel)?.focus({ preventScroll: true });
+  }, [hash, panel]);
   const [form, setForm] = useState({
       preferredName:
         role === "guardian"
@@ -321,253 +314,262 @@ export function StudentSettings({
           {notice}
         </p>
       )}
-      <nav className="record-tabs" aria-label="My Settings sections">
-        {sections.map(([id, label], index) => (
-          <Link
-            key={id}
-            to={{ search, hash: `#${id}` }}
-            state={state}
-            aria-current={
-              hash === `#${id}` || (!hash && index === 0)
-                ? "location"
-                : undefined
-            }
-          >
-            {label}
-          </Link>
-        ))}
-      </nav>
-      <div id="profile-timezone" className="settings-anchor" tabIndex={-1}>
-        <Section title="Profile & timezone" marked>
-          <form className="settings-form" onSubmit={save}>
-            <fieldset
-              disabled={!canEditPreferences}
-              style={{ display: "contents" }}
+      <div className="personal-settings-layout">
+        <nav className="record-tabs" aria-label="Settings sections">
+          {sections.map(([id, label]) => (
+            <Link
+              key={id}
+              to={{ search, hash: `#${id}` }}
+              state={state}
+              aria-current={panel === id ? "location" : undefined}
             >
-              <label>
-                {role === "guardian" ? "Your name" : "Preferred name"}
-                <input
-                  value={form.preferredName}
-                  onChange={(event) =>
-                    setForm({ ...form, preferredName: event.target.value })
-                  }
-                />
-              </label>
-              {role === "student" && (
+              {label}
+            </Link>
+          ))}
+        </nav>
+        <div
+          id="profile-timezone"
+          className="settings-anchor"
+          tabIndex={-1}
+          hidden={panel !== "profile-timezone"}
+        >
+          <Section title="Profile & timezone" marked>
+            <form className="settings-form" onSubmit={save}>
+              <fieldset
+                disabled={!canEditPreferences}
+                style={{ display: "contents" }}
+              >
                 <label>
-                  Pronouns
+                  {role === "guardian" ? "Your name" : "Preferred name"}
                   <input
-                    value={form.pronouns}
+                    value={form.preferredName}
                     onChange={(event) =>
-                      setForm({ ...form, pronouns: event.target.value })
+                      setForm({ ...form, preferredName: event.target.value })
                     }
                   />
                 </label>
-              )}
-              <label>
-                Email
-                <input
-                  required
-                  type="email"
-                  value={form.email}
-                  onChange={(event) =>
-                    setForm({ ...form, email: event.target.value })
-                  }
-                />
-              </label>
-              {role === "student" && (
+                {role === "student" && (
+                  <label>
+                    Pronouns
+                    <input
+                      value={form.pronouns}
+                      onChange={(event) =>
+                        setForm({ ...form, pronouns: event.target.value })
+                      }
+                    />
+                  </label>
+                )}
                 <label>
-                  Phone
+                  Email
                   <input
-                    value={form.phone}
+                    required
+                    type="email"
+                    value={form.email}
                     onChange={(event) =>
-                      setForm({ ...form, phone: event.target.value })
+                      setForm({ ...form, email: event.target.value })
                     }
                   />
                 </label>
-              )}
-              {role === "student" && (
-                <label className="full profile-photo-field">
-                  Profile photo
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={(event) => {
-                      setProfilePhoto(event.target.files?.[0]);
-                      setRemovePhoto(false);
-                    }}
+                {role === "student" && (
+                  <label>
+                    Phone
+                    <input
+                      value={form.phone}
+                      onChange={(event) =>
+                        setForm({ ...form, phone: event.target.value })
+                      }
+                    />
+                  </label>
+                )}
+                {role === "student" && (
+                  <label className="full profile-photo-field">
+                    Profile photo
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(event) => {
+                        setProfilePhoto(event.target.files?.[0]);
+                        setRemovePhoto(false);
+                      }}
+                    />
+                    <small>
+                      Optional. Shown only in portal identity areas; actor-page
+                      headshots remain separate.
+                    </small>
+                    {student.profilePhotoUrl && !removePhoto && (
+                      <span className="profile-photo-preview">
+                        <img
+                          src={student.profilePhotoUrl}
+                          alt="Current profile"
+                        />
+                        Current photo{" "}
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => {
+                            setRemovePhoto(true);
+                            setProfilePhoto(undefined);
+                          }}
+                        >
+                          Remove
+                        </button>
+                      </span>
+                    )}
+                    {removePhoto && (
+                      <small>Photo will be removed when you save.</small>
+                    )}
+                  </label>
+                )}
+                <label>
+                  Timezone
+                  <TimezoneSelect
+                    value={form.timezone}
+                    onChange={(timezone) => setForm({ ...form, timezone })}
                   />
-                  <small>
-                    Optional. Shown only in portal identity areas; actor-page
-                    headshots remain separate.
-                  </small>
-                  {student.profilePhotoUrl && !removePhoto && (
-                    <span className="profile-photo-preview">
-                      <img
-                        src={student.profilePhotoUrl}
-                        alt="Current profile"
-                      />
-                      Current photo{" "}
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => {
-                          setRemovePhoto(true);
-                          setProfilePhoto(undefined);
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </span>
-                  )}
-                  {removePhoto && (
-                    <small>Photo will be removed when you save.</small>
-                  )}
                 </label>
-              )}
-              <label>
-                Timezone
-                <TimezoneSelect
-                  value={form.timezone}
-                  onChange={(timezone) => setForm({ ...form, timezone })}
-                />
-              </label>
-              <div className="settings-list full">
+                <div className="settings-list full">
+                  <Toggle
+                    checked={form.appearance === "dark"}
+                    label="Dark mode"
+                    detail="Use a lower-glare dark workspace on this account."
+                    onChange={(darkMode) =>
+                      setForm({
+                        ...form,
+                        appearance: darkMode ? "dark" : "light",
+                      })
+                    }
+                  />
+                  <Toggle
+                    checked={form.showProgress}
+                    label="Show progress"
+                    detail="Include practice progress in your workspace."
+                    onChange={(showProgress) =>
+                      setForm({ ...form, showProgress })
+                    }
+                  />
+                </div>
+                <div className="form-actions full">
+                  <button
+                    className="primary"
+                    disabled={settingsMutation.isPending("portal-settings")}
+                  >
+                    {settingsMutation.isPending("portal-settings")
+                      ? "Saving…"
+                      : "Save settings"}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          </Section>
+        </div>
+        <div
+          id="preferences-notifications"
+          hidden={panel !== "preferences-notifications"}
+          className="settings-anchor"
+          tabIndex={-1}
+        >
+          <Section title="Preferences & notifications">
+            <p className="section-intro">
+              These preferences control optional updates. Issued invoices can be
+              emailed to the responsible payer when email delivery is permitted.
+            </p>
+            <div className="settings-list">
+              {Object.entries(portalNotificationLabels).map(([key, label]) => (
                 <Toggle
-                  checked={form.appearance === "dark"}
-                  label="Dark mode"
-                  detail="Use a lower-glare dark workspace on this account."
-                  onChange={(darkMode) =>
+                  key={key}
+                  disabled={!canEditPreferences || key === "accountAccess"}
+                  checked={Boolean(
+                    form.notificationPreferences[
+                      key as keyof typeof form.notificationPreferences
+                    ],
+                  )}
+                  label={label}
+                  detail={
+                    key === "accountAccess"
+                      ? "Required account and security messages remain enabled."
+                      : key === "lessonReminders"
+                        ? "Students receive lesson reminders by default."
+                        : ""
+                  }
+                  onChange={(checked) =>
                     setForm({
                       ...form,
-                      appearance: darkMode ? "dark" : "light",
+                      notificationPreferences: {
+                        ...form.notificationPreferences,
+                        [key]: checked,
+                      },
                     })
                   }
                 />
-                <Toggle
-                  checked={form.showProgress}
-                  label="Show progress"
-                  detail="Include practice progress in your workspace."
-                  onChange={(showProgress) =>
-                    setForm({ ...form, showProgress })
-                  }
-                />
-              </div>
-              <div className="form-actions full">
-                <button
-                  className="primary"
-                  disabled={settingsMutation.isPending("portal-settings")}
-                >
-                  {settingsMutation.isPending("portal-settings")
-                    ? "Saving…"
-                    : "Save settings"}
-                </button>
-              </div>
-            </fieldset>
-          </form>
-        </Section>
-      </div>
-      <div
-        id="preferences-notifications"
-        className="settings-anchor"
-        tabIndex={-1}
-      >
-        <Section title="Preferences & notifications">
-          <p className="section-intro">
-            These preferences control optional updates. Issued invoices can be
-            emailed to the responsible payer when email delivery is permitted.
-          </p>
-          <div className="settings-list">
-            {Object.entries(portalNotificationLabels).map(([key, label]) => (
-              <Toggle
-                key={key}
-                disabled={!canEditPreferences || key === "accountAccess"}
-                checked={Boolean(
-                  form.notificationPreferences[
-                    key as keyof typeof form.notificationPreferences
-                  ],
-                )}
-                label={label}
-                detail={
-                  key === "accountAccess"
-                    ? "Required account and security messages remain enabled."
-                    : key === "lessonReminders"
-                      ? "Students receive lesson reminders by default."
-                      : ""
-                }
-                onChange={(checked) =>
-                  setForm({
-                    ...form,
-                    notificationPreferences: {
-                      ...form.notificationPreferences,
-                      [key]: checked,
-                    },
-                  })
-                }
-              />
-            ))}
-          </div>
-          <div className="form-actions">
-            <button
-              className="primary"
-              disabled={!canEditPreferences || settingsMutation.isPending()}
-              onClick={(e) => void save(e)}
-            >
-              Save preferences
-            </button>
-            <button
-              disabled={!dirty || settingsMutation.isPending()}
-              onClick={() => {
-                setForm(structuredClone(savedForm.current));
-                setProfilePhoto(undefined);
-                setRemovePhoto(false);
-                setNotice("Unsaved preferences cancelled.");
-              }}
-            >
-              Cancel changes
-            </button>
-          </div>
-        </Section>
-      </div>
-      <div id="security" className="settings-anchor" tabIndex={-1}>
-        <Section title="Password & security">
-          <form className="settings-form" onSubmit={saveLogin}>
-            <label>
-              New password
-              <input
-                type="password"
-                minLength={12}
-                autoComplete="new-password"
-                required
-                value={loginPassword}
-                onChange={(event) => setLoginPassword(event.target.value)}
-              />
-              <small>
-                Use 12+ characters with upper/lowercase letters, a number, and a
-                symbol.
-              </small>
-            </label>
-            <div className="form-actions full">
-              <button className="primary" disabled={loginBusy}>
-                {loginBusy ? "Saving login…" : "Save login"}
+              ))}
+            </div>
+            <div className="form-actions">
+              <button
+                className="primary"
+                disabled={!canEditPreferences || settingsMutation.isPending()}
+                onClick={(e) => void save(e)}
+              >
+                Save preferences
+              </button>
+              <button
+                disabled={!dirty || settingsMutation.isPending()}
+                onClick={() => {
+                  setForm(structuredClone(savedForm.current));
+                  setProfilePhoto(undefined);
+                  setRemovePhoto(false);
+                  setNotice("Unsaved preferences cancelled.");
+                }}
+              >
+                Cancel changes
               </button>
             </div>
-          </form>
-        </Section>
+          </Section>
+        </div>
+        <div
+          id="security"
+          className="settings-anchor"
+          tabIndex={-1}
+          hidden={panel !== "security"}
+        >
+          <Section title="Password & security">
+            <form className="settings-form" onSubmit={saveLogin}>
+              <label>
+                New password
+                <input
+                  type="password"
+                  minLength={12}
+                  autoComplete="new-password"
+                  required
+                  value={loginPassword}
+                  onChange={(event) => setLoginPassword(event.target.value)}
+                />
+                <small>
+                  Use 12+ characters with upper/lowercase letters, a number, and
+                  a symbol.
+                </small>
+              </label>
+              <div className="form-actions full">
+                <button className="primary" disabled={loginBusy}>
+                  {loginBusy ? "Saving login…" : "Save login"}
+                </button>
+              </div>
+            </form>
+          </Section>
+        </div>
+        {showBilling && panel === "billing" && (
+          <StudentPaymentSettings
+            studentId={student.id}
+            studentName={student.preferredName || student.fullName}
+            billingEmail={
+              role === "guardian" ? linkedContact?.email : student.email
+            }
+            guardian={role === "guardian"}
+            permitted={canManageBilling}
+            checking={payer.isLoading}
+            isDemo={isDemo}
+          />
+        )}
       </div>
-      {showBilling && (
-        <StudentPaymentSettings
-          studentId={student.id}
-          studentName={student.preferredName || student.fullName}
-          billingEmail={
-            role === "guardian" ? linkedContact?.email : student.email
-          }
-          guardian={role === "guardian"}
-          permitted={canManageBilling}
-          checking={payer.isLoading}
-          isDemo={isDemo}
-        />
-      )}
     </div>
   );
 }
