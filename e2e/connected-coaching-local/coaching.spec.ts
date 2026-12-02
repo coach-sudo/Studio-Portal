@@ -1127,6 +1127,7 @@ test("home opens the exact next lesson and schedule keeps payment selection in s
     next.invoiceId = "next-lesson-invoice";
     next.paymentStatus = "due";
     next.priceMinor = 8500;
+    data.materials[0].role = "current_script";
     const previous = {
       ...next,
       id: "previous-lesson",
@@ -1178,6 +1179,18 @@ test("home opens the exact next lesson and schedule keeps payment selection in s
     localStorage.setItem(key, JSON.stringify(data));
   }, lessonId);
   await page.goto("/portal?student=student-maya");
+  await page.getByRole("link", { name: "Canonical rehearsal text" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/records/resource/${resourceId}.*assignment=wave4-link`),
+  );
+  await expect(
+    page.getByRole("heading", {
+      name: "Canonical rehearsal text",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/\/portal\?student=student-maya$/);
   await page.getByRole("button", { name: "Pay for this lesson" }).click();
   await expect(page).toHaveURL(new RegExp("lesson=" + lessonId));
   await expect(
