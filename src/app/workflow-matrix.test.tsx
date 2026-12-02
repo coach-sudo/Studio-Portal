@@ -784,14 +784,22 @@ describe("50 start-to-finish studio workflows", () => {
       ).toBeGreaterThan(0);
     });
     it("G5 can manage contact, timezone, and billing settings", async () => {
+      const user = userEvent.setup();
       renderGuardian("/portal/settings");
       expect(
         await screen.findByRole("heading", { name: "Settings" }),
       ).toBeInTheDocument();
       expect(screen.getByLabelText("Timezone")).toBeInTheDocument();
+      expect(screen.getByRole("textbox", { name: "Your name" })).toBeDisabled();
+      await user.click(screen.getByRole("link", { name: "Payment settings" }));
       expect(
         screen.getByRole("heading", { name: "Payment settings" }),
       ).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Your name" })).toBeNull();
+      await user.click(
+        screen.getByRole("link", { name: "Profile & timezone" }),
+      );
+      expect(screen.getByRole("textbox", { name: "Your name" })).toBeVisible();
     });
   });
 });
