@@ -193,7 +193,7 @@ export function AssignedWorkSummary({
         {(query.data?.pages[0]?.total || 0) > 3 && (
           <Link
             className="button-link"
-            to={portalContextLink("/portal/work", studentId)}
+            to={portalContextLink("/portal/materials", studentId)}
           >
             All assigned resources
           </Link>

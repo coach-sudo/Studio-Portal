@@ -1233,3 +1233,191 @@ test.describe("portal notification accessibility", () => {
     }
   });
 });
+
+test("Coach Materials keeps search, exact resources, and add actions usable across widths", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const data = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    data.settings.coachName = "Synthetic Coach";
+    data.materials[0].inLibrary = true;
+    data.materials[0].catalogVisibility = "studio";
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.goto("/coach/materials");
+  const search = page.getByRole("searchbox", { name: "Search resources" });
+  const add = page.getByRole("button", { name: "Add material", exact: true });
+  const result = page.locator(".resource-results article").filter({
+    hasText: "Canonical rehearsal text",
+  });
+  await expect(
+    page.getByRole("heading", { name: "Materials", level: 1 }),
+  ).toBeVisible({ timeout: 15_000 });
+  await search.fill("Canonical rehearsal");
+  const filters = page.locator(".resource-advanced > summary");
+  await filters.click();
+  await page
+    .getByRole("combobox", { name: "Access", exact: true })
+    .selectOption("studio", { timeout: 5000 });
+  await expect(filters).toHaveText("Filters (1)");
+  await filters.click();
+  await expect(
+    result.getByText("Student catalog", { exact: true }),
+  ).toBeVisible();
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 980 });
+    await expect(add).toBeVisible();
+    await expect(search).toBeVisible();
+    await checkView(page);
+    await page.screenshot({
+      path: info.outputPath(`materials-${width}.png`),
+      fullPage: true,
+    });
+  }
+  await result.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(resourceId));
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(search).toHaveValue("Canonical rehearsal");
+  await expect(page).toHaveURL(/access=studio/);
+  await page.getByText("Library options", { exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Collections", exact: true }),
+  ).toBeVisible();
+  await add.click();
+  await expect(
+    page.getByRole("dialog", { name: "Add material" }),
+  ).toBeVisible();
+});
+
+test("lesson, exact assignment and Inbox keep the learner and return context", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const data = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    data.settings.coachName = "Synthetic Coach";
+    data.assignments = [
+      {
+        id: "rehearsal-journal",
+        studentId: "student-maya",
+        lessonId: "wave4-lesson",
+        title: "Rehearsal journal",
+        details: "Describe how a change in tempo affects your scene.",
+        activityType: "journal",
+        status: "assigned",
+        helpRequested: false,
+        updatedAt: new Date().toISOString(),
+        version: 1,
+      },
+      {
+        id: "unrelated-practice",
+        studentId: "student-maya",
+        title: "Voice warm-up",
+        details: "Repeat the sequence before your next rehearsal.",
+        status: "assigned",
+        helpRequested: false,
+        updatedAt: new Date().toISOString(),
+        version: 1,
+      },
+    ];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/portal/lessons/wave4-lesson?student=student-maya");
+  await page.getByRole("link", { name: "Open assignment" }).click();
+  const assignment = page.locator("#practice-rehearsal-journal");
+  await expect(assignment).toBeFocused();
+  await expect(
+    assignment.getByText("Rehearsal journal", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Voice warm-up", { exact: true })).toHaveCount(0);
+  await expect(
+    assignment.getByRole("link", { name: "Related lesson" }),
+  ).toHaveAttribute("href", /wave4-lesson.*student=student-maya/);
+  await checkView(page);
+  await page.screenshot({
+    path: info.outputPath("student-assignment-phone.png"),
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Back to lesson", exact: true })
+    .click();
+  await expect(page).toHaveURL(/lessons\/wave4-lesson.*student=student-maya/);
+  await page.getByRole("link", { name: "Message coach" }).click();
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to conversations" }).click();
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
+  await expect(page).toHaveURL(/student=student-maya/);
+  await page
+    .getByRole("button", { name: "Back to lesson", exact: true })
+    .click();
+  await expect(page).toHaveURL(/lessons\/wave4-lesson.*student=student-maya/);
+});
+
+test("Payments opens the exact billing section and returns to the same learner", async ({
+  page,
+}, info) => {
+  test.setTimeout(60_000);
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const data = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    data.settings.coachName = "Synthetic Coach";
+    const learner = data.students.find((item) => item.id === "student-maya")!;
+    learner.isMinor = false;
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.setViewportSize({ width: 768, height: 980 });
+  await page.goto("/portal/payments?student=student-maya");
+  await page
+    .getByRole("link", { name: "Payment settings", exact: true })
+    .click();
+  await expect(page).toHaveURL(/student=student-maya#billing/);
+  await expect(page.locator("#billing")).toBeFocused();
+  await expect(
+    page.getByRole("heading", { name: "Profile & timezone" }),
+  ).toHaveCount(0);
+  await checkView(page);
+  await page.screenshot({
+    path: info.outputPath("personal-settings-tablet.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "Back to payments" }).click();
+  await expect(page).toHaveURL(/\/portal\/payments\?student=student-maya$/);
+});
+
+test("Calendar opens the exact lesson and returns to its appointment", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const data = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    data.settings.coachName = "Synthetic Coach";
+    data.bookings = [];
+    data.lessonParticipants = [];
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  await page.setViewportSize({ width: 1440, height: 980 });
+  await page.goto("/coach/bookings?lesson=wave4-lesson");
+  const appointment = page.getByRole("dialog", { name: "Connected coaching" });
+  await expect(appointment).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({
+    path: info.outputPath("calendar-appointment-desktop.png"),
+    animations: "disabled",
+  });
+  await appointment
+    .getByRole("link", { name: "Open lesson", exact: true })
+    .click();
+  await expect(page).toHaveURL(
+    /students\/student-maya\/lessons\/wave4-lesson$/,
+  );
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page).toHaveURL(/bookings\?lesson=wave4-lesson$/);
+  await expect(appointment).toBeVisible();
+});

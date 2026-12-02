@@ -536,6 +536,16 @@ export function LessonHub({
           </p>
         </div>
         <div className="lesson-immediate-actions">
+          {showWork && (
+            <Link
+              className="button-link"
+              to={portalContextLink("/portal/inbox", student.id)}
+              state={workspace.returnState()}
+            >
+              <MessageSquare />
+              Message coach
+            </Link>
+          )}
           {lesson.joinUrl && deliveryPresentation.state === "available" && (
             <a
               className="button-link primary"
@@ -558,6 +568,7 @@ export function LessonHub({
             <Link
               className="button-link primary"
               to={lessonPaymentPath(student.id, lesson.id)}
+              state={workspace.returnState()}
             >
               {directBalance ? "Pay now" : "Pay for my lesson"}
             </Link>
@@ -715,6 +726,16 @@ export function LessonHub({
                         {item.status.replaceAll("_", " ")}
                       </Status>
                     </header>
+                    <Link
+                      className="button-link assignment-lesson-link"
+                      to={portalContextLink(
+                        `/portal/work?practice=${encodeURIComponent(item.id)}`,
+                        student.id,
+                      )}
+                      state={workspace.returnState()}
+                    >
+                      Open assignment
+                    </Link>
                     <AssignmentActivity
                       attachmentStudioId={isDemo ? undefined : data.studioId}
                       readOnly={data.role === "guardian"}
@@ -766,15 +787,6 @@ export function LessonHub({
                 onClose={() => setAttaching(false)}
               />
             )}
-            <Section title="Conversation" marked>
-              <Link
-                className="button-link primary"
-                to={portalContextLink("/portal/inbox", student.id)}
-              >
-                <MessageSquare />
-                Message coach
-              </Link>
-            </Section>
           </div>
         </section>
       )}

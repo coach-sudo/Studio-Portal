@@ -58,7 +58,7 @@ export function MaterialsView({
 }) {
   return (
     <>
-      <ResourceBrowser data={data} isDemo={isDemo} />
+      <ResourceBrowser data={data} isDemo={isDemo} materialsWorkspace />
       <details className="disclosure-section">
         <summary>Student uploads & actor media</summary>
         <LegacyMaterialsView data={data} isDemo={isDemo} />

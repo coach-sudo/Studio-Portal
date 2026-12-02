@@ -2,6 +2,10 @@ import { CoachLessonBilling } from "../finance/CoachLessonBilling";
 import { AssignmentAttachments } from "../../components/AssignmentAttachments";
 import { lessonBillingStatus } from "../../domain/lessonPayment";
 import { localSchedulingConflicts } from "../../domain/schedulingConflicts";
+import {
+  usePracticeFocus,
+  usePracticeTargetId,
+} from "../../hooks/usePracticeTarget";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { RecordUnavailable } from "../../components/RecordRoute";
 import { LessonChangeReview } from "../../components/LessonChangeReview";
@@ -236,6 +240,17 @@ function CoachLessonWorkspace({
     "details" | "reschedule" | "credits" | null
   >(null);
   const [actionBusy, setActionBusy] = useState("");
+  const practiceTarget = usePracticeTargetId();
+  usePracticeFocus(
+    practiceTarget,
+    Boolean(lesson && belongsToStudent(data, lesson, student.id)) &&
+      data.assignments.some(
+        (item) =>
+          item.id === practiceTarget &&
+          item.lessonId === lessonId &&
+          item.studentId === student.id,
+      ),
+  );
   if (!lesson || !belongsToStudent(data, lesson, student.id))
     return (
       <RecordUnavailable fallback={`/coach/students/${student.id}/lessons`} />
@@ -252,6 +267,7 @@ function CoachLessonWorkspace({
   const assignments = data.assignments.filter(
     (item) => item.lessonId === lesson.id && item.studentId === student.id,
   );
+
   const availableCredits = data.packages
     .filter((item) => item.studentId === student.id)
     .reduce(
@@ -860,7 +876,7 @@ function CoachLessonWorkspace({
         >
           <div className="table-list">
             {assignments.map((item) => (
-              <article key={item.id} id={`practice-${item.id}`}>
+              <article key={item.id} id={`practice-${item.id}`} tabIndex={-1}>
                 <CheckSquare />
                 <div>
                   <strong>{item.title}</strong>
@@ -921,6 +937,7 @@ function CoachLessonWorkspace({
           <Link
             className="button-link primary"
             to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
+            state={workspace.returnState()}
           >
             <MessageSquare />
             Open conversation

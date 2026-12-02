@@ -1,6 +1,9 @@
 import { CoachLessonBilling } from "../finance/CoachLessonBilling";
 import { lessonBillingStatus } from "../../domain/lessonPayment";
-import { useUrlChoice } from "../../hooks/useWorkspaceLocation";
+import {
+  useWorkspaceNavigation,
+  useUrlChoice,
+} from "../../hooks/useWorkspaceLocation";
 import { WritingArea } from "../../components/WritingArea";
 import { CreditCancellationChoice } from "../../components/CreditCancellationChoice";
 import {
@@ -442,7 +445,7 @@ export function BookingCenter() {
           at least one bookable window.
         </p>
       )}
-      <nav className="subnav" aria-label="Booking sections">
+      <nav className="subnav record-tabs" aria-label="Booking sections">
         {tabs
           .filter(([id]) =>
             ["calendar", "overview", "classes", "series"].includes(id),
@@ -451,6 +454,7 @@ export function BookingCenter() {
             <button
               key={id}
               className={tab === id ? "active" : ""}
+              aria-pressed={tab === id}
               onClick={() => setTab(id)}
             >
               {label}
@@ -1750,6 +1754,7 @@ function BookingDialog({
   onClose: () => void;
   onAction: (command: string, payload?: Record<string, unknown>) => void;
 }) {
+  const workspace = useWorkspaceNavigation("/coach/bookings");
   const locationId = useId();
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [consumeCredit, setConsumeCredit] = useState(false);
@@ -1891,7 +1896,8 @@ function BookingDialog({
           {lesson && relatedStudentId && (
             <Link
               className="button-link"
-              to={`/coach/students/${relatedStudentId}/lessons/${lesson.id}`}
+              to={`/coach/students/${encodeURIComponent(relatedStudentId)}/lessons/${encodeURIComponent(lesson.id)}`}
+              state={workspace.returnState()}
             >
               Open lesson
             </Link>
@@ -1903,7 +1909,8 @@ function BookingDialog({
             ) && (
               <Link
                 className="button-link"
-                to={`/coach/inbox?student=${relatedStudentId}`}
+                to={`/coach/inbox?student=${encodeURIComponent(relatedStudentId)}`}
+                state={workspace.returnState()}
               >
                 Message
               </Link>
@@ -1952,6 +1959,7 @@ function CalendarLessonDrawer({
 }) {
   const student = data.students.find((item) => item.id === lesson.studentId);
   const bookings = calendarBookings(lesson, data);
+  const workspace = useWorkspaceNavigation("/coach/bookings");
   return (
     <Drawer
       title={lesson.topic}
@@ -2046,7 +2054,8 @@ function CalendarLessonDrawer({
               </Link>
               <Link
                 className="button-link"
-                to={`/coach/students/${student.id}/lessons/${lesson.id}`}
+                to={`/coach/students/${encodeURIComponent(student.id)}/lessons/${encodeURIComponent(lesson.id)}`}
+                state={workspace.returnState()}
               >
                 Open lesson
               </Link>
@@ -2058,7 +2067,8 @@ function CalendarLessonDrawer({
             ) && (
               <Link
                 className="button-link"
-                to={`/coach/inbox?student=${student.id}`}
+                to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
+                state={workspace.returnState()}
               >
                 Message
               </Link>

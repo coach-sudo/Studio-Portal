@@ -42,7 +42,7 @@ export function CoachSection() {
     return <PageSkeleton label={`Loading ${config.title.toLowerCase()}…`} />;
   return (
     <div className={`page page-${section}`}>
-      <PageHeader title={config.title} />
+      {section !== "materials" && <PageHeader title={config.title} />}
       {isDemo && (
         <p className="portal-notice">
           <ShieldCheck />

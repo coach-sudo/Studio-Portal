@@ -1,4 +1,7 @@
-import { useUrlValue } from "../../hooks/useWorkspaceLocation";
+import {
+  useWorkspaceNavigation,
+  useUrlValue,
+} from "../../hooks/useWorkspaceLocation";
 import { RecordUnavailable } from "../../components/RecordRoute";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Repeat2, ShieldCheck, Video } from "lucide-react";
@@ -58,6 +61,7 @@ export function StudentBookings({
   const queryClient = useQueryClient();
   const [notice, setNotice] = useState("");
   const [bookingId, setBookingId] = useUrlValue("booking");
+  const workspace = useWorkspaceNavigation("/portal/bookings");
   const studentId = data.students[0]?.id ?? "";
   const direct = useDirectLessonOptions(
     studentId,
@@ -432,6 +436,7 @@ export function StudentBookings({
                         `/portal/lessons/${lesson.id}`,
                         studentId,
                       )}
+                      state={workspace.returnState()}
                     >
                       Details
                     </Link>
@@ -447,6 +452,7 @@ export function StudentBookings({
                         <Link
                           className="button-link"
                           to={lessonPaymentPath(studentId, lesson.id)}
+                          state={workspace.returnState()}
                         >
                           {directLessonIds.has(lesson.id)
                             ? "Pay now"

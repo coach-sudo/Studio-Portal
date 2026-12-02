@@ -20,7 +20,8 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import {
   Dialog,
   EmptyState,
@@ -201,6 +202,7 @@ function Inbox({
   role: Role;
 }) {
   const [params, setParams] = useSearchParams();
+  const navigationState = useLocation().state;
   const queryClient = useQueryClient();
   const store = useStudioStore();
   const threads = useMemo(() => threadCandidates(data, role), [data, role]);
@@ -216,8 +218,10 @@ function Inbox({
   const requestedOffering = params.get("offering");
   const initial =
     threads.find((item) => item.id === requested) ||
-    threads.find((item) => item.studentId === requestedStudent) ||
-    threads.find((item) => item.offeringId === requestedOffering);
+    (params.get("view") !== "threads"
+      ? threads.find((item) => item.studentId === requestedStudent) ||
+        threads.find((item) => item.offeringId === requestedOffering)
+      : undefined);
   const [selectedKey, setSelectedKey] = useUrlValue(
     "conversation",
     initial?.id || "",
@@ -423,13 +427,16 @@ function Inbox({
   }, [targetMessage, selected?.id, messages.length]);
 
   const choose = (thread: Thread) => {
-    setSelectedKey(thread.id);
-    setParams((p) => {
-      const next = new URLSearchParams(p);
-      next.set("conversation", thread.id);
-      next.delete("message");
-      return next;
-    });
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.set("conversation", thread.id);
+        next.delete("message");
+        next.delete("view");
+        return next;
+      },
+      { state: navigationState },
+    );
     setNotice("");
     setBody(thread.draftBody || "");
     setNewMessageOpen(false);
@@ -818,6 +825,14 @@ function Inbox({
         role === "coach" ? "page inbox-page" : "student-page inbox-page"
       }
     >
+      <WorkspaceReturn
+        from={
+          role === "coach"
+            ? /^\/coach\/(bookings|students\/)/
+            : /^\/portal\/lessons\//
+        }
+        label="Back to lesson"
+      />
       <PageHeader
         title="Inbox"
         action={
@@ -834,9 +849,7 @@ function Inbox({
             </div>
           ) : undefined
         }
-      >
-        Private conversations and group-class messages in one place.
-      </PageHeader>
+      />
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
@@ -876,6 +889,7 @@ function Inbox({
               <button
                 key={filter}
                 className={threadFilter === filter ? "active" : ""}
+                aria-pressed={threadFilter === filter}
                 onClick={() => setThreadFilter(filter)}
               >
                 {filter}
@@ -942,7 +956,18 @@ function Inbox({
               <header>
                 <button
                   className="inbox-back"
-                  onClick={() => setSelectedKey("")}
+                  onClick={() =>
+                    setParams(
+                      (previous) => {
+                        const next = new URLSearchParams(previous);
+                        next.delete("conversation");
+                        next.delete("message");
+                        next.set("view", "threads");
+                        return next;
+                      },
+                      { state: navigationState },
+                    )
+                  }
                   aria-label="Back to conversations"
                 >
                   <ArrowLeft />
@@ -961,14 +986,16 @@ function Inbox({
                   <small>{selected.subtitle}</small>
                   {role === "coach" && selectedStudent && (
                     <div className="inbox-context-links">
-                      <a href={`/coach/students/${selectedStudent.id}`}>
+                      <Link
+                        to={`/coach/students/${encodeURIComponent(selectedStudent.id)}`}
+                      >
                         Student record
-                      </a>
-                      <a
-                        href={`/coach/students/${selectedStudent.id}/household`}
+                      </Link>
+                      <Link
+                        to={`/coach/students/${encodeURIComponent(selectedStudent.id)}/household`}
                       >
                         Household
-                      </a>
+                      </Link>
                     </div>
                   )}
                 </div>

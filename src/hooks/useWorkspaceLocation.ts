@@ -192,7 +192,7 @@ export function useWorkspaceNavigation(fallback = "/coach/students") {
     navigate = useNavigate();
   const guards = useContext(WorkspaceDrafts);
   const returnState = () => ({
-    returnTo: location.pathname + location.search,
+    returnTo: location.pathname + location.search + location.hash,
     returnKey: location.key,
     returnScroll: window.scrollY,
     returnState: location.state,
