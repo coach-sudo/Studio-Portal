@@ -657,11 +657,15 @@ function ConnectionDetail({
 }
 
 const gmailCheckMessages = {
-  verified: "Google accepted the Gmail authorization check. No email was sent.",
+  verified: "Google confirmed Gmail send access. No email was sent.",
+  refresh_verified:
+    "Google refreshed the Gmail grant. It did not report send permissions.",
+  permissions:
+    "The current grant lacks Gmail send access. Reauthorize the studio Gmail account.",
   authorization:
     "Google rejected the Gmail grant. Reauthorize the studio Gmail account.",
   configuration:
-    "Ask the deployment administrator to verify the dedicated Gmail OAuth configuration.",
+    "Ask the deployment administrator to verify the Gmail OAuth configuration.",
   unavailable: "Google could not be reached or checked. Try again shortly.",
 };
 const gmailOAuthMessages = new Map([
@@ -708,19 +712,23 @@ function GmailConnectionControls({
   const checkResult = check.data?.state;
   const connectionLabel =
     checkResult === "verified"
-      ? "Authorization verified"
-      : checkResult === "authorization"
-        ? "Reauthorization required"
-        : checkResult === "configuration" ||
-            connection?.authorization === "configuration"
-          ? "Configuration required"
-          : checkResult === "unavailable" || details.isError
-            ? "Could not verify"
-            : connection?.authorization === "managed"
-              ? "Authorized with Google"
-              : connection?.authorization === "legacy"
-                ? "Existing credential · verification available"
-                : "Checking…";
+      ? "Send access verified"
+      : checkResult === "refresh_verified"
+        ? "Authorization refreshed"
+        : checkResult === "authorization" || checkResult === "permissions"
+          ? "Reauthorization required"
+          : checkResult === "configuration" ||
+              connection?.authorization === "configuration"
+            ? "Configuration required"
+            : checkResult === "unavailable" || details.isError
+              ? "Could not verify"
+              : connection?.authorization === "managed"
+                ? "Authorized with Google"
+                : connection?.authorization === "legacy"
+                  ? lastSuccessAt
+                    ? "Existing Google authorization · prior delivery recorded"
+                    : "Existing authorization · check available"
+                  : "Checking…";
   return (
     <div className="health-stack">
       <dl className="health-facts">
@@ -731,11 +739,14 @@ function GmailConnectionControls({
         <div>
           <dt>Connected account</dt>
           <dd>
-            {connection?.authorizedAt
-              ? connection.account
-              : connection?.account
-                ? connection.account + " (configured, pending verification)"
-                : "Unverified"}
+            {check.data?.account ??
+              (connection?.authorization === "managed"
+                ? connection.account
+                : connection?.account
+                  ? connection.account + " (configured for recovery)"
+                  : checkResult
+                    ? "Google did not confirm the account"
+                    : "Check authorization to identify the account")}
           </dd>
         </div>
         <div>
@@ -761,8 +772,8 @@ function GmailConnectionControls({
       )}
       {connection && !connection.availableHere && (
         <p>
-          Ask the deployment administrator to configure the Gmail API, dedicated
-          Google OAuth client, and callback for this portal.
+          Reauthorization is unavailable on this portal. Ask the deployment
+          administrator to check the Gmail callback configuration.
         </p>
       )}
       {connection?.availableHere && !connection.deliveryHeld && (

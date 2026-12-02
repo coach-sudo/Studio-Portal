@@ -351,4 +351,9 @@ export type GmailConnection = {
 };
 
 export type GmailCheck =
-  "verified" | "configuration" | "authorization" | "unavailable";
+  | "verified"
+  | "refresh_verified"
+  | "permissions"
+  | "configuration"
+  | "authorization"
+  | "unavailable";

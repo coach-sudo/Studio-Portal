@@ -5,7 +5,7 @@ import {
   completeGmailOAuth,
   gmailConnection,
 } from "./gmail-oauth";
-import { googleAccessToken } from "./google";
+import { checkGmailDeliveryAuthorization, googleAccessToken } from "./google";
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("./supabase", () => ({ serviceClient: () => mocks }));
@@ -66,7 +66,9 @@ async function consent(connectedAccount = account, grantedScope = scope) {
   expect(authorize.searchParams.get("scope")).toBe("openid email " + scope);
   expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
   expect(authorize.searchParams.get("client_id")).toBe(
-    values.GOOGLE_GMAIL_OAUTH_CLIENT_ID,
+    values.GOOGLE_GMAIL_OAUTH_CLIENT_MODE === "legacy"
+      ? values.GOOGLE_CLIENT_ID
+      : values.GOOGLE_GMAIL_OAUTH_CLIENT_ID,
   );
   const cookie = step.headers.get("Set-Cookie")!;
   expect(cookie).toContain("__Host-coachd-gmail-oauth=");
@@ -156,6 +158,109 @@ it("requires the canonical portal and a Gmail OAuth client independent of Calend
   await expect(start()).rejects.toThrow();
   expect(mocks.rpc).not.toHaveBeenCalled();
 });
+
+it("reuses the existing client while preserving independent grants and the delivery hold", async () => {
+  values.GOOGLE_GMAIL_OAUTH_CLIENT_MODE = "legacy";
+  delete values.GOOGLE_GMAIL_OAUTH_CLIENT_ID;
+  delete values.GOOGLE_GMAIL_OAUTH_CLIENT_SECRET;
+  const request = await consent();
+  mocks.rpc.mockResolvedValueOnce({ error: null });
+  expect(
+    (await completeGmailOAuth(request, db)).headers.get("Location"),
+  ).toContain("gmail_auth=connected");
+  expect(provider.mock.calls[0][1].body.get("client_secret")).toBe(
+    "fixture-existing-secret",
+  );
+  expect(mocks.rpc).toHaveBeenLastCalledWith(
+    "save_gmail_delivery_oauth",
+    expect.objectContaining({
+      p_client: "fixture-existing-client",
+      p_refresh: "fixture-new-grant",
+    }),
+  );
+  mocks.rpc
+    .mockReturnValueOnce(read({ account, clientMatches: true }))
+    .mockReturnValueOnce(read("fixture-new-grant"));
+  provider.mockImplementation(async () =>
+    Response.json({ access_token: "fixture-access" }),
+  );
+  for (const lane of [
+    { gmailDeliveryStudio: studio },
+    "gmail",
+    "calendar",
+  ] as const) {
+    await googleAccessToken(undefined, lane);
+  }
+  expect(
+    provider.mock.calls
+      .slice(2)
+      .map(([, request]) => request.body.get("refresh_token")),
+  ).toEqual([
+    "fixture-new-grant",
+    "fixture-existing-grant",
+    "fixture-existing-grant",
+  ]);
+  expect(values.WORKER_AUTOMATIONS_ENABLED).toBe("false");
+});
+
+it("keeps the working grant in use with recovery configured and before consent", async () => {
+  values.GOOGLE_GMAIL_OAUTH_CLIENT_MODE = "legacy";
+  mocks.rpc.mockReturnValue(read(null));
+  provider.mockResolvedValueOnce(
+    Response.json({ access_token: "fixture-access" }),
+  );
+  await expect(
+    googleAccessToken(undefined, { gmailDeliveryStudio: studio }),
+  ).resolves.toBe("fixture-access");
+  expect(provider.mock.calls[0][1].body.get("refresh_token")).toBe(
+    "fixture-existing-grant",
+  );
+});
+
+it("checks the legacy grant's send scope and mailbox without reading mail", async () => {
+  delete values.GOOGLE_GMAIL_OAUTH_REDIRECT_URI;
+  mocks.rpc.mockReturnValue(read(null));
+  provider
+    .mockResolvedValueOnce(
+      Response.json({
+        access_token: "fixture-access",
+        scope: scope + " https://www.googleapis.com/auth/gmail.readonly",
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ emailAddress: account }));
+
+  await expect(
+    checkGmailDeliveryAuthorization(studio, AbortSignal.timeout(1000)),
+  ).resolves.toEqual({ account, state: "verified" });
+  expect(provider.mock.calls.map(([url]) => url)).toEqual([
+    "https://oauth2.googleapis.com/token",
+    "https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=emailAddress",
+  ]);
+  expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual([
+    "gmail_delivery_oauth_status",
+  ]);
+});
+
+it.each([
+  [scope, "verified"],
+  ["https://www.googleapis.com/auth/gmail.readonly", "permissions"],
+  [undefined, "refresh_verified"],
+])(
+  "reports exactly what Google established for scope %s",
+  async (grant, state) => {
+    mocks.rpc.mockReturnValue(read(null));
+    provider.mockResolvedValueOnce(
+      Response.json({
+        access_token: "fixture-access",
+        scope: grant,
+      }),
+    );
+    await expect(
+      checkGmailDeliveryAuthorization(studio, AbortSignal.timeout(1000)),
+    ).resolves.toEqual({ account: null, state });
+    expect(provider).toHaveBeenCalledTimes(1);
+  },
+);
 
 it("reports the verified sender separately from the hold without exposing tokens", async () => {
   mocks.rpc.mockReturnValue(

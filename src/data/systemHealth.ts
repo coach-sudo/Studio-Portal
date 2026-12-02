@@ -152,9 +152,13 @@ export function useGmailConnection(studio: string) {
 }
 
 export function checkGmailAuthorization(studio: string) {
-  return requestHealth<{ state: GmailCheck }>(studio, "gmail-check", {
-    signal: AbortSignal.timeout(8000),
-  });
+  return requestHealth<{ state: GmailCheck; account: string | null }>(
+    studio,
+    "gmail-check",
+    {
+      signal: AbortSignal.timeout(8000),
+    },
+  );
 }
 
 export type CalendarRoleSelection = {

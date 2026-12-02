@@ -5,7 +5,7 @@ import { calendarOAuthStudio } from "./calendar-oauth";
 import { workerEnabled } from "./worker-controls";
 
 export const gmailOAuthPath = "/api/v2/gmail/oauth/callback";
-const gmailScope = "https://www.googleapis.com/auth/gmail.send";
+export const gmailScope = "https://www.googleapis.com/auth/gmail.send";
 const browserCookie = "__Host-coachd-gmail-oauth";
 const digest = (value: string) =>
   createHash("sha256").update(value).digest("base64url");
@@ -30,8 +30,15 @@ export function gmailOAuthConfig() {
   const configuredRedirect = env("GOOGLE_GMAIL_OAUTH_REDIRECT_URI");
   if (!configuredRedirect) return null;
   const redirect = URL.parse(configuredRedirect);
-  const clientId = env("GOOGLE_GMAIL_OAUTH_CLIENT_ID");
-  const clientSecret = env("GOOGLE_GMAIL_OAUTH_CLIENT_SECRET");
+  const mode = env("GOOGLE_GMAIL_OAUTH_CLIENT_MODE") || "dedicated";
+  if (mode !== "legacy" && mode !== "dedicated") return null;
+  const reuseExisting = mode === "legacy";
+  const { clientId, clientSecret } = reuseExisting
+    ? legacyGoogleCredential()
+    : {
+        clientId: env("GOOGLE_GMAIL_OAUTH_CLIENT_ID"),
+        clientSecret: env("GOOGLE_GMAIL_OAUTH_CLIENT_SECRET"),
+      };
   const account = env("GOOGLE_GMAIL_ACCOUNT_EMAIL")?.trim().toLowerCase();
   const local =
     redirect?.protocol === "http:" &&
@@ -50,9 +57,10 @@ export function gmailOAuthConfig() {
     redirect.hash ||
     !clientId ||
     !clientSecret ||
-    [env("GOOGLE_CLIENT_ID"), env("GOOGLE_OAUTH_CLIENT_ID")].includes(
-      clientId,
-    ) ||
+    (!reuseExisting &&
+      [env("GOOGLE_CLIENT_ID"), env("GOOGLE_OAUTH_CLIENT_ID")].includes(
+        clientId,
+      )) ||
     !account
   )
     return null;
