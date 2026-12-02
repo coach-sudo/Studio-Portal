@@ -354,7 +354,8 @@ export function useStudioActivity(role: Role, studentId?: string) {
     gcTime: 30 * 60_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: false,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   });
 }
 

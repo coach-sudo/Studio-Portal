@@ -171,6 +171,66 @@ export async function checkOutboxEligibility(
     changedStatus?: string;
     bookingCancellation?: boolean;
   };
+  if (
+    [
+      "note.published.student",
+      "assignment.assigned.student",
+      "material.shared.student",
+    ].includes(message.event_key ?? "")
+  ) {
+    const work = (message.entity_snapshot ?? {}) as {
+      recordId?: string;
+      linkId?: string;
+      version?: number;
+    };
+    if (!message.student_id || !work.recordId || !work.version)
+      return { allowed: false, reason: "entity_identity_unavailable" };
+    const result =
+      message.event_key === "note.published.student"
+        ? await db
+            .from("notes")
+            .select("id")
+            .eq("id", work.recordId)
+            .eq("student_id", message.student_id)
+            .eq("version", work.version)
+            .eq("status", "published")
+            .maybeSingle()
+        : message.event_key === "assignment.assigned.student"
+          ? await db
+              .from("assignments")
+              .select("id")
+              .eq("id", work.recordId)
+              .eq("student_id", message.student_id)
+              .in("status", ["assigned", "in_progress", "reopened"])
+              .maybeSingle()
+          : work.linkId &&
+            (await db
+              .from("material_links")
+              .select("id,note_id,materials!inner(status,assignment_only)")
+              .eq("id", work.linkId)
+              .eq("material_id", work.recordId)
+              .eq("student_id", message.student_id)
+              .eq("visible_to_student", true)
+              .eq("status", "active")
+              .eq("materials.status", "active")
+              .eq("materials.assignment_only", false)
+              .maybeSingle());
+    if (result && result.error) throw result.error;
+    if (!result || !result.data)
+      return { allowed: false, reason: "content_no_longer_available" };
+    if ("note_id" in result.data && typeof result.data.note_id === "string") {
+      const note = await db
+        .from("notes")
+        .select("id")
+        .eq("id", result.data.note_id)
+        .eq("student_id", message.student_id)
+        .eq("status", "published")
+        .maybeSingle();
+      if (note.error) throw note.error;
+      if (!note.data)
+        return { allowed: false, reason: "content_no_longer_available" };
+    }
+  }
   let studentId = message.student_id;
   if (message.lesson_id) {
     const result = await db

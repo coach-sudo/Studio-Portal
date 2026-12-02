@@ -32,6 +32,7 @@ export async function dispatchOutbox(
         .in("id", input.ids)
         .in("status", ["queued", "failed"])
         .is("delivery_provider_started_at", null)
+        .is("notification_batch_id", null)
         .lte("send_at", new Date().toISOString())
         .select()
     : await db.rpc("claim_booking_reminders", {

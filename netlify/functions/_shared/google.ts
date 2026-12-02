@@ -266,6 +266,12 @@ export async function checkGmailDeliveryAuthorization(
   };
 }
 
+export class GmailRateLimited extends Error {
+  constructor() {
+    super("Gmail rejected the request due to a rate limit.");
+  }
+}
+
 export async function sendGmail(
   token: string,
   message: {
@@ -317,6 +323,7 @@ export async function sendGmail(
       body: JSON.stringify({ raw }),
     },
   );
+  if (response.status === 429) throw new GmailRateLimited();
   const payload = parseGooglePayload(
     gmailResponseSchema,
     await response.json(),

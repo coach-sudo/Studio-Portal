@@ -145,6 +145,7 @@ export const beginGmailAuthorization = (studio: string) =>
 export function useGmailConnection(studio: string) {
   return useQuery({
     queryKey: [...studioHealthKey(studio), "gmail-connection"],
+    enabled: Boolean(studio),
     queryFn: ({ signal }) =>
       requestHealth<GmailConnection>(studio, "gmail-status", { signal }),
     retry: false,

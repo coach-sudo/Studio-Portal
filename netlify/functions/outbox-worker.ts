@@ -3,6 +3,7 @@ import {
   disabledWorkerResponse,
 } from "./_shared/worker-controls";
 import type { Config } from "@netlify/functions";
+import { dispatchNotificationBatches } from "./_shared/dispatch-notification-batches";
 import { dispatchOutbox } from "./_shared/outbox-dispatch";
 import { evaluateStudioAutomations } from "./_shared/automation-engine";
 import { serviceClient } from "./_shared/supabase";
@@ -37,6 +38,9 @@ export default async () => {
   return Response.json({
     ok: true,
     ...(await dispatchOutbox({ batchSize: 5 })),
+    ...(Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") === "true"
+      ? await dispatchNotificationBatches(db)
+      : {}),
   });
 };
 export const config: Config = { schedule: "*/5 * * * *" };
