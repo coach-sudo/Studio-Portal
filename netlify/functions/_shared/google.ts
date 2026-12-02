@@ -3,6 +3,7 @@ import { activeCalendarRoles } from "./calendar-roles";
 import {
   gmailGrantStatus,
   gmailOAuthConfig,
+  gmailScope,
   legacyGoogleCredential,
 } from "./gmail-oauth";
 import { serviceClient } from "./supabase";
@@ -15,6 +16,7 @@ const googleErrorSchema = z
 const tokenResponseSchema = z
   .object({
     access_token: z.string().min(1).optional(),
+    scope: z.string().optional(),
     error: z.string().optional(),
   })
   .passthrough();
@@ -127,6 +129,13 @@ export async function googleAccessToken(
   signal?: AbortSignal,
   lane: "calendar" | "gmail" | { gmailDeliveryStudio: string } = "calendar",
 ) {
+  return (await refreshGoogleToken(signal, lane)).accessToken;
+}
+
+async function refreshGoogleToken(
+  signal: AbortSignal | undefined,
+  lane: "calendar" | "gmail" | { gmailDeliveryStudio: string },
+) {
   let { clientId, clientSecret, refreshToken } = legacyGoogleCredential();
   if (typeof lane === "object") {
     const db = serviceClient();
@@ -192,8 +201,71 @@ export async function googleAccessToken(
       throw new GoogleAuthorizationError("authorization");
     throw new Error("Google token refresh failed.");
   }
-  return body.access_token;
+  return { accessToken: body.access_token, scope: body.scope };
 }
+
+const sendAndProfileScopes = [
+  "https://mail.google.com/",
+  "https://www.googleapis.com/auth/gmail.modify",
+  "https://www.googleapis.com/auth/gmail.compose",
+];
+const profileScopes = [
+  ...sendAndProfileScopes,
+  "https://www.googleapis.com/auth/gmail.readonly",
+  "https://www.googleapis.com/auth/gmail.metadata",
+];
+const sendScopes = [gmailScope, ...sendAndProfileScopes];
+
+export async function checkGmailDeliveryAuthorization(
+  studio: string,
+  signal: AbortSignal,
+) {
+  const { accessToken, scope } = await refreshGoogleToken(signal, {
+    gmailDeliveryStudio: studio,
+  });
+  const scopes = new Set(scope?.split(/\s+/).filter(Boolean));
+  if (scope && !sendScopes.some((entry) => scopes.has(entry)))
+    return { state: "permissions" as const, account: null };
+
+  const headers = { Authorization: "Bearer " + accessToken };
+  let account: string | null = null;
+  try {
+    if (profileScopes.some((entry) => scopes.has(entry))) {
+      const response = await fetch(
+        "https://gmail.googleapis.com/gmail/v1/users/me/profile?fields=emailAddress",
+        { headers, signal, redirect: "error" },
+      );
+      if (response.ok) {
+        const profile = z
+          .object({ emailAddress: z.email() })
+          .safeParse(await response.json());
+        if (profile.success) account = profile.data.emailAddress;
+      }
+    } else if (
+      scopes.has("openid") &&
+      (scopes.has("email") ||
+        scopes.has("https://www.googleapis.com/auth/userinfo.email"))
+    ) {
+      const response = await fetch(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        { headers, signal, redirect: "error" },
+      );
+      if (response.ok) {
+        const profile = z
+          .object({ email: z.email(), email_verified: z.literal(true) })
+          .safeParse(await response.json());
+        if (profile.success) account = profile.data.email;
+      }
+    }
+  } catch {
+    // A profile lookup is optional. The token refresh result still stands.
+  }
+  return {
+    state: scope ? ("verified" as const) : ("refresh_verified" as const),
+    account: account?.toLowerCase() ?? null,
+  };
+}
+
 export async function sendGmail(
   token: string,
   message: {

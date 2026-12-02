@@ -3,7 +3,11 @@ import {
   activeCalendarRoles,
   manageCalendarRoles,
 } from "./_shared/calendar-roles";
-import { GoogleAuthorizationError, googleAccessToken } from "./_shared/google";
+import {
+  checkGmailDeliveryAuthorization,
+  GoogleAuthorizationError,
+  googleAccessToken,
+} from "./_shared/google";
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
 import type { GmailCheck, RepairResult } from "../../src/domain/systemHealth";
@@ -113,21 +117,28 @@ export default async function studioSystemHealth(
       if (studio.data !== (await calendarOAuthStudio(db)))
         throw AppError.forbidden();
       if (action === "gmail-oauth")
-        return await beginGmailOAuth(request, db, studio.data, actor.data.user.id);
+        return await beginGmailOAuth(
+          request,
+          db,
+          studio.data,
+          actor.data.user.id,
+        );
       if (action === "gmail-status")
         return json(await gmailConnection(db, studio.data, url.origin));
-      let state: GmailCheck = "verified";
       try {
-        await googleAccessToken(AbortSignal.timeout(5000), {
-          gmailDeliveryStudio: studio.data,
-        });
+        return json(
+          await checkGmailDeliveryAuthorization(
+            studio.data,
+            AbortSignal.timeout(5000),
+          ),
+        );
       } catch (error) {
-        state =
+        const state: GmailCheck =
           error instanceof GoogleAuthorizationError
             ? error.reason
             : "unavailable";
+        return json({ state, account: null });
       }
-      return json({ state });
     }
     if (action === "status") {
       const value = url.searchParams.get("issue");
