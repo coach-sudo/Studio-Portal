@@ -189,10 +189,9 @@ export async function checkOutboxEligibility(
       message.event_key === "note.published.student"
         ? await db
             .from("notes")
-            .select("id")
+            .select("id,title,version")
             .eq("id", work.recordId)
             .eq("student_id", message.student_id)
-            .eq("version", work.version)
             .eq("status", "published")
             .maybeSingle()
         : message.event_key === "assignment.assigned.student"
@@ -218,6 +217,32 @@ export async function checkOutboxEligibility(
     if (result && result.error) throw result.error;
     if (!result || !result.data)
       return { allowed: false, reason: "content_no_longer_available" };
+    if (
+      message.event_key === "note.published.student" &&
+      "version" in result.data &&
+      typeof result.data.version === "number" &&
+      result.data.version !== work.version
+    ) {
+      // Metadata edits bump the record version without creating a new publication notice.
+      const replacement = await db
+        .from("outbox_messages")
+        .select("id")
+        .eq("studio_id", message.studio_id)
+        .eq("student_id", message.student_id)
+        .eq("recipient", message.recipient)
+        .eq("event_key", message.event_key)
+        .contains("entity_snapshot", { recordId: work.recordId })
+        .filter("entity_snapshot->version", "gt", work.version)
+        .limit(1);
+      if (replacement.error) throw replacement.error;
+      if (
+        replacement.data?.length ||
+        result.data.version < work.version ||
+        !("title" in result.data) ||
+        message.body.slice(message.body.indexOf("\n") + 1) !== result.data.title
+      )
+        return { allowed: false, reason: "content_no_longer_available" };
+    }
     if ("note_id" in result.data && typeof result.data.note_id === "string") {
       const note = await db
         .from("notes")

@@ -46,6 +46,8 @@ function client(rows: Record<string, unknown>) {
         select: () => query,
         eq: () => query,
         limit: () => query,
+        contains: () => query,
+        filter: () => query,
         in: () => query,
         then: (resolve: (value: unknown) => unknown) =>
           Promise.resolve({
@@ -69,6 +71,26 @@ function client(rows: Record<string, unknown>) {
     },
   } as unknown as SupabaseClient;
 }
+it("keeps published feedback after metadata edits unless a replacement notice exists", async () => {
+  const feedback = {
+    ...message,
+    lesson_id: null,
+    event_key: "note.published.student",
+    recipient_intent: "lesson_content",
+    body: "Learner\nScene notes",
+    entity_snapshot: { recordId: "note", version: 1 },
+  };
+  const notes = { id: "note", version: 2, title: "Scene notes" };
+  expect(await checkOutboxEligibility(client({ notes }), feedback)).toEqual({
+    allowed: true,
+  });
+  expect(
+    await checkOutboxEligibility(
+      client({ notes, outbox_messages: [{ id: "new" }] }),
+      feedback,
+    ),
+  ).toEqual({ allowed: false, reason: "content_no_longer_available" });
+});
 describe("approved invoice delivery", () => {
   const issued = {
     ...message,

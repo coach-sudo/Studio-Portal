@@ -209,6 +209,7 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
       const candidates: Parameters<
         typeof planNotificationBatches
       >[0][number][] = [];
+      let useIndividualDelivery = false;
       for (const row of rows) {
         const intent = messageIntent(row);
         const current = await checkOutboxEligibility(db, row, Date.now(), {
@@ -266,6 +267,14 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
           suppressions.set(row.id, "recipient_permission_changed");
           continue;
         }
+        if (
+          recipient.source === "student" &&
+          (!context.student.portalEnabled || context.student.isMinor)
+        ) {
+          // Keep valid scheduling mail on the legacy path when it cannot use the batch fence.
+          useIndividualDelivery = true;
+          break;
+        }
         candidates.push({
           id: row.id,
           studioId: row.studio_id,
@@ -291,6 +300,10 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
                 }
               : undefined,
         });
+      }
+      if (useIndividualDelivery) {
+        await settle("split");
+        continue;
       }
       for (const row of planNotificationBatches(candidates, 60).suppressed)
         suppressions.set(row.id, row.reason);

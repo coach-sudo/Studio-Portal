@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   eligibility: vi.fn(),
   worker: vi.fn(),
+  minor: false,
 }));
 vi.mock("./google", () => ({
   googleAccessToken: mocks.refresh,
@@ -35,7 +36,7 @@ vi.mock("./notification-recipients", () => ({
       id: "learner",
       studioId: "studio",
       portalEnabled: true,
-      isMinor: false,
+      isMinor: mocks.minor,
       email: "learner@example.test",
     },
     contacts: [],
@@ -124,6 +125,7 @@ const settle = (outcome: string) =>
   );
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.minor = false;
   vi.stubGlobal("Netlify", { env: { get: () => undefined } });
   mocks.worker.mockReturnValue(true);
   mocks.eligibility.mockImplementation(async (_db, row) =>
@@ -137,6 +139,12 @@ beforeEach(() => {
   mocks.send.mockResolvedValue({ id: "synthetic-provider-receipt" });
 });
 
+it("routes eligible minor scheduling mail to legacy delivery without calling Gmail from the batch", async () => {
+  mocks.minor = true;
+  await dispatchNotificationBatches(db);
+  expect(mocks.send).not.toHaveBeenCalled();
+  settle("split");
+});
 it("sends one branded email with exact records after reconciliation and permission checks", async () => {
   expect(await dispatchNotificationBatches(db)).toEqual({ batchesSent: 1 });
   expect(mocks.send).toHaveBeenCalledTimes(1);
