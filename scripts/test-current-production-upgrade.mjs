@@ -170,6 +170,13 @@ assert.equal(
   "0",
   "The Gmail submission fence must leave historical messages unreclassified",
 );
+assert.equal(
+  query(
+    "select count(*) from public.outbox_messages where notification_batch_id is not null",
+  ),
+  "0",
+  "Existing queued and historical mail must not join Release F batches",
+);
 assert.deepEqual(
   history(),
   files.map((f) => f.split("_")[0]),

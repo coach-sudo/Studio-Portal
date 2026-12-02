@@ -1219,7 +1219,7 @@ test.describe("portal notification accessibility", () => {
         page.getByRole("region", { name: "Recent activity" }),
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: "Clear all" }),
+        page.getByRole("button", { name: "Mark all as read" }),
       ).toBeVisible();
       const audit = await new AxeBuilder({ page })
         .include(".activity-center")

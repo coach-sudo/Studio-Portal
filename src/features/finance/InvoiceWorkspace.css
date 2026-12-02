@@ -345,6 +345,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
 }
+/* Keep the label and fill in sync as payment submission leaves its disabled state. */
+.invoice-payment-form > button.primary {
+  transition: none;
+}
 @media (max-width: 600px) {
   .invoice-bottom {
     grid-template-columns: minmax(0, 1fr);

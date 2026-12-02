@@ -171,6 +171,91 @@ export async function checkOutboxEligibility(
     changedStatus?: string;
     bookingCancellation?: boolean;
   };
+  if (
+    [
+      "note.published.student",
+      "assignment.assigned.student",
+      "material.shared.student",
+    ].includes(message.event_key ?? "")
+  ) {
+    const work = (message.entity_snapshot ?? {}) as {
+      recordId?: string;
+      linkId?: string;
+      version?: number;
+    };
+    if (!message.student_id || !work.recordId || !work.version)
+      return { allowed: false, reason: "entity_identity_unavailable" };
+    const result =
+      message.event_key === "note.published.student"
+        ? await db
+            .from("notes")
+            .select("id,title,version")
+            .eq("id", work.recordId)
+            .eq("student_id", message.student_id)
+            .eq("status", "published")
+            .maybeSingle()
+        : message.event_key === "assignment.assigned.student"
+          ? await db
+              .from("assignments")
+              .select("id")
+              .eq("id", work.recordId)
+              .eq("student_id", message.student_id)
+              .in("status", ["assigned", "in_progress", "reopened"])
+              .maybeSingle()
+          : work.linkId &&
+            (await db
+              .from("material_links")
+              .select("id,note_id,materials!inner(status,assignment_only)")
+              .eq("id", work.linkId)
+              .eq("material_id", work.recordId)
+              .eq("student_id", message.student_id)
+              .eq("visible_to_student", true)
+              .eq("status", "active")
+              .eq("materials.status", "active")
+              .eq("materials.assignment_only", false)
+              .maybeSingle());
+    if (result && result.error) throw result.error;
+    if (!result || !result.data)
+      return { allowed: false, reason: "content_no_longer_available" };
+    if (
+      message.event_key === "note.published.student" &&
+      "version" in result.data &&
+      typeof result.data.version === "number" &&
+      result.data.version !== work.version
+    ) {
+      // Metadata edits bump the record version without creating a new publication notice.
+      const replacement = await db
+        .from("outbox_messages")
+        .select("id")
+        .eq("studio_id", message.studio_id)
+        .eq("student_id", message.student_id)
+        .eq("recipient", message.recipient)
+        .eq("event_key", message.event_key)
+        .contains("entity_snapshot", { recordId: work.recordId })
+        .filter("entity_snapshot->version", "gt", work.version)
+        .limit(1);
+      if (replacement.error) throw replacement.error;
+      if (
+        replacement.data?.length ||
+        result.data.version < work.version ||
+        !("title" in result.data) ||
+        message.body.slice(message.body.indexOf("\n") + 1) !== result.data.title
+      )
+        return { allowed: false, reason: "content_no_longer_available" };
+    }
+    if ("note_id" in result.data && typeof result.data.note_id === "string") {
+      const note = await db
+        .from("notes")
+        .select("id")
+        .eq("id", result.data.note_id)
+        .eq("student_id", message.student_id)
+        .eq("status", "published")
+        .maybeSingle();
+      if (note.error) throw note.error;
+      if (!note.data)
+        return { allowed: false, reason: "content_no_longer_available" };
+    }
+  }
   let studentId = message.student_id;
   if (message.lesson_id) {
     const result = await db

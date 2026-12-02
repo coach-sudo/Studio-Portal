@@ -433,6 +433,10 @@ export async function handleMessagingCommands(
         throw new Error(
           "VALIDATION_FAILED: The original email could not be found.",
         );
+      if (source.notification_batch_id && source.status !== "sent")
+        throw new Error(
+          "VALIDATION_FAILED: Review the batch outcome before resending this email.",
+        );
       if (source.campaign_id)
         throw new Error(
           "VALIDATION_FAILED: Campaign email must be sent from Campaigns so unsubscribes are respected.",

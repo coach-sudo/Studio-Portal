@@ -59,9 +59,11 @@ For production recovery, confirm the sender from the authorization check or exis
 
 Before new consent, disabling the Gmail callback preserves the working legacy sender. After consent with the reused client, retain the recovery build and Vault access until a rollback can verify which sender grant will be selected. Keep delivery held during any grant switch. Avoid Google grant revocation on the shared client because it can affect Calendar or inbox access. No migration rollback is needed.
 
+The existing production Google Web client now accepts both exact callbacks. [PR #130](https://github.com/coach-sudo/Studio-Portal/pull/130) is live at `a69c436683d6` on locked deploy `6b0fca777d2a42ce1583ece2`. Google verified send access and confirmed the mailbox matches the configured recovery account. The original grant remains active and no email or consent was requested during the check.
+
 ## Release F · Smart Notification Batching
 
-Reserved for Release F. The mailing workflows, existing preferences, and holds carry through Releases C and D.
+Release F uses the existing outbox for immediate and batched email. It groups authorized notifications by studio, learner, recipient identity and mailbox, starts the window on the first qualifying event, and replaces superseded scheduling updates for the same occurrence and participation. Receipt, account access, reminder, and urgent schedule intents retain their immediate delivery path. No production dispatch changes are active.
 
 - Start a configurable collection window with the first qualifying event. Default to 15 minutes.
 - Consolidate compatible emails for bookings, cancellations, rescheduling, assignments, shared materials, published feedback, and other qualifying events.
@@ -73,7 +75,11 @@ Reserved for Release F. The mailing workflows, existing preferences, and holds c
 - Provide batching preferences and delivery queue visibility in Studio Settings → Communications.
 - Continue delivering prompt in-app notifications independently of email batching.
 
-Implement the batching logic, migrations, workers, and delivery settings during Release F.
+Atomic collection and lease claims preserve the first event’s deadline and fence each authorized record before Gmail submission. Preflight and explicit rate-limit rejections can retry. An interrupted or ambiguous provider request stays held for review. The existing delivery hold remains authoritative. Batching and household consolidation are off by default. Household consolidation requires both studio opt-in and a verified contact identity with the current permission for each learner and event. Urgent changes bypass collection if either affected start time is within an hour of the collection deadline or prior timing is unavailable.
+
+Communications shows queue activity and batching preferences together. The notification bell keeps unread updates and filtered history separate and refreshes independently of email. The shared layout uses the lookbook’s warm surfaces, gold selection marker, and compact record rows. [Singular email](evidence/f/single-update.html) · [Consolidated email](evidence/f/consolidated-updates.html)
+
+Production rollout requires approval for the additive migration, published code, and `NOTIFICATION_BATCHES_ENABLED` worker setting. Enable the worker only after verifying the configured delivery hold and the opt-in settings. For rollback, disable batching collection and let unfenced batches split back to legacy single emails under the existing hold. Keep provider-fenced records and delivery evidence intact until outcomes are verified.
 
 ## Release D · Dashboard compositions
 

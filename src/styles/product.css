@@ -1900,6 +1900,14 @@ input[type="radio"] {
 }
 
 .booking-center > .record-tabs,
+.studio-settings-workspace .settings-nav button[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--gold, #b99551);
+}
+.studio-settings-workspace .settings-content > h2 {
+  padding-block: 0.65rem;
+  border-bottom: 1px solid var(--border);
+  letter-spacing: -0.025em;
+}
 .studio-settings-workspace .settings-subnav {
   flex-wrap: wrap;
   overflow: visible;

@@ -31,6 +31,7 @@ import {
 } from "../../hooks/useStudio";
 import { DailyPopupForm } from "./DailyPopupSettingsForm";
 import { AutomationSettings } from "./AutomationSettings";
+import { NotificationDelivery } from "./NotificationDelivery";
 
 import {
   canonicalSettingsPanel,
@@ -372,6 +373,9 @@ export function StudioSettings({
             }
           />
         )}{" "}
+        {panel === "communications" && (
+          <NotificationDelivery data={data} isDemo={isDemo} />
+        )}
         {panel === "communications" && (
           <DailyPopupForm
             key={epoch}

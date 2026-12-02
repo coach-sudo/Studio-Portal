@@ -2778,6 +2778,35 @@ export type Database = {
           },
         ]
       }
+      notification_batch_preferences: {
+        Row: {
+          enabled: boolean
+          household: boolean
+          studio_id: string
+          window_minutes: number
+        }
+        Insert: {
+          enabled?: boolean
+          household?: boolean
+          studio_id: string
+          window_minutes?: number
+        }
+        Update: {
+          enabled?: boolean
+          household?: boolean
+          studio_id?: string
+          window_minutes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_batch_preferences_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: true
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_receipts: {
         Row: {
           created_at: string
@@ -2880,6 +2909,7 @@ export type Database = {
           last_error: string | null
           lesson_id: string | null
           next_attempt_at: string | null
+          notification_batch_id: string | null
           priority: number
           recipient: string
           recipient_intent: string | null
@@ -2910,6 +2940,7 @@ export type Database = {
           last_error?: string | null
           lesson_id?: string | null
           next_attempt_at?: string | null
+          notification_batch_id?: string | null
           priority?: number
           recipient: string
           recipient_intent?: string | null
@@ -2940,6 +2971,7 @@ export type Database = {
           last_error?: string | null
           lesson_id?: string | null
           next_attempt_at?: string | null
+          notification_batch_id?: string | null
           priority?: number
           recipient?: string
           recipient_intent?: string | null
@@ -5050,6 +5082,7 @@ export type Database = {
           last_error: string | null
           lesson_id: string | null
           next_attempt_at: string | null
+          notification_batch_id: string | null
           priority: number
           recipient: string
           recipient_intent: string | null
@@ -5088,6 +5121,16 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: Json
       }
+      claim_notification_batches: {
+        Args: { p_limit?: number }
+        Returns: {
+          id: string
+          lease_id: string
+          principal: string
+          recipient: string
+          studio_id: string
+        }[]
+      }
       claim_outbox_messages: {
         Args: { batch_size?: number }
         Returns: {
@@ -5108,6 +5151,7 @@ export type Database = {
           last_error: string | null
           lesson_id: string | null
           next_attempt_at: string | null
+          notification_batch_id: string | null
           priority: number
           recipient: string
           recipient_intent: string | null
@@ -6055,6 +6099,15 @@ export type Database = {
         Args: { p_lesson: string; p_student?: string; p_use: boolean }
         Returns: undefined
       }
+      settle_notification_batch: {
+        Args: {
+          p_batch: string
+          p_lease: string
+          p_outcome: string
+          p_reference?: string
+        }
+        Returns: boolean
+      }
       settle_stripe_booking_invoice: { Args: { p_value: Json }; Returns: Json }
       settle_studio_invoice: {
         Args: {
@@ -6074,6 +6127,10 @@ export type Database = {
           p_session: string
         }
         Returns: Json
+      }
+      start_notification_batch: {
+        Args: { p_batch: string; p_lease: string; p_plan: Json }
+        Returns: boolean
       }
       student_credit_coverage: {
         Args: {

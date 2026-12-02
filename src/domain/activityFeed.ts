@@ -210,8 +210,8 @@ export function buildActivityFeed(
       route: assignment.lessonId
         ? lessonRoute(audience, assignment.studentId, assignment.lessonId)
         : audience === "coach"
-          ? `/coach/students/${encodeURIComponent(assignment.studentId)}/work`
-          : "/portal/work",
+          ? `/coach/students/${encodeURIComponent(assignment.studentId)}/work#practice-${encodeURIComponent(assignment.id)}`
+          : `/portal/work?student=${encodeURIComponent(assignment.studentId)}&practice=${encodeURIComponent(assignment.id)}`,
     });
   }
   for (const note of data.notes) {
