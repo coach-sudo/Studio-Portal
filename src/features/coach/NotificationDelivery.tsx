@@ -1,6 +1,6 @@
 import { CalendarClock, Check, ChevronRight, Mail, Timer } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Status } from "../../components/Primitives";
 import { recordLink } from "../../app/recordLinks";
@@ -35,6 +35,7 @@ function PreferenceForm({
   pending: boolean;
 }) {
   const [enabled, setEnabled] = useState(initial.enabled);
+  const id = useId();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
@@ -46,22 +47,24 @@ function PreferenceForm({
   }
   return (
     <form className="delivery-preferences" onSubmit={submit}>
-      <label className="delivery-option">
+      <label className="delivery-option" htmlFor={id + "-enabled"}>
         <input
+          id={id + "-enabled"}
           type="checkbox"
           checked={enabled}
           onChange={(e) => setEnabled(e.currentTarget.checked)}
         />
         <span>
-          <strong>Combine compatible emails</strong>
+          Combine compatible emails
           <small>In-app updates still appear right away.</small>
         </span>
       </label>
-      <label className="delivery-time">
+      <label className="delivery-time" htmlFor={id + "-window"}>
         Collection window
         <span>
           <input
             name="window"
+            id={id + "-window"}
             type="number"
             min="1"
             max="60"
@@ -72,14 +75,15 @@ function PreferenceForm({
           minutes
         </span>
       </label>
-      <label className="delivery-option">
+      <label className="delivery-option" htmlFor={id + "-household"}>
         <input
+          id={id + "-household"}
           type="checkbox"
           name="household"
           defaultChecked={initial.household}
         />
         <span>
-          <strong>Combine updates for authorized households</strong>
+          Combine updates for authorized households
           <small>Every update still needs its own learner permission.</small>
         </span>
       </label>

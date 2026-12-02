@@ -95,6 +95,21 @@ export function ActivityCenter({
     window.addEventListener("pointerdown", close);
     return () => window.removeEventListener("pointerdown", close);
   }, []);
+  useEffect(() => {
+    if (!open) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (
+        event.key !== "Escape" ||
+        !root.current?.contains(event.target as Node)
+      )
+        return;
+      event.stopPropagation();
+      setOpen(false);
+      bell.current?.focus();
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
 
   const unread = feed.filter((item) => !read.has(item.key)).length;
   const visibleFeed = feed.filter((item) => !read.has(item.key));
@@ -150,16 +165,7 @@ export function ActivityCenter({
 
   if (!activityData) return null;
   return (
-    <div
-      className="activity-center"
-      ref={root}
-      onKeyDown={(event) => {
-        if (open && event.key === "Escape") {
-          event.stopPropagation();
-          close();
-        }
-      }}
-    >
+    <div className="activity-center" ref={root}>
       <button
         ref={bell}
         type="button"
@@ -245,11 +251,7 @@ export function ActivityCenter({
           </div>
           <footer>
             {visibleFeed.length > 0 && (
-              <button
-                type="button"
-                aria-label="Clear all"
-                onClick={() => void clearAll()}
-              >
+              <button type="button" onClick={() => void clearAll()}>
                 Mark all as read
               </button>
             )}

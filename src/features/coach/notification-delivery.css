@@ -99,8 +99,12 @@
   margin-top: 0.2rem;
 }
 .delivery-option span {
+  font-weight: 650;
   display: grid;
   gap: 0.25rem;
+}
+.delivery-option small {
+  font-weight: 400;
 }
 .delivery-time {
   display: grid;
