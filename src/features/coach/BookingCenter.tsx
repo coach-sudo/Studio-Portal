@@ -1970,7 +1970,7 @@ function CalendarLessonDrawer({
       onClose={onClose}
     >
       <div className="workflow-content">
-        <dl className="detail-grid">
+        <dl className="detail-grid appointment-facts">
           <div>
             <dt>Date & time</dt>
             <dd>
@@ -2012,6 +2012,48 @@ function CalendarLessonDrawer({
             </div>
           )}
         </dl>
+        <div className="form-actions appointment-actions">
+          {student && (
+            <>
+              <Link
+                className="button-link primary"
+                to={`/coach/students/${encodeURIComponent(student.id)}/lessons/${encodeURIComponent(lesson.id)}`}
+                state={workspace.returnState()}
+              >
+                Open lesson
+              </Link>
+              <Link
+                className="button-link"
+                to={`/coach/students/${student.id}`}
+              >
+                Open student
+              </Link>
+            </>
+          )}
+          {student &&
+            data.conversations.some(
+              (item) => item.kind === "direct" && item.studentId === student.id,
+            ) && (
+              <Link
+                className="button-link"
+                to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
+                state={workspace.returnState()}
+              >
+                Message
+              </Link>
+            )}
+          {lesson.offeringId && (
+            <Link
+              className="button-link"
+              to={`/coach/classes/${lesson.offeringId}`}
+            >
+              Open class
+            </Link>
+          )}
+          <button type="button" onClick={onClose}>
+            Done
+          </button>
+        </div>
         {student && (
           <Section title="Billing">
             <CoachLessonBilling
@@ -2043,48 +2085,6 @@ function CalendarLessonDrawer({
             </div>
           </Section>
         )}
-        <div className="form-actions">
-          {student && (
-            <>
-              <Link
-                className="button-link"
-                to={`/coach/students/${student.id}`}
-              >
-                Open student
-              </Link>
-              <Link
-                className="button-link"
-                to={`/coach/students/${encodeURIComponent(student.id)}/lessons/${encodeURIComponent(lesson.id)}`}
-                state={workspace.returnState()}
-              >
-                Open lesson
-              </Link>
-            </>
-          )}
-          {student &&
-            data.conversations.some(
-              (item) => item.kind === "direct" && item.studentId === student.id,
-            ) && (
-              <Link
-                className="button-link"
-                to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
-                state={workspace.returnState()}
-              >
-                Message
-              </Link>
-            )}
-          {lesson.offeringId && (
-            <Link
-              className="button-link"
-              to={`/coach/classes/${lesson.offeringId}`}
-            >
-              Open class
-            </Link>
-          )}
-          <button type="button" className="primary" onClick={onClose}>
-            Done
-          </button>
-        </div>
       </div>
     </Drawer>
   );

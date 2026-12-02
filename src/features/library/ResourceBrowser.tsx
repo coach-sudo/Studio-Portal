@@ -1,4 +1,12 @@
-import { FileText, Plus } from "lucide-react";
+import {
+  BookOpen,
+  FileText,
+  Image,
+  Music,
+  Plus,
+  Search,
+  Video,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { LessonFiles } from "./LessonFiles";
 import { useSearchIdentity } from "../../data/globalSearch";
@@ -8,7 +16,7 @@ import {
   useUrlValue,
   useWorkspaceNavigation,
 } from "../../hooks/useWorkspaceLocation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { ResourceWorkspace } from "./ResourceWorkspace";
@@ -42,6 +50,26 @@ import { CollectionsManager } from "./CollectionsManager";
 import { AssignmentEditor } from "./AssignmentEditor";
 import { CollectionFilter } from "./CollectionFilter";
 import "./Library.css";
+
+function ResourceCover({ resource }: { resource: LibraryResource }) {
+  const mime = resource.mimeType ?? "";
+  const kind = resource.mediaKind ?? "";
+  const Icon =
+    mime.startsWith("image/") || kind === "image"
+      ? Image
+      : mime.startsWith("video/") || kind === "video"
+        ? Video
+        : mime.startsWith("audio/") || kind === "audio"
+          ? Music
+          : kind === "script"
+            ? BookOpen
+            : FileText;
+  return (
+    <span className="materials-resource-icon" aria-hidden="true">
+      <Icon size={21} />
+    </span>
+  );
+}
 
 export function ResourceDetailView({
   resource,
@@ -439,6 +467,7 @@ export function ResourceBrowser({
     [status, setStatus] = useUrlValue("resourceStatus", "active"),
     [pinnedValue, setPinnedValue] = useUrlValue("pinned"),
     [sort, setSort] = useUrlValue("sort", "title"),
+    [selectedId, setSelectedId] = useUrlValue("resource"),
     [editing, setEditing] = useState<LibraryResource>(),
     [editingAssignment, setEditingAssignment] = useState<LibraryResource>(),
     [assigning, setAssigning] = useState<LibraryResource>(),
@@ -495,6 +524,39 @@ export function ResourceBrowser({
   );
   const resources = query.data?.pages.flatMap((page) => page.items) || [],
     total = query.data?.pages[0]?.total;
+  const selected = materialsWorkspace
+    ? resources.find((resource) => resource.id === selectedId)
+    : undefined;
+  const selectedHeading = useRef<HTMLHeadingElement>(null);
+  const returnToSelection = useRef("");
+  const focusSelection = useRef(false);
+  useLayoutEffect(() => {
+    if (selected && focusSelection.current) {
+      selectedHeading.current?.focus();
+      focusSelection.current = false;
+    }
+    if (!selectedId && returnToSelection.current) {
+      document
+        .getElementById(`library-resource-${returnToSelection.current}`)
+        ?.focus();
+      returnToSelection.current = "";
+    }
+  }, [selected, selectedId]);
+  const closeSelection = () => {
+    returnToSelection.current = selectedId;
+    setSelectedId("", true);
+  };
+  const resourceTarget = (resource: LibraryResource) =>
+    recordLink(
+      data.role,
+      {
+        kind: "resource",
+        id: resource.id,
+        studentId: studentId || resource.ownerStudentId,
+        assignmentId: resource.assignmentId,
+      },
+      studentId,
+    );
   const update = async (
     resource: LibraryResource,
     action: "status" | "pin" | "remove" | "archive",
@@ -629,6 +691,7 @@ export function ResourceBrowser({
     <div className="resource-search">
       <label>
         Search resources
+        {materialsWorkspace && <Search size={17} aria-hidden="true" />}
         <input
           type="search"
           value={search}
@@ -725,6 +788,7 @@ export function ResourceBrowser({
               setStatus("active");
               setPinned(false);
               setVisibility("all");
+              if (materialsWorkspace) setSelectedId("");
             }}
           >
             Clear filters
@@ -754,14 +818,37 @@ export function ResourceBrowser({
       )}
       <div className="resource-results" aria-busy={query.isFetching}>
         {resources.map((resource) => (
-          <article key={resource.assignmentId || resource.id}>
+          <article
+            key={resource.assignmentId || resource.id}
+            data-selected={
+              materialsWorkspace && resource.id === selected?.id
+                ? "true"
+                : undefined
+            }
+          >
             <div>
-              {materialsWorkspace && (
-                <span className="materials-resource-icon" aria-hidden="true">
-                  <FileText size={21} />
-                </span>
+              {materialsWorkspace && <ResourceCover resource={resource} />}
+              {materialsWorkspace ? (
+                <button
+                  id={`library-resource-${resource.id}`}
+                  type="button"
+                  className="materials-resource-title"
+                  aria-controls="selected-library-resource"
+                  aria-expanded={selected?.id === resource.id}
+                  onClick={() => {
+                    if (selected?.id === resource.id) {
+                      selectedHeading.current?.focus();
+                    } else {
+                      focusSelection.current = true;
+                      setSelectedId(resource.id);
+                    }
+                  }}
+                >
+                  {resource.title}
+                </button>
+              ) : (
+                <strong>{resource.title}</strong>
               )}
-              <strong>{resource.title}</strong>
               <small>
                 {resource.mimeType || resource.mediaKind || "Resource"}
                 {resource.pinned ? " · Pinned" : ""}
@@ -780,31 +867,45 @@ export function ResourceBrowser({
                   <span key={option.id}>{option.name}</span>
                 ))}
               </div>
-              {resource.hasInstructions && (
+              {!materialsWorkspace && resource.hasInstructions && (
                 <small>Instructions available in Details</small>
               )}
             </div>
             <div className="resource-actions">
               <button
                 type="button"
-                onClick={() =>
-                  workspace.open(
-                    recordLink(
-                      data.role,
-                      {
-                        kind: "resource",
-                        id: resource.id,
-                        studentId: studentId || resource.ownerStudentId,
-                        assignmentId: resource.assignmentId,
-                      },
-                      studentId,
-                    ),
-                  )
-                }
+                onClick={() => workspace.open(resourceTarget(resource))}
               >
                 Details
               </button>
-              {onChoose ? (
+              {materialsWorkspace && coach ? (
+                <details className="materials-row-actions">
+                  <summary aria-label={`Actions for ${resource.title}`}>
+                    More
+                  </summary>
+                  <div className="page-actions">
+                    <button
+                      type="button"
+                      disabled={resource.resourceStatus !== "active"}
+                      onClick={() => setAssigning(resource)}
+                    >
+                      Assign
+                    </button>
+                    <button type="button" onClick={() => setEditing(resource)}>
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!!busy}
+                      onClick={() => void update(resource, "archive")}
+                    >
+                      {resource.resourceStatus === "active"
+                        ? "Archive"
+                        : "Restore"}
+                    </button>
+                  </div>
+                </details>
+              ) : onChoose ? (
                 <button type="button" onClick={() => onChoose(resource)}>
                   Choose resource
                 </button>
@@ -1006,14 +1107,128 @@ export function ResourceBrowser({
           ))
         }
       >
-        {searchBar}
         {materialsWorkspace ? (
-          <div className="materials-browse">
-            {advancedFilters}
-            <div className="materials-browse-results">{resourceResults}</div>
+          <div
+            className="materials-workspace"
+            data-detail={selected ? "true" : undefined}
+          >
+            <div className="materials-search-tools">
+              {searchBar}
+              {advancedFilters}
+              {filterCount > 0 && (
+                <div
+                  className="materials-active-filters"
+                  aria-label="Active filters"
+                >
+                  {filters.map((filter) => (
+                    <button
+                      key={`${filter.kind}:${filter.id}`}
+                      type="button"
+                      aria-label={`Remove ${filter.name} filter`}
+                      onClick={() =>
+                        setFilters(filters.filter((item) => item !== filter))
+                      }
+                    >
+                      {filter.name} ×
+                    </button>
+                  ))}
+                  {visibility !== "all" && (
+                    <button
+                      type="button"
+                      aria-label="Remove access filter"
+                      onClick={() => setVisibility("all")}
+                    >
+                      {visibility === "studio"
+                        ? "Shared student catalog"
+                        : "Assigned students"}{" "}
+                      ×
+                    </button>
+                  )}
+                  {status !== "active" && (
+                    <button
+                      type="button"
+                      aria-label="Remove catalog state filter"
+                      onClick={() => setStatus("active")}
+                    >
+                      {status} ×
+                    </button>
+                  )}
+                  {collectionId && (
+                    <button
+                      type="button"
+                      aria-label="Remove collection filter"
+                      onClick={() => setCollectionId("")}
+                    >
+                      Collection ×
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="materials-browse">
+              <div className="materials-browse-results">{resourceResults}</div>
+              <aside
+                id="selected-library-resource"
+                className="materials-detail"
+                hidden={!selected}
+                aria-labelledby={
+                  selected ? "selected-resource-title" : undefined
+                }
+              >
+                {selected && (
+                  <>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={closeSelection}
+                    >
+                      Back to results
+                    </button>
+                    <ResourceCover resource={selected} />
+                    <h3
+                      id="selected-resource-title"
+                      tabIndex={-1}
+                      ref={selectedHeading}
+                    >
+                      {selected.title}
+                    </h3>
+                    <Status
+                      tone={
+                        selected.visibility === "studio" ? "good" : "neutral"
+                      }
+                    >
+                      {selected.visibility === "studio"
+                        ? "Student catalog"
+                        : "By assignment"}
+                    </Status>
+                    {selected.source && <small>{selected.source}</small>}
+                    {selected.description && <p>{selected.description}</p>}
+                    <div className="page-actions">
+                      <Link
+                        className="button-link"
+                        to={resourceTarget(selected)}
+                        state={workspace.returnState()}
+                      >
+                        Open resource
+                      </Link>
+                      {coach && selected.resourceStatus === "active" && (
+                        <button
+                          className="primary"
+                          type="button"
+                          onClick={() => setAssigning(selected)}
+                        >
+                          Assign resource
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </aside>
+            </div>
           </div>
         ) : (
           <>
+            {searchBar}
             {advancedFilters}
             {resourceResults}
           </>

@@ -57,12 +57,15 @@ const settingsAreas: {
 }[] = [
   {
     id: "profile",
-    label: "Studio Settings",
+    label: "Profile and branding",
     icon: Palette,
-    sections: [
-      ["profile", "Profile and branding"],
-      ["communications", "Communications and Notifications"],
-    ],
+    sections: [],
+  },
+  {
+    id: "communications",
+    label: "Communications and Notifications",
+    icon: Megaphone,
+    sections: [],
   },
   {
     id: "integrations",
@@ -374,21 +377,33 @@ export function StudioSettings({
           />
         )}{" "}
         {panel === "communications" && (
-          <NotificationDelivery data={data} isDemo={isDemo} />
+          <>
+            <nav
+              className="settings-subnav communications-sections"
+              aria-label="Communications sections"
+            >
+              <a href="#communications-delivery">Email delivery</a>
+              <a href="#communications-popup">Portal popup</a>
+              <a href="#communications-rules">Automation rules</a>
+            </nav>
+            <NotificationDelivery data={data} isDemo={isDemo} />
+          </>
         )}
         {panel === "communications" && (
-          <DailyPopupForm
-            key={epoch}
-            value={editorBase.dailyPopup}
-            studioId={data.studioId}
-            isDemo={isDemo}
-            onSave={(dailyPopup) =>
-              save({ dailyPopup }, "Daily popup settings saved.")
-            }
-          />
+          <div id="communications-popup">
+            <DailyPopupForm
+              key={epoch}
+              value={editorBase.dailyPopup}
+              studioId={data.studioId}
+              isDemo={isDemo}
+              onSave={(dailyPopup) =>
+                save({ dailyPopup }, "Daily popup settings saved.")
+              }
+            />
+          </div>
         )}{" "}
         {panel === "communications" && (
-          <>
+          <div id="communications-rules" className="settings-content">
             <AutomationSettings data={data} isDemo={isDemo} />
             <details>
               <summary>Legacy email defaults and templates</summary>
@@ -402,7 +417,7 @@ export function StudioSettings({
                 }
               />
             </details>
-          </>
+          </div>
         )}{" "}
         {panel === "integrations" && (
           <ConnectionsPanel

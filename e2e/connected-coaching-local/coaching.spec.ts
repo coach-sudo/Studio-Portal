@@ -397,7 +397,20 @@ test("actor biography saves as a draft after returning from phone preview", asyn
   await editor
     .getByRole("button", { name: "Preview page", exact: true })
     .click();
-  await editor.getByRole("button", { name: "Build", exact: true }).click();
+  await expect(
+    editor.getByRole("heading", { name: "Private preview" }),
+  ).toBeVisible();
+  await editor
+    .getByRole("button", { name: "Review submission", exact: true })
+    .click();
+  const review = editor.getByRole("region", { name: "Review your Actor Page" });
+  await expect(
+    review.getByText("Private draft", { exact: true }),
+  ).toBeVisible();
+  await expect(review.getByText(draft, { exact: true })).toBeVisible();
+  await review
+    .getByRole("button", { name: "Back to Build", exact: true })
+    .click();
   await expect(biography).toHaveValue(draft);
   await biography.scrollIntoViewIfNeeded();
   await page.screenshot({
@@ -1267,15 +1280,36 @@ test("Coach Materials keeps search, exact resources, and add actions usable acro
   await expect(
     result.getByText("Student catalog", { exact: true }),
   ).toBeVisible();
-  for (const width of [390, 768, 1440]) {
+  for (const width of [320, 375, 390, 428, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 980 });
     await expect(add).toBeVisible();
     await expect(search).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Remove access filter" }),
+    ).toBeVisible();
     await checkView(page);
-    await page.screenshot({
-      path: info.outputPath(`materials-${width}.png`),
-      fullPage: true,
+    const title = result.getByRole("button", {
+      name: "Canonical rehearsal text",
+      exact: true,
     });
+    await title.click();
+    const pane = page.getByRole("complementary", {
+      name: "Canonical rehearsal text",
+    });
+    await expect(pane).toBeVisible();
+    await expect(pane.getByRole("heading")).toBeFocused();
+    if (width >= 1100) await expect(search).toBeVisible();
+    else await expect(search).toBeHidden();
+    await checkView(page);
+    if ([390, 768, 1440].includes(width)) {
+      await page.screenshot({
+        path: info.outputPath(`materials-${width}.png`),
+        fullPage: true,
+      });
+    }
+    await pane.getByRole("button", { name: "Back to results" }).click();
+    await expect(search).toHaveValue("Canonical rehearsal");
+    await expect(title).toBeFocused();
   }
   await result.getByRole("button", { name: "Details", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(resourceId));
@@ -1290,6 +1324,42 @@ test("Coach Materials keeps search, exact resources, and add actions usable acro
   await expect(
     page.getByRole("dialog", { name: "Add material" }),
   ).toBeVisible();
+});
+
+test("Studio communications keeps delivery settings ahead of the queue", async ({
+  page,
+}, info) => {
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const snapshot = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    snapshot.settings.coachName = "Synthetic Coach";
+    snapshot.settings.studioName = "Rehearsal Studio";
+    localStorage.setItem(key, JSON.stringify(snapshot));
+  });
+  await page.goto("/coach/settings?panel=communications");
+  const preferences = page.getByRole("heading", {
+    name: "Batching preferences",
+  });
+  const queue = page.getByRole("heading", { name: "Delivery queue" });
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(preferences).toBeVisible();
+    await expect(queue).toBeVisible();
+    const position = await preferences.boundingBox();
+    const queuePosition = await queue.boundingBox();
+    expect(position!.y).toBeLessThanOrEqual(queuePosition!.y);
+    await checkView(page);
+    await page.screenshot({
+      path: info.outputPath(`communications-${width}.png`),
+      animations: "disabled",
+    });
+  }
+  await page.getByRole("link", { name: "Portal popup", exact: true }).click();
+  await expect(page).toHaveURL(/panel=communications#communications-popup$/);
+  await expect(
+    page.getByRole("heading", { name: "Daily portal popup" }),
+  ).toBeInViewport();
 });
 
 test("lesson, exact assignment and Inbox keep the learner and return context", async ({

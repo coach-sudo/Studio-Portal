@@ -5,7 +5,11 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:4176", browserName: "chromium" },
+  use: { baseURL: "http://127.0.0.1:4176" },
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    { name: "webkit", use: { browserName: "webkit" } },
+  ],
   webServer: {
     command: "npm run dev -- --host 127.0.0.1 --port 4176",
     url: "http://127.0.0.1:4176",

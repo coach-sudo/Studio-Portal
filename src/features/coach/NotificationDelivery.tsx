@@ -158,14 +158,30 @@ export function NotificationDelivery({
   });
   const value = preferences.data ?? initialPreference;
   return (
-    <section className="delivery-workspace" aria-label="Email delivery">
+    <section
+      id="communications-delivery"
+      className="delivery-workspace"
+      aria-label="Email delivery"
+    >
       <header className="delivery-heading">
         <span className="delivery-icon">
           <Mail size={20} />
         </span>
         <div>
           <h2>Email delivery</h2>
-          <p>Review what’s waiting and how studio updates are sent.</p>
+          <div className="delivery-health">
+            {gmail.data?.deliveryHeld && (
+              <Status tone="warn">Delivery is on hold</Status>
+            )}
+            {gmail.isError ? (
+              <Status tone="warn">Gmail status unavailable</Status>
+            ) : gmail.data?.authorization === "configuration" ? (
+              <Status tone="warn">Gmail needs configuration</Status>
+            ) : gmail.data?.authorization === "managed" ||
+              gmail.data?.authorization === "legacy" ? (
+              <Status tone="neutral">Gmail authorization available</Status>
+            ) : null}
+          </div>
         </div>
         <Link to="/coach/settings?panel=integrations&service=email">
           Gmail connection <ChevronRight size={16} />
@@ -173,15 +189,42 @@ export function NotificationDelivery({
       </header>
       <div className="delivery-columns">
         <section
+          className="delivery-settings"
+          aria-labelledby="delivery-settings-title"
+        >
+          <h3 id="delivery-settings-title">
+            <Timer size={18} /> Batching preferences
+          </h3>
+          {isDemo || preferences.isSuccess ? (
+            <PreferenceForm
+              key={JSON.stringify(value)}
+              initial={value}
+              save={(next) => save.mutate(next)}
+              pending={save.isPending}
+            />
+          ) : preferences.isError ? (
+            <p role="alert">
+              Preferences couldn’t load.{" "}
+              <button type="button" onClick={() => void preferences.refetch()}>
+                Retry
+              </button>
+            </p>
+          ) : (
+            <p role="status">Loading preferences…</p>
+          )}
+          {save.isError && (
+            <p role="alert">Preferences couldn’t be saved. Try again.</p>
+          )}
+          {save.isSuccess && <p role="status">Delivery preferences saved.</p>}
+          <small>
+            Urgent changes, security alerts, and receipts are sent separately.
+          </small>
+        </section>
+        <section
           className="delivery-queue"
           aria-labelledby="delivery-queue-title"
         >
           <h3 id="delivery-queue-title">Delivery queue</h3>
-          {gmail.data?.deliveryHeld && (
-            <p>
-              <Status tone="warn">Delivery is on hold</Status>
-            </p>
-          )}
           <div
             className="delivery-filters"
             role="group"
@@ -325,38 +368,6 @@ export function NotificationDelivery({
               </button>
             </div>
           )}
-        </section>
-        <section
-          className="delivery-settings"
-          aria-labelledby="delivery-settings-title"
-        >
-          <h3 id="delivery-settings-title">
-            <Timer size={18} /> Batching preferences
-          </h3>
-          {isDemo || preferences.isSuccess ? (
-            <PreferenceForm
-              key={JSON.stringify(value)}
-              initial={value}
-              save={(next) => save.mutate(next)}
-              pending={save.isPending}
-            />
-          ) : preferences.isError ? (
-            <p role="alert">
-              Preferences couldn’t load.{" "}
-              <button type="button" onClick={() => void preferences.refetch()}>
-                Retry
-              </button>
-            </p>
-          ) : (
-            <p role="status">Loading preferences…</p>
-          )}
-          {save.isError && (
-            <p role="alert">Preferences couldn’t be saved. Try again.</p>
-          )}
-          {save.isSuccess && <p role="status">Delivery preferences saved.</p>}
-          <small>
-            Urgent changes, security alerts, and receipts are sent separately.
-          </small>
         </section>
       </div>
     </section>

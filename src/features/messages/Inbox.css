@@ -38,6 +38,9 @@
   overflow-wrap: anywhere;
   font-size: 12px;
 }
+.inbox-threads > button.active {
+  box-shadow: inset 3px 0 var(--gold);
+}
 .inbox-conversation > header > button {
   display: flex;
   align-items: center;

@@ -672,10 +672,10 @@ export function ActorBuilder({
           <>
             <div className="actor-stage-heading">
               <button type="button" onClick={() => chooseStage("build")}>
-                Back to Build
+                Back to Edit
               </button>
               <h2 ref={heading} tabIndex={-1}>
-                Draft preview
+                Private preview
               </h2>
             </div>
             <aside className="actor-builder-preview">
@@ -722,6 +722,12 @@ export function ActorBuilder({
             <h2 id="actor-review-title" ref={heading} tabIndex={-1}>
               Review your Actor Page
             </h2>
+            <div className="actor-review-status">
+              <Status tone="warn">Private draft</Status>
+              {profile.publishedRevisionId && (
+                <Status tone="good">Public page live</Status>
+              )}
+            </div>
             <p>
               {profile.publishedRevisionId
                 ? "The current public page stays live during review."
@@ -748,6 +754,10 @@ export function ActorBuilder({
                 <dd className="actor-review-writing">
                   {portfolio.credits || "None entered"}
                 </dd>
+              </div>
+              <div>
+                <dt>Portfolio sections</dt>
+                <dd>{portfolio.presentation.sections.join(" · ")}</dd>
               </div>
               <div>
                 <dt>Public contact requested</dt>
