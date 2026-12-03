@@ -1,6 +1,5 @@
 import "../../styles/booking.css";
 import "../../styles/public.css";
-import { UserRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { readApiClientError } from "../../data/apiClientError";
@@ -180,21 +179,18 @@ export function MagicLinkLogin({ coachOnly = false }: { coachOnly?: boolean }) {
         <div className="wordmark">{studio.name}</div>
       )}
       <div className="login-card">
-        <UserRound />
         <h1>{coachOnly ? "Coach sign-in" : "Student and household sign-in"}</h1>
         {coachOnly ? (
           <>
             <p>
-              Google sign-in is available only to the studio coach account. You
-              can also use that account’s email and a portal password.
+              Sign in with your studio Google account or your portal password.
             </p>
-            <section className="login-choice google-choice">
+            <div className="login-choice google-choice">
               <span className="google-mark" aria-hidden="true">
                 G
               </span>
               <div>
-                <strong>Coach Google sign-in</strong>
-                <small>Use the studio coach Google account.</small>
+                <strong>Google</strong>
               </div>
               <button
                 type="button"
@@ -204,14 +200,11 @@ export function MagicLinkLogin({ coachOnly = false }: { coachOnly?: boolean }) {
               >
                 {status === "signing" ? "Opening…" : "Continue"}
               </button>
-            </section>
+            </div>
           </>
         ) : (
           <>
-            <p>
-              Students, guardians, and support people can use their email or the
-              username and password from their portal invitation.
-            </p>
+            <p>Use the email or username from your portal invitation.</p>
           </>
         )}
         <form className="login-credentials" onSubmit={passwordSignIn}>

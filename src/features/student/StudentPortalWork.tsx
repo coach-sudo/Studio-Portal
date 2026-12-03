@@ -1,12 +1,12 @@
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import { usePracticeTargetId } from "../../hooks/usePracticeTarget";
-import { Section } from "../../components/Primitives";
 import { ScriptWorkspace } from "../../components/ScriptWorkspace";
 import { WorkViews } from "../../components/WorkViews";
 import { useWorkView } from "../../hooks/useWorkView";
 import { StudentNotes } from "./StudentPortalLessonHub";
 import { type Snapshot } from "./StudentPortal.shared";
 import { Practice } from "./StudentPortalWorkContent";
+import "./StudentWorkPage.css";
 
 export function Work({ data, isDemo }: { data: Snapshot; isDemo: boolean }) {
   const view = useWorkView();
@@ -25,8 +25,13 @@ export function Work({ data, isDemo }: { data: Snapshot; isDemo: boolean }) {
   const completed = practice.filter(
     (item) => item.status === "completed",
   ).length;
+  const showProgress =
+    view === "homework" &&
+    !target &&
+    (preferences?.showProgress ?? data.settings.portalDefaults.showProgress) &&
+    practice.length > 0;
   return (
-    <div className="student-page">
+    <div className="student-page student-work-page">
       <header className="student-header">
         <div>
           <WorkspaceReturn
@@ -36,33 +41,27 @@ export function Work({ data, isDemo }: { data: Snapshot; isDemo: boolean }) {
           <h1>{data.role === "guardian" ? "Student Work" : "My Work"}</h1>
         </div>
       </header>
-      <WorkViews />
+      <div className="student-work-tools">
+        <WorkViews />
+        {showProgress && (
+          <div className="portal-practice-progress">
+            <span>Practice progress</span>
+            <progress
+              aria-label="Practice progress"
+              value={completed}
+              max={practice.length}
+            />
+            <p>
+              {completed} of {practice.length} assignments completed
+            </p>
+          </div>
+        )}
+      </div>
       {view === "notes" && <StudentNotes data={data} isDemo={isDemo} />}
       {view === "scripts" && (
         <ScriptWorkspace data={data} studentId={student.id} isDemo={isDemo} />
       )}
-      {view === "homework" && (
-        <>
-          {!target &&
-            (preferences?.showProgress ??
-              data.settings.portalDefaults.showProgress) &&
-            practice.length > 0 && (
-              <Section title="Practice progress">
-                <div className="portal-practice-progress">
-                  <progress
-                    aria-label="Practice progress"
-                    value={completed}
-                    max={practice.length}
-                  />
-                  <p>
-                    {completed} of {practice.length} assignments completed
-                  </p>
-                </div>
-              </Section>
-            )}
-          <Practice data={data} isDemo={isDemo} compact />
-        </>
-      )}
+      {view === "homework" && <Practice data={data} isDemo={isDemo} compact />}
     </div>
   );
 }

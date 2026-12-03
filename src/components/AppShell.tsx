@@ -134,11 +134,7 @@ export function AppShell() {
           )}
           {data && <ActivityCenter data={data} audience="coach" />}
           <Link to="/coach/settings" aria-label="Account settings">
-            {data?.settings.branding.coachProfilePhotoUrl ? (
-              <img src={data.settings.branding.coachProfilePhotoUrl} alt="" />
-            ) : (
-              <UserRound size={17} aria-hidden="true" />
-            )}
+            <UserRound size={17} aria-hidden="true" />
           </Link>
         </div>
         <Outlet />

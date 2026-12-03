@@ -20,3 +20,14 @@
 | `ActorBuilder.tsx`, `StudentPortalPayments.tsx` | Existing pending flags expose `aria-busy`; handlers and existing single-flight guards are retained.                                                                      |
 | `Primitives.tsx`                                | Existing `Status`, `Section`, `Dialog`, `Drawer`, `PageSkeleton`, and `InlineNotice` continue to own semantics and behavior. Styles extend these primitives.             |
 | `ActorProfilePreview.css`                       | Private preview alone stacks the inherited public hero at tablet widths and wraps long titles; public page styles and publication content are preserved.                 |
+
+## Contextual imagery
+
+| Context              | Image source and fallback                                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Shell account action | Neutral account icon. The compact sidebar identity may use the signed-in role's photo.                                                                                                          |
+| Student record       | The current learner's authorized profile photo and crop. Removed when absent or unavailable.                                                                                                    |
+| Coach Actor review   | The selected Actor asset in the current learner's Actor materials.                                                                                                                              |
+| Public Actor hero    | The selected published headshot or a published image categorized as a headshot. The introduction expands when the headshot is absent or unreachable. Other images retain their gallery context. |
+
+Page headers take titles and contextual actions. They do not choose portrait URLs. ContextPhoto only renders the supplied URL and removes failed images. Data access, HTML image policies, and Actor media authorization remain with the existing owners.

@@ -148,3 +148,11 @@ Studio Settings brings the selected category forward. Communications exposes bat
 The Calendar appointment drawer places exact actions with the appointment facts. Student assignments keep lesson context beside the response. The Actor Builder labels the private preview and the draft and live states separately. The public portfolio retains published media authorization and section order.
 
 [Comparison and device checklist](VISUAL_ACCEPTANCE.md#lookbook-fidelity-pass)
+
+## Portal-wide visual reconciliation
+
+The correction starts from production 581d91d7e11a. The retained audited v3.1 and v4 archives remain the source references. This pass changes workspace presentation and contextual imagery. The existing authorization, writing, bookings, finance, delivery and publication paths still own their data and actions.
+
+The Coach account toolbar uses an account icon. The compact, named sidebar identity can still show the coach photo. A learner’s record uses only that learner’s authorized profile photo. Actor review uses the selected Actor asset. Public portfolios use published media and collapse to an editorial text layout when the headshot is missing or fails to load.
+
+See [coverage and design evidence](VISUAL_ACCEPTANCE.md#portal-wide-reconciliation). Owner review of the integrated corrective candidate remains pending.

@@ -1,3 +1,4 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { useQueryClient } from "@tanstack/react-query";
 import { FolderOpen, Plus } from "lucide-react";
 import { useState } from "react";
@@ -111,10 +112,9 @@ export function ActorPage({
   const actorMaterials = data.materials.filter(
     (item) => item.studentId === student.id && item.role === "actor_material",
   );
-  const portrait =
-    actorMaterials.find(
-      (item) => item.id === profile?.draftContent?.primaryHeadshotMaterialId,
-    )?.externalUrl || student.profilePhotoUrl;
+  const portrait = actorMaterials.find(
+    (item) => item.id === profile?.draftContent?.primaryHeadshotMaterialId,
+  )?.externalUrl;
   const mediaPanel = (
     <Section
       title="Headshots, gallery, reel & résumé"
@@ -166,7 +166,7 @@ export function ActorPage({
           <div
             className={`actor-coach-preview${portrait ? " has-portrait" : ""}`}
           >
-            {portrait && <img src={portrait} alt="" />}
+            {portrait && <ContextPhoto src={portrait} />}
             <div>
               <h2>{profile.displayName}</h2>
               <Status

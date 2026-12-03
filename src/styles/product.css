@@ -1930,7 +1930,6 @@ input[type="radio"] {
   text-align: center;
 }
 
-.booking-center > .record-tabs,
 .studio-settings-workspace .settings-nav button[aria-current="page"] {
   box-shadow: inset 3px 0 var(--gold, #b99551);
 }
@@ -1972,5 +1971,24 @@ input[type="radio"] {
 
   .personal-settings-layout > .record-tabs {
     display: grid;
+  }
+}
+
+.studio-settings-workspace > .settings-content > .section,
+.personal-settings .settings-anchor > .section {
+  padding-inline: 0;
+  border-inline: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.studio-settings-workspace .settings-content > h2 + .section {
+  margin-block-start: var(--space-2);
+}
+
+@media (max-width: 740px) {
+  .personal-settings-layout > .record-tabs {
+    flex-wrap: wrap;
   }
 }

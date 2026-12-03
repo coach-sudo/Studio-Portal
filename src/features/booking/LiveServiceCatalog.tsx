@@ -4,7 +4,6 @@ import {
   Clock3,
   MapPin,
   ShieldCheck,
-  Sparkles,
   Video,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -23,11 +22,8 @@ export function LiveServiceCatalog({
 }) {
   return (
     <>
-      <section className="booking-hero">
-        <span className="eyebrow">
-          <Sparkles />
-          {studio.bookingCopy.eyebrow}
-        </span>
+      <section className="booking-hero booking-catalog-intro">
+        <span className="eyebrow">{studio.bookingCopy.eyebrow}</span>
         <h1>{studio.bookingCopy.headline}</h1>
         <p>{studio.bookingCopy.intro}</p>
         {studio.bookingPage.showCoachName && studio.coachName && (
@@ -53,7 +49,6 @@ export function LiveServiceCatalog({
       <section className="service-catalog" aria-labelledby="services-title">
         <div className="catalog-heading">
           <div>
-            <span className="eyebrow">Ways to work together</span>
             <h2 id="services-title">Choose your session</h2>
           </div>
           <p>
@@ -61,22 +56,20 @@ export function LiveServiceCatalog({
             before confirming.
           </p>
         </div>
-        <div className="service-grid">
+        {!services.length && (
+          <p role="status">No sessions are available to book right now.</p>
+        )}
+        <div className="service-list">
           {services.map((service) => (
             <article
               key={service.id}
               className={`service-card ${service.category}`}
             >
-              <div className="service-card-top">
-                <span>{service.category.replaceAll("_", " ")}</span>
-                <strong>
-                  {studio.bookingDefaults.showPrices
-                    ? serviceCatalogPriceLabel(service)
-                    : "Session details"}
-                </strong>
+              <div className="service-description">
+                <small>{service.category.replaceAll("_", " ")}</small>
+                <h3>{service.name}</h3>
+                <p>{service.description}</p>
               </div>
-              <h3>{service.name}</h3>
-              <p>{service.description}</p>
               <div className="service-meta">
                 <span>
                   <Clock3 />
@@ -92,10 +85,15 @@ export function LiveServiceCatalog({
                     .join(" · ")}
                 </span>
               </div>
-              <Link to={`/book/${service.slug}`}>
-                {studio.bookingDefaults.bookingButtonLabel || "View times"}{" "}
-                <ChevronRight />
-              </Link>
+              <div className="service-next">
+                {studio.bookingDefaults.showPrices && (
+                  <strong>{serviceCatalogPriceLabel(service)}</strong>
+                )}
+                <Link to={`/book/${service.slug}`}>
+                  {studio.bookingDefaults.bookingButtonLabel || "View times"}{" "}
+                  <ChevronRight />
+                </Link>
+              </div>
             </article>
           ))}
         </div>

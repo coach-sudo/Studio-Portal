@@ -1,3 +1,4 @@
+import "./StudentSchedulePage.css";
 import {
   useWorkspaceNavigation,
   useUrlValue,
@@ -282,7 +283,7 @@ export function StudentBookings({
   if (bookingId && !selected)
     return <RecordUnavailable fallback="/portal/bookings" />;
   return (
-    <div className="student-page">
+    <div className="student-page student-schedule-page">
       <header className="student-header">
         <div>
           <h1>Schedule</h1>
@@ -317,30 +318,22 @@ export function StudentBookings({
         </div>
       )}
       <Section title="Upcoming" marked>
-        {upcoming.length > 0 && (
-          <p>
-            {upcoming.length === coachScheduledCount
-              ? "Your coach has scheduled "
-              : "You have "}
-            {upcoming.length} confirmed upcoming{" "}
-            {upcoming.length === 1 ? "lesson" : "lessons"}.
-            {coachScheduledCount > 0 &&
-              coachScheduledCount < upcoming.length &&
-              ` Your coach scheduled ${coachScheduledCount} of them.`}
-          </p>
-        )}
-        {readyToPay > 0 && (
-          <div className="page-actions">
-            <Link
-              className="button-link"
-              to={`${lessonPaymentPath(studentId)}&upcoming=1`}
-            >
-              Review upcoming lesson payments
-            </Link>
-            <span>
-              {readyToPay} {readyToPay === 1 ? "lesson has" : "lessons have"} a
-              balance ready to pay.
-            </span>
+        {(upcoming.length > 0 || readyToPay > 0) && (
+          <div className="schedule-overview">
+            {upcoming.length > 0 && (
+              <p>
+                {upcoming.length} confirmed upcoming{" "}
+                {upcoming.length === 1 ? "lesson" : "lessons"}
+                {coachScheduledCount > 0 && (
+                  <> · {coachScheduledCount} scheduled by your coach</>
+                )}
+              </p>
+            )}
+            {readyToPay > 0 && (
+              <Link to={lessonPaymentPath(studentId) + "&upcoming=1"}>
+                Review upcoming lesson payments ({readyToPay})
+              </Link>
+            )}
           </div>
         )}
         <div className="student-bookings">

@@ -1505,3 +1505,48 @@ test("Calendar opens the exact lesson and returns to its appointment", async ({
   await expect(page).toHaveURL(/bookings\?lesson=wave4-lesson$/);
   await expect(appointment).toBeVisible();
 });
+
+test("Coach account tools do not repeat a studio portrait across workspaces", async ({
+  page,
+}) => {
+  await prepare(page);
+  await page.evaluate(() => {
+    const key = "stage-story-studio-core-v2";
+    const data = JSON.parse(localStorage.getItem(key)!) as StudioSnapshot;
+    data.settings.branding.coachProfilePhotoUrl = "/synthetic-identity.jpg";
+    localStorage.setItem(key, JSON.stringify(data));
+  });
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 840 });
+    for (const path of [
+      "/coach/students",
+      "/coach/bookings",
+      "/coach/finance",
+      "/coach/materials",
+      "/coach/settings",
+    ]) {
+      await page.goto(path);
+      const account = page.getByRole("link", {
+        name: "Account settings",
+        exact: true,
+      });
+      await expect(account).toBeVisible();
+      await expect(account.locator("img")).toHaveCount(0);
+      await expect(page.locator(".sidebar .identity img")).toHaveCount(1);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+        )
+        .toBe(true);
+    }
+  }
+  await page.goto("/coach/students");
+  await page
+    .getByRole("searchbox", { name: "Search students" })
+    .or(page.getByRole("textbox", { name: "Search students" }))
+    .fill("Maya");
+  await page.getByRole("button", { name: /Maya.+Open/ }).click();
+  await expect(page).toHaveURL(/\/students\/student-maya/);
+});

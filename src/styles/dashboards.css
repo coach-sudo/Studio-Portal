@@ -427,12 +427,6 @@
 .today-toolbar > a:last-child {
   padding: 0;
 }
-.today-toolbar img {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  object-fit: cover;
-}
 .today-toolbar .activity-center {
   position: relative;
   inset: auto;

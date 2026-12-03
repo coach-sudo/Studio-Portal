@@ -1,3 +1,4 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
 import { useState } from "react";
@@ -96,20 +97,16 @@ export function ActorPagesView({
             {data.actorProfiles.map((profile) => {
               const live = profile.status === "published";
               const draft = profile.draftStatus || profile.status;
-              const student = data.students.find(
-                (item) => item.id === profile.studentId,
-              );
-              const portrait =
-                data.materials.find(
-                  (item) =>
-                    item.studentId === profile.studentId &&
-                    item.role === "actor_material" &&
-                    item.id === profile.draftContent?.primaryHeadshotMaterialId,
-                )?.externalUrl || student?.profilePhotoUrl;
+              const portrait = data.materials.find(
+                (item) =>
+                  item.studentId === profile.studentId &&
+                  item.role === "actor_material" &&
+                  item.id === profile.draftContent?.primaryHeadshotMaterialId,
+              )?.externalUrl;
               return (
                 <li key={profile.id}>
                   <div className="actor-publishing-identity">
-                    {portrait && <img src={portrait} alt="" />}
+                    {portrait && <ContextPhoto src={portrait} />}
                     <div>
                       <h3>{profile.displayName}</h3>
                       <p>{studentName(data, profile.studentId)}</p>

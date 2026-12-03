@@ -266,109 +266,120 @@ function Overview({ data, isDemo, location }: Props & { location: Location }) {
   const report = asReport(location.params.get("report"));
   return (
     <>
-      <Section
-        title="Financial summary"
-        aside={<RangePicker location={location} />}
-      >
-        <p className="field-help">
-          Collections follow the selected dates. Balances and scheduled
-          collections reflect the current position.
-        </p>
-        {!valid ? (
-          <p role="alert">Choose a valid date range of up to 366 days.</p>
-        ) : !query.data ? (
-          <QueryState
-            demo={isDemo}
-            error={query.isError}
-            retry={() => void query.refetch()}
-          />
-        ) : (
-          <div className="finance-summary">
-            {metrics.map((metric) => {
-              const totals = query.data.totals.filter(
-                (item) => item.metric === metric.key,
-              );
-              return (
-                <article key={metric.key}>
-                  <h3>{metric.label}</h3>
-                  {totals.length ? (
-                    totals.map((item) => (
-                      <Link
-                        key={item.currency}
-                        to={location.href(
-                          "overview",
-                          metric.report,
-                          item.currency,
-                        )}
-                      >
-                        <strong>{money(item.amount, item.currency)}</strong>
-                        <ArrowRight aria-hidden="true" size={15} />
-                      </Link>
-                    ))
-                  ) : (
-                    <Link to={location.href("overview", metric.report)}>
-                      <strong>0</strong>
-                      <ArrowRight aria-hidden="true" size={15} />
-                      <span className="finance-sr"> records</span>
-                    </Link>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </Section>
-      {query.data && valid && (
-        <CollectionsTrend
-          trend={query.data.trend}
-          range={location.range}
-          selected={location.params.get("chartCurrency")}
-          setCurrency={(value) => location.update({ chartCurrency: value })}
-        />
-      )}
-      <Section
-        title="Needs attention"
-        aside={<Link to={location.href("attention")}>Open Attention</Link>}
-      >
-        {!attention.data ? (
-          <QueryState
-            demo={isDemo}
-            error={attention.isError}
-            retry={() => void attention.refetch()}
-          />
-        ) : !attention.data.items.length ? (
-          <EmptyState
-            title="All clear"
-            detail="No open financial issues need review."
-          />
-        ) : (
-          <ul className="finance-preview">
-            {attention.data.items.map((item) => (
-              <li key={item.id}>
-                <Link
-                  to={location.href("attention", undefined, undefined, item.id)}
-                >
-                  <strong>{issueLabels[item.kind]}</strong>
-                  <span>
-                    {item.student} · {item.title}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-      <Section title="Reports">
-        <div className="finance-report-links">
-          {(["collections", "receivables", "packages", "credits"] as const).map(
-            (item) => (
-              <Link key={item} to={location.href("overview", item)}>
-                {reports[item]} <ArrowRight aria-hidden="true" size={14} />
-              </Link>
-            ),
+      <div className="finance-overview">
+        <div className="finance-ledger">
+          <Section
+            title="Financial summary"
+            aside={<RangePicker location={location} />}
+          >
+            <p className="field-help">
+              Collections use these dates. Balances and scheduled collections
+              are current.
+            </p>
+            {!valid ? (
+              <p role="alert">Choose a valid date range of up to 366 days.</p>
+            ) : !query.data ? (
+              <QueryState
+                demo={isDemo}
+                error={query.isError}
+                retry={() => void query.refetch()}
+              />
+            ) : (
+              <div className="finance-summary">
+                {metrics.map((metric) => {
+                  const totals = query.data.totals.filter(
+                    (item) => item.metric === metric.key,
+                  );
+                  return (
+                    <article key={metric.key}>
+                      <h3>{metric.label}</h3>
+                      {totals.length ? (
+                        totals.map((item) => (
+                          <Link
+                            key={item.currency}
+                            to={location.href(
+                              "overview",
+                              metric.report,
+                              item.currency,
+                            )}
+                          >
+                            <strong>{money(item.amount, item.currency)}</strong>
+                            <ArrowRight aria-hidden="true" size={15} />
+                          </Link>
+                        ))
+                      ) : (
+                        <Link to={location.href("overview", metric.report)}>
+                          <strong>0</strong>
+                          <ArrowRight aria-hidden="true" size={15} />
+                          <span className="finance-sr"> records</span>
+                        </Link>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </Section>
+          {query.data && valid && (
+            <CollectionsTrend
+              trend={query.data.trend}
+              range={location.range}
+              selected={location.params.get("chartCurrency")}
+              setCurrency={(value) => location.update({ chartCurrency: value })}
+            />
           )}
         </div>
-      </Section>
+        <div className="finance-overview-side">
+          <Section
+            title="Needs attention"
+            aside={<Link to={location.href("attention")}>Open Attention</Link>}
+          >
+            {!attention.data ? (
+              <QueryState
+                demo={isDemo}
+                error={attention.isError}
+                retry={() => void attention.refetch()}
+              />
+            ) : !attention.data.items.length ? (
+              <EmptyState
+                title="All clear"
+                detail="No open financial issues need review."
+              />
+            ) : (
+              <ul className="finance-preview">
+                {attention.data.items.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      to={location.href(
+                        "attention",
+                        undefined,
+                        undefined,
+                        item.id,
+                      )}
+                    >
+                      <strong>{issueLabels[item.kind]}</strong>
+                      <span>
+                        {item.student} · {item.title}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title="Reports">
+            <div className="finance-report-links">
+              {(
+                ["collections", "receivables", "packages", "credits"] as const
+              ).map((item) => (
+                <Link key={item} to={location.href("overview", item)}>
+                  {reports[item]} <ArrowRight aria-hidden="true" size={14} />
+                </Link>
+              ))}
+            </div>
+          </Section>
+        </div>
+      </div>
       {report && (
         <Drawer
           title={reports[report]}

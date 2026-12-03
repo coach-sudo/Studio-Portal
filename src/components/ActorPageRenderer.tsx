@@ -1,3 +1,4 @@
+import { ContextPhoto } from "./ContextPhoto";
 import { ArrowLeft, FileText, Mail, MapPin, Phone } from "lucide-react";
 import { useEffect } from "react";
 import { readActorLayout, type ActorLayout } from "../domain/actorLayout";
@@ -160,12 +161,11 @@ export function ActorPageContent({
     ) ||
     imageMaterials.find((item) =>
       item.category.toLowerCase().includes("headshot"),
-    ) ||
-    imageMaterials[0];
+    );
   const gallery = imageMaterials.filter((item) => item.id !== headshot?.id);
   const reel = actor.materials.filter(
     (item) =>
-      item.id !== headshot?.id &&
+      !imageMaterials.includes(item) &&
       (item.media_kind === "video" ||
         /(reel|performance|clip)/i.test(item.category)),
   );
@@ -265,27 +265,20 @@ export function ActorPageContent({
         )}
       </header>
       <article
-        className={`actor-public-hero ${headshot ? "" : "actor-public-hero-sparse"}`}
+        className="actor-public-hero"
         id={
           !preview && heroBiography && actor.bio
             ? "portfolio-biography"
             : undefined
         }
       >
-        {headshot ? (
-          <img
+        {headshot && (
+          <ContextPhoto
             className="actor-headshot"
             src={headshot.url}
-            alt={`${actor.displayName} headshot`}
+            alt={actor.displayName + " headshot"}
             fetchPriority="high"
           />
-        ) : (
-          <div className="actor-monogram">
-            {actor.displayName
-              .split(" ")
-              .map((part) => part[0])
-              .join("")}
-          </div>
         )}
         <div className="actor-public-intro">
           {actor.profileLabel && (

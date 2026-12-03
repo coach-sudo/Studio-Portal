@@ -1,3 +1,5 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
+import "./StudentDirectory.css";
 import { workSectionSearch } from "../../hooks/useWorkView";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { LessonNoteComposer } from "./LessonNoteComposer";
@@ -545,12 +547,13 @@ export function StudentWorkspace() {
           Students
         </button>
         <div className="student-record-identity">
-          <span className="avatar large">
-            {student.fullName
-              .split(" ")
-              .map((part) => part[0])
-              .join("")}
-          </span>
+          {student.profilePhotoUrl && (
+            <ContextPhoto
+              className="student-record-photo"
+              src={student.profilePhotoUrl}
+              position={student.profilePhotoPosition}
+            />
+          )}
           <div>
             <h1>{student.fullName}</h1>
             <p>
