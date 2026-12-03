@@ -184,6 +184,7 @@ export function PublicBooking() {
                 ...payload.studio.bookingCopy,
               },
               bookingPage: {
+                footerWebsiteUrl: "",
                 footerWebsiteLabel: "Studio website",
                 showCoachName: false,
                 showTrustRow: false,
