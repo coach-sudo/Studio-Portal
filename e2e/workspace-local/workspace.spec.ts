@@ -147,27 +147,23 @@ test("guardian authorized context survives refresh and history; forged context d
   );
   await page.goto("/portal?student=student-sarah");
   await auditPage(page, "guardian-a11y");
-  const selector = page.getByRole("combobox", { name: "Student", exact: true });
-  await selector.selectOption("student-maya");
+  const choices = page.getByRole("navigation", { name: "Household learners" });
+  const maya = choices.getByRole("link", { name: /Maya/ });
+  const sarah = choices.getByRole("link", { name: /Sarah/ });
+  await maya.click();
   await expect(page).toHaveURL(/student=student-maya/);
   await page.reload();
-  await expect(selector).toHaveValue("student-maya");
+  await expect(maya).toHaveAttribute("aria-current", "page");
   await page.goBack();
-  await expect(selector).toHaveValue("student-sarah");
+  await expect(sarah).toHaveAttribute("aria-current", "page");
   await page.goForward();
-  await expect(selector).toHaveValue("student-maya");
-  await expect(
-    page.getByRole("region", { name: "Household context" }),
-  ).toBeVisible();
+  await expect(maya).toHaveAttribute("aria-current", "page");
   await page.goto("/portal?student=unrelated");
   await expect(
     page.getByRole("heading", { name: "Record unavailable" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Household context" }),
-  ).toHaveCount(0);
+  await expect(choices).toHaveCount(0);
 });
-
 for (const width of [320, 390, 768, 1440]) {
   test(`navigation, keyboard and accessibility at ${width}px`, async ({
     page,

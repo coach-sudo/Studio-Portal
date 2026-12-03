@@ -20,33 +20,31 @@ for (const long of [false, true])
     });
     for (const path of ["/portal", "/portal/work", "/portal/payments"]) {
       await page.goto(path);
-      const banner = page.getByRole("region", {
-        name: "Household context",
-        exact: true,
-      });
-      await expect(banner).toBeVisible();
-      await expect(banner.locator("strong")).toContainText(name);
+      const identity =
+        path === "/portal"
+          ? page.locator(".family-welcome p")
+          : page.locator(".workspace-toolbar-context");
+      await expect(identity).toBeVisible();
+      await expect(identity).toContainText(name);
+      await expect(
+        page.getByRole("combobox", { name: "Student", exact: true }),
+      ).toHaveCount(0);
       const bell = await page.locator(".activity-bell").boundingBox();
       expect(bell).not.toBeNull();
-      for (const locator of [
-        banner.locator("strong"),
-        banner.locator("span"),
-      ]) {
-        const text = await locator.boundingBox();
-        expect(text).not.toBeNull();
-        const overlaps =
-          text!.x < bell!.x + bell!.width &&
-          text!.x + text!.width > bell!.x &&
-          text!.y < bell!.y + bell!.height &&
-          text!.y + text!.height > bell!.y;
-        expect(
-          overlaps,
-          "Bell must not cover household identity or relationship",
-        ).toBe(false);
-        expect(
-          await locator.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-        ).toBe(true);
-      }
+      const text = await identity.boundingBox();
+      expect(text).not.toBeNull();
+      const overlaps =
+        text!.x < bell!.x + bell!.width &&
+        text!.x + text!.width > bell!.x &&
+        text!.y < bell!.y + bell!.height &&
+        text!.y + text!.height > bell!.y;
+      expect(
+        overlaps,
+        "Bell must not cover household identity or relationship",
+      ).toBe(false);
+      expect(
+        await identity.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      ).toBe(true);
       await page.screenshot({
         path: info.outputPath(
           `guardian-${long ? "long" : "short"}-${path.split("/").pop()}.png`,
