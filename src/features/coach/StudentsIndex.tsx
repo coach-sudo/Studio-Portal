@@ -343,7 +343,7 @@ export function StudentsIndex({
             />
           </label>
           <label className="roster-sort">
-            Sort
+            <span>Sort</span>
             <select
               aria-label="Sort students"
               value={sort}

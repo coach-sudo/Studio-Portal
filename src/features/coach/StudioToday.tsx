@@ -422,7 +422,7 @@ export function TodayView({
         </p>
       )}
       <div className="today-dashboard">
-        <Section title="Up next" marked>
+        <Section title="Up next">
           {upNext ? (
             <div className="today-hero">
               {nextContext?.student.profilePhotoUrl && (
@@ -436,7 +436,7 @@ export function TodayView({
                 <p className="dashboard-featured-name">
                   {studentName(data, upNext.studentId)}
                 </p>
-                <h3>{upNext.topic}</h3>
+                <h3 className="dashboard-session-topic">{upNext.topic}</h3>
                 <p className="dashboard-lesson-meta">
                   <CalendarDays aria-hidden="true" />
                   <time dateTime={upNext.startsAt}>
@@ -448,9 +448,6 @@ export function TodayView({
                   {" · "}
                   {upNext.locationLabel}
                 </p>
-                {nextContext?.student.focusArea && (
-                  <p>{nextContext.student.focusArea}</p>
-                )}
                 {nextContext?.feedback[0] && (
                   <div className="dashboard-context">
                     <FileText size={17} aria-hidden="true" />

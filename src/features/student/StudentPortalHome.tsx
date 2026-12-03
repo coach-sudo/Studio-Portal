@@ -341,6 +341,8 @@ function HomePriorities({
                 )}
                 <div className="training-hero-content">
                   <h3>{lesson.topic}</h3>
+                </div>
+                <div className="training-session-plan">
                   <p className="dashboard-lesson-meta">
                     <CalendarDays aria-hidden="true" />
                     <time dateTime={lesson.startsAt}>

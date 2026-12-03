@@ -260,20 +260,21 @@ export function ConnectionsPanel({
             ? undefined
             : observationFor(data, service);
           return (
-            <article key={service} className="health-surface health-connection">
-              <div className="health-card-heading">
+            <article key={service} className="health-connection">
+              <header className="health-provider-heading">
                 <span className="health-icon">
                   <Icon size={21} aria-hidden="true" />
                 </span>
-                <HealthBadge
-                  state={
-                    observation?.state ??
-                    (!isDemo && isPending ? "checking" : "unavailable")
-                  }
-                />
-              </div>
-              <h3>{healthLabels[service]}</h3>
-              <p>{descriptions[service]}</p>
+                <div>
+                  <h3>{healthLabels[service]}</h3>
+                  <HealthBadge
+                    state={
+                      observation?.state ??
+                      (!isDemo && isPending ? "checking" : "unavailable")
+                    }
+                  />
+                </div>
+              </header>
               <dl className="health-facts">
                 <div>
                   <dt>Connection</dt>

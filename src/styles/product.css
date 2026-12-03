@@ -1529,21 +1529,6 @@ input[type="radio"] {
   font-size: 14px;
   font-weight: 600;
 }
-.student-shell > main > .workspace-student-context {
-  padding: 16px 72px 16px 24px;
-  margin: 0;
-  border-bottom: 1px solid var(--app-border);
-  background: var(--app-surface);
-}
-.workspace-student-context > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.workspace-student-context > button svg {
-  width: 18px;
-  height: 18px;
-}
 .student-shell > aside nav > button {
   display: flex;
   align-items: center;
@@ -1593,8 +1578,7 @@ input[type="radio"] {
     .header-actions,
     .form-actions,
     .section > header,
-    .workspace-more-group,
-    .workspace-student-context
+    .workspace-more-group
   )
   > button {
   min-height: 44px;
@@ -1991,4 +1975,12 @@ input[type="radio"] {
   .personal-settings-layout > .record-tabs {
     flex-wrap: wrap;
   }
+}
+
+.section.section-flush {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
 }

@@ -156,3 +156,9 @@ The correction starts from production 581d91d7e11a. The retained audited v3.1 an
 The Coach account toolbar uses an account icon. The compact, named sidebar identity can still show the coach photo. A learner’s record uses only that learner’s authorized profile photo. Actor review uses the selected Actor asset. Public portfolios use published media and collapse to an editorial text layout when the headshot is missing or fails to load.
 
 See [coverage and design evidence](VISUAL_ACCEPTANCE.md#portal-wide-reconciliation). Owner review of the integrated corrective candidate remains pending.
+
+## Integrated visual acceptance reset
+
+The owner declined the integrated protected preview at `1efa12fd81c6` and reset approval for PR #133. Prior release approvals preserve the accepted functionality and writing interactions. The renewed candidate is for protected staging review. Production publication requires separate explicit approval.
+
+The correction uses a shared portrait-free toolbar, distinct feature, directory, ledger, conversation and settings compositions, and learner-specific actions. The [route and evidence register](VISUAL_ACCEPTANCE.md#portal-wide-reconciliation) records remaining gaps on staged Finance, booking, tokens and device inspection.

@@ -556,10 +556,13 @@ export function StudentWorkspace() {
           )}
           <div>
             <h1>{student.fullName}</h1>
-            <p>
-              {student.focusArea || "Focus not set"} ·{" "}
-              {student.email || student.guardianEmail || "No email on file"}
-            </p>
+            {(student.focusArea || student.email || student.guardianEmail) && (
+              <p>
+                {[student.focusArea, student.email || student.guardianEmail]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
           </div>
           <Status
             tone={

@@ -1082,12 +1082,11 @@ export function ResourceBrowser({
   return (
     <>
       {materialsWorkspace && (
-        <PageHeader title="Materials" action={addMaterial}>
-          Scripts, scenes, lesson resources, and shared files.
-        </PageHeader>
+        <PageHeader title="Materials" action={addMaterial} />
       )}
       <Section
         title={title || (catalog ? "Studio Library" : "My Materials")}
+        flush={materialsWorkspace}
         aside={
           primaryAction ||
           (canAdd && (!materialsWorkspace || (coach && catalog)) && (
@@ -1114,7 +1113,6 @@ export function ResourceBrowser({
           >
             <div className="materials-search-tools">
               {searchBar}
-              {advancedFilters}
               {filterCount > 0 && (
                 <div
                   className="materials-active-filters"
@@ -1166,6 +1164,9 @@ export function ResourceBrowser({
               )}
             </div>
             <div className="materials-browse">
+              <aside className="materials-refine" aria-label="Refine library">
+                {advancedFilters}
+              </aside>
               <div className="materials-browse-results">{resourceResults}</div>
               <aside
                 id="selected-library-resource"

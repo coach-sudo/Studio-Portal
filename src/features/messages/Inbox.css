@@ -27,12 +27,13 @@
   padding-top: 6px;
 }
 .inbox-context-links a {
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--app-surface-soft);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: var(--space-2);
   color: var(--brand-text);
-  font-size: 11px;
-  text-decoration: none;
+  font-size: var(--text-meta);
+  text-underline-offset: 0.2em;
 }
 .inbox-conversation > header small {
   overflow-wrap: anywhere;
@@ -122,4 +123,29 @@
     gap: 8px;
     width: 100%;
   }
+}
+
+.inbox-page .inbox-layout {
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+}
+
+.inbox-page .inbox-threads {
+  background: var(--app-canvas);
+}
+
+.inbox-page .inbox-threads > button {
+  border: 0;
+  border-block-end: 1px solid var(--app-border);
+  border-radius: 0;
+}
+
+.inbox-page .inbox-threads > button.active {
+  background: var(--app-surface);
+}
+
+.inbox-page .inbox-conversation > header h2 {
+  margin: 0;
+  font: 600 clamp(1.2rem, 2.8vw, 1.85rem) / 1.15 var(--font-heading);
+  overflow-wrap: anywhere;
 }

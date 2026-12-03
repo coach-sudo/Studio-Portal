@@ -1,6 +1,6 @@
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { EmptyState, Section } from "../../components/Primitives";
+import { Section } from "../../components/Primitives";
 import { useSearchIdentity } from "../../data/globalSearch";
 import type { PortalContext } from "../../data/portalContext";
 import { loadStudioSnapshot, type StudioDomain } from "../../data/repository";
@@ -131,7 +131,19 @@ export function FamilyHub({
           : "family-dashboard"
       }
     >
-      <Section title="Upcoming lessons">
+      <Section
+        title="Upcoming lessons"
+        aside={
+          scheduleOnly && learners[0]?.canViewSchedule ? (
+            <Link
+              className="text-link"
+              to={portalContextLink("/portal/bookings", learners[0].id)}
+            >
+              Open schedule
+            </Link>
+          ) : undefined
+        }
+      >
         <ol className="dashboard-timeline">
           {schedule.slice(0, 8).map(({ lesson, learner, timezone }) => (
             <li
@@ -174,26 +186,24 @@ export function FamilyHub({
         </ol>
         {pending && <p role="status">Loading authorized lessons and work…</p>}
         {!schedule.length && !pending && !errors.length && (
-          <EmptyState
-            title="No upcoming lessons to show"
-            detail="Scheduled lessons appear here when you have access."
-          />
+          <p className="family-empty">No upcoming lessons.</p>
         )}
-        {learners.some((learner) => learner.canViewSchedule) && (
-          <details className="family-schedule-links">
-            <summary>Manage schedules</summary>
-            {learners
-              .filter((learner) => learner.canViewSchedule)
-              .map((learner) => (
-                <Link
-                  key={learner.id}
-                  to={portalContextLink("/portal/bookings", learner.id)}
-                >
-                  {learner.preferredName || learner.fullName}
-                </Link>
-              ))}
-          </details>
-        )}
+        {!scheduleOnly &&
+          learners.some((learner) => learner.canViewSchedule) && (
+            <details className="family-schedule-links">
+              <summary>Manage schedules</summary>
+              {learners
+                .filter((learner) => learner.canViewSchedule)
+                .map((learner) => (
+                  <Link
+                    key={learner.id}
+                    to={portalContextLink("/portal/bookings", learner.id)}
+                  >
+                    {learner.preferredName || learner.fullName}
+                  </Link>
+                ))}
+            </details>
+          )}
       </Section>
       {!scheduleOnly && (
         <Section title="Student responsibilities">
@@ -225,10 +235,7 @@ export function FamilyHub({
             ))}
           </ul>
           {!work.length && !pending && !errors.length && (
-            <EmptyState
-              title="No active work to show"
-              detail="Current assignments appear here when you have access."
-            />
+            <p className="family-empty">No active assignments.</p>
           )}
           {errors.map(({ learner, retry }) => (
             <div className="portal-notice" key={learner.id}>
@@ -241,11 +248,15 @@ export function FamilyHub({
               </button>
             </div>
           ))}
+        </Section>
+      )}
+      {!scheduleOnly && (
+        <div className="family-action-rail">
           {learners.some(
             (learner) => learner.canViewWork || learner.canViewFinance,
           ) && (
             <ul
-              className="dashboard-family-links"
+              className="dashboard-family-links family-learner-actions"
               aria-label="Work and payment actions by learner"
             >
               {learners
@@ -271,7 +282,7 @@ export function FamilyHub({
                 ))}
             </ul>
           )}
-        </Section>
+        </div>
       )}
     </div>
   );

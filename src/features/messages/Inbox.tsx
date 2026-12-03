@@ -900,6 +900,7 @@ function Inbox({
             <button
               key={thread.id}
               className={`${selected?.id === thread.id ? "active" : ""} ${thread.unread ? "unread" : ""}`}
+              aria-current={selected?.id === thread.id ? "true" : undefined}
               onClick={() => choose(thread)}
             >
               <span
@@ -946,7 +947,11 @@ function Inbox({
                     ? "No saved drafts"
                     : "No recent conversations"
               }
-              detail="Use New message to find any student, household, or group class."
+              detail={
+                role === "coach"
+                  ? "New message starts a studio conversation."
+                  : "Studio conversations will appear here."
+              }
             />
           )}
         </aside>
@@ -982,7 +987,7 @@ function Inbox({
                     />
                   )}
                 <div>
-                  <strong>{selected.title}</strong>
+                  <h2>{selected.title}</h2>
                   <small>{selected.subtitle}</small>
                   {role === "coach" && selectedStudent && (
                     <div className="inbox-context-links">

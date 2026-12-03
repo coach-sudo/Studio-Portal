@@ -49,16 +49,22 @@ export function PageHeader({
 export function Section({
   title,
   marked,
+  flush,
   aside,
   children,
 }: {
   title: string;
   marked?: boolean;
+  flush?: boolean;
   aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className={`section ${marked ? "marked" : ""}`}>
+    <section
+      className={["section", marked && "marked", flush && "section-flush"]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <header>
         <h2>{title}</h2>
         {aside}

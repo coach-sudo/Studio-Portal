@@ -38,3 +38,9 @@ Branding remains configured through the existing accessible color resolver. The 
 Private preview tablet inspection exposed a pre-existing long-title clipping issue: the public hero retained two columns inside the narrower drawer. The B pilot stacks that hero only inside private previews at 850px and below, with a title-fit assertion. The public Actor page remains unchanged. The dim background student heading in the dark Coach screenshot is outside the Builder surface; broader Coach dark-theme headings remain follow-up accessibility work. Disabled More navigation remains unavailable according to its existing contract.
 
 The existing Actor preview retains its numbered section headings (including 01 Biography) and current public portfolio typography. This is an intentional boundary before the broader Actor redesign; the B work repairs private editor surfaces and responsive content containment.
+
+## Integrated composition correction
+
+Use a quiet shared toolbar and give each workspace an independent reading order. The approved Coach plates inform the next lesson leading into the schedule and follow-up queue. Library places the catalog tools beside the records. Finance separates period collections from current balances. Family Hub keeps learner-specific work and payment actions outside of the assignment list. Connections use provider-specific rows and their existing drawers. The Actor entry introduces the current performer and separates editing, draft preview and public portfolio actions.
+
+Concept illustrations depicting extra dashboard metrics or decorative portraits remain superseded by the later owner decisions. Where there is no direct reference, preserve the applicable interaction contract and use the appropriate record or management composition. No expansion of learner account and billing capabilities belongs to this corrective preview.

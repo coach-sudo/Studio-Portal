@@ -31,3 +31,9 @@
 | Public Actor hero    | The selected published headshot or a published image categorized as a headshot. The introduction expands when the headshot is absent or unreachable. Other images retain their gallery context. |
 
 Page headers take titles and contextual actions. They do not choose portrait URLs. ContextPhoto only renders the supplied URL and removes failed images. Data access, HTML image policies, and Actor media authorization remain with the existing owners.
+
+## Workspace composition contracts
+
+`WorkspaceToolbar` provides the shared top rail for Coach and learner roles. It accepts the studio name, search action, authorized context control and scoped actions. It has no portrait input. `PageHeader` presents the page's title and action without resolving an entity image. `Section` owns heading and region structure. Its opt-in flush treatment lets the Library put search and results on the workspace canvas while embedded resource pickers keep their current structure.
+
+`StudioToday` and `StudentPortalHome` own dashboard focal points and responsive reading order. `FamilyHub` owns the permission-scoped timeline and learner action rail. `FinanceCenter` owns its reporting ledger. `ContextPhoto` remains the rendering primitive for explicitly chosen learner and performer images. Account identity, resource selection, messaging, Activity Center, writing and publication continue to use their existing controls and data boundaries.

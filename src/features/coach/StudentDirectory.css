@@ -231,3 +231,27 @@
   width: 18px;
   height: 18px;
 }
+
+@media (max-width: 400px) {
+  .roster-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .roster-sort > span {
+    display: none;
+  }
+
+  .roster-sort > select {
+    max-width: 6rem;
+  }
+
+  .roster-directory .roster-search {
+    padding-inline: var(--space-2);
+  }
+
+  .roster-directory .roster-search input {
+    min-width: 0;
+    padding-inline: var(--space-1);
+  }
+}

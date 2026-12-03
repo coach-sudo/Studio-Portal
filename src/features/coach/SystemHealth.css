@@ -238,3 +238,49 @@
     grid-column: 2;
   }
 }
+
+.health-connection-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  border-top: 1px solid var(--app-border);
+}
+
+.health-connection-grid > .health-connection {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(0, 1.6fr) auto;
+  align-items: start;
+  padding: var(--space-4) 0;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.health-provider-heading {
+  display: flex;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.health-provider-heading h3 {
+  margin: 0 0 var(--space-2);
+}
+
+.health-connection-grid .health-facts {
+  margin: 0;
+}
+
+@media (max-width: 1050px) {
+  .health-connection-grid > .health-connection {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .health-connection-grid .health-facts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 480px) {
+  .health-connection-grid > .health-connection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

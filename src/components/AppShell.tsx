@@ -13,6 +13,7 @@ import { applyStudioBranding } from "../lib/branding";
 import { Dialog } from "./Primitives";
 import { ActivityCenter } from "./ActivityCenter";
 import { WorkspaceSearch } from "./WorkspaceSearch";
+import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import { WorkspaceScrollRestoration } from "../hooks/useWorkspaceLocation";
 import { coachNavigation, studioNavigation } from "../app/coachNavigation";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
@@ -113,19 +114,11 @@ export function AppShell() {
       </aside>
       <main className="main" id="main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
-        <div className="today-toolbar" aria-label="Studio tools">
-          <span className="today-mobile-brand">
-            {data?.settings.studioName ?? "Coach’D"}
-          </span>
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            aria-label="Search records and destinations"
-          >
-            <Search size={17} aria-hidden="true" />
-            <span>Search</span>
-            <kbd>Ctrl K</kbd>
-          </button>
+        <WorkspaceToolbar
+          studioName={data?.settings.studioName ?? "Coach’D"}
+          searchLabel="Search records and destinations"
+          onSearch={() => setSearchOpen(true)}
+        >
           {today && (
             <Link to="/coach/bookings?create=booking" aria-label="New booking">
               <Plus size={17} aria-hidden="true" />
@@ -136,7 +129,7 @@ export function AppShell() {
           <Link to="/coach/settings" aria-label="Account settings">
             <UserRound size={17} aria-hidden="true" />
           </Link>
-        </div>
+        </WorkspaceToolbar>
         <Outlet />
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">
