@@ -1764,6 +1764,16 @@ input[type="radio"] {
     background-color var(--motion-fast),
     border-color var(--motion-fast);
 }
+/* Keep paired brand colors readable when the studio palette first loads. */
+:is(.sidebar, .student-shell > aside) button.session-button,
+.button-link.primary {
+  transition:
+    transform 120ms ease,
+    box-shadow 160ms ease;
+}
+.student-bookings > article {
+  transition-property: border-color, transform, box-shadow;
+}
 :is(.app-shell, .student-shell, .workflow-dialog) button[aria-busy="true"] {
   cursor: wait;
 }

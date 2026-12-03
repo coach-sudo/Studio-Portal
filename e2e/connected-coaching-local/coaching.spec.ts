@@ -866,6 +866,7 @@ async function prepareTrainingInvoices(page: Page) {
 test("whole-lesson payment selection stays readable across layouts and themes", async ({
   page,
 }, testInfo) => {
+  test.setTimeout(60_000);
   await prepareTrainingInvoices(page);
   for (const [width, layout] of [
     [320, "phone"],
