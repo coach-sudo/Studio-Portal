@@ -46,6 +46,14 @@ export type PublicStudio = {
   bookingDefaults: StudioSnapshot["settings"]["bookingDefaults"];
   contactEmail?: string;
 };
+export type PublicCatalogStudio = Omit<
+  PublicStudio,
+  "bookingCopy" | "bookingPage" | "bookingDefaults"
+> & {
+  bookingCopy?: Partial<PublicStudio["bookingCopy"]>;
+  bookingPage?: Partial<PublicStudio["bookingPage"]>;
+  bookingDefaults?: Partial<PublicStudio["bookingDefaults"]>;
+};
 export type AuthenticatedBooker = {
   studentId: string;
   name: string;

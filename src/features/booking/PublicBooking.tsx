@@ -16,6 +16,7 @@ import {
   mapOffering,
   mapService,
   type AuthenticatedBooker,
+  type PublicCatalogStudio,
   type PublicStudio,
 } from "./PublicBooking.shared";
 
@@ -169,13 +170,27 @@ export function PublicBooking() {
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then(
         (payload: {
-          studio: PublicStudio;
+          studio: PublicCatalogStudio;
           services: any[];
           offerings: any[];
         }) => {
           if (active) {
             setStudio({
               ...payload.studio,
+              bookingCopy: {
+                eyebrow: "",
+                headline: "Book a lesson",
+                intro: "",
+                ...payload.studio.bookingCopy,
+              },
+              bookingPage: {
+                footerWebsiteUrl: "",
+                footerWebsiteLabel: "Studio website",
+                showCoachName: false,
+                showTrustRow: false,
+                showPolicies: true,
+                ...payload.studio.bookingPage,
+              },
               bookingDefaults: {
                 ...store.snapshot.settings.bookingDefaults,
                 ...payload.studio.bookingDefaults,
@@ -300,7 +315,7 @@ export function PublicBooking() {
           initialReferralCode={referralCode}
           initialDiscountCode={rewardDiscountCode}
         />
-      ) : !catalogLoading ? (
+      ) : !catalogLoading && (isDemoMode || !catalogError) ? (
         <LiveServiceCatalog services={services} studio={studio} />
       ) : null}
     </main>

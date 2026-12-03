@@ -402,28 +402,49 @@ export function BookingCenter() {
     }
   }
 
+  const isConfiguration = ["setup", "services", "availability"].includes(tab);
+  const configuration = (
+    <details className="booking-configuration" open={isConfiguration}>
+      <summary>Scheduling configuration</summary>
+      <nav className="subnav" aria-label="Scheduling configuration">
+        {tabs
+          .filter(([id]) => ["setup", "services", "availability"].includes(id))
+          .map(([id, label]) => (
+            <button
+              key={id}
+              className={tab === id ? "active" : ""}
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+            >
+              {label}
+            </button>
+          ))}
+      </nav>
+      {!data.availabilityRules.length && (
+        <p className="portal-notice" role="status">
+          <CalendarClock />
+          Public booking is waiting for weekly hours. Open Availability and add
+          at least one bookable window.
+        </p>
+      )}
+      <a href="/book" target="_blank" rel="noreferrer">
+        View public booking page
+      </a>
+    </details>
+  );
+
   return (
     <div className="page booking-center">
       <PageHeader
-        title="Bookings"
+        title="Scheduling"
         action={
-          <div className="header-actions">
-            <a
-              className="button-link"
-              href="/book"
-              target="_blank"
-              rel="noreferrer"
-            >
-              View public booking page
-            </a>
-            <button
-              className="primary-button"
-              onClick={() => setDialog({ type: "manual" })}
-            >
-              <Plus />
-              New booking
-            </button>
-          </div>
+          <button
+            className="primary-button"
+            onClick={() => setDialog({ type: "manual" })}
+          >
+            <Plus aria-hidden="true" />
+            New booking
+          </button>
         }
       />
       {isDemo && (
@@ -436,13 +457,6 @@ export function BookingCenter() {
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
-        </p>
-      )}
-      {!data.availabilityRules.length && (
-        <p className="portal-notice" role="status">
-          <CalendarClock />
-          Public booking is waiting for weekly hours. Open Availability and add
-          at least one bookable window.
         </p>
       )}
       <nav className="subnav record-tabs" aria-label="Booking sections">
@@ -461,27 +475,7 @@ export function BookingCenter() {
             </button>
           ))}
       </nav>
-      <details
-        className="booking-configuration"
-        open={["setup", "services", "availability"].includes(tab)}
-      >
-        <summary>Scheduling configuration</summary>
-        <nav className="subnav" aria-label="Scheduling configuration">
-          {tabs
-            .filter(([id]) =>
-              ["setup", "services", "availability"].includes(id),
-            )
-            .map(([id, label]) => (
-              <button
-                key={id}
-                className={tab === id ? "active" : ""}
-                onClick={() => setTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-        </nav>
-      </details>
+      {isConfiguration && configuration}
       {tab === "overview" && (
         <Overview
           data={data}
@@ -569,6 +563,7 @@ export function BookingCenter() {
           }}
         />
       )}
+      {!isConfiguration && configuration}
       {scheduleStudentId &&
       !data.students.some((student) => student.id === scheduleStudentId) ? (
         <p className="portal-notice" role="alert">

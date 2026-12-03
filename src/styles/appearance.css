@@ -112,7 +112,6 @@
 :root[data-portal-theme="dark"]
   .student-shell
   :is(
-    .workspace-student-context > button,
     .portal-row > button,
     .setting-toggle.toggle-button,
     .form-actions > button
@@ -125,7 +124,6 @@
 :root[data-portal-theme="dark"]
   .student-shell
   :is(
-    .workspace-student-context > button,
     .portal-row > button,
     .setting-toggle.toggle-button,
     .form-actions > button

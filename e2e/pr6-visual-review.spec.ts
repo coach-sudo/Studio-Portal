@@ -117,7 +117,23 @@ test.describe("guardian product-review evidence", () => {
       ["schedule", "/portal/bookings"],
     ] as const) {
       await page.goto(route);
-      await expect(page.getByLabel("Household context")).toBeVisible();
+      await expect(
+        page.getByRole("heading", {
+          name: name === "home" ? "Family Hub" : "Schedule",
+          exact: true,
+        }),
+      ).toBeVisible();
+      const learnerContext =
+        name === "home"
+          ? page.locator(".family-welcome")
+          : page.locator(".workspace-toolbar-context");
+      await expect(learnerContext).toContainText("E2E Student");
+      await expect(
+        page.getByRole("combobox", { name: "Student", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("navigation", { name: "Household learners" }),
+      ).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
       await page.screenshot({
         path: testInfo.outputPath(`guardian-${name}.png`),

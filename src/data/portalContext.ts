@@ -59,7 +59,8 @@ export function usePortalContexts(
   });
   const accessFingerprint = JSON.stringify(query.data?.selected || null);
   useEffect(() => {
-    if (!query.isSuccess && !query.isError) return;
+    if (!studentId || query.isFetching || (!query.isSuccess && !query.isError))
+      return;
     // Writing the already-authorized default student into the URL is not an
     // access change. Evicting its newly mounted queries strands their observers.
     const selectedId = query.data?.selected?.id || studentId;
@@ -76,6 +77,7 @@ export function usePortalContexts(
     identity,
     studentId,
     accessFingerprint,
+    query.isFetching,
     query.isSuccess,
     query.isError,
     query.data?.selected?.id,

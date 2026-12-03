@@ -1,3 +1,4 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
 import {
   ArrowRight,
   ChevronRight,
@@ -330,18 +331,18 @@ function HomePriorities({
         <div className="training-lesson">
           <Section title="Up next">
             {lesson ? (
-              <article
-                className={`training-hero${student.profilePhotoUrl ? " has-portrait" : ""}`}
-              >
+              <article className="training-hero">
                 {student.profilePhotoUrl && (
-                  <img
+                  <ContextPhoto
                     className="dashboard-portrait"
                     src={student.profilePhotoUrl}
-                    alt=""
+                    position={student.profilePhotoPosition}
                   />
                 )}
                 <div className="training-hero-content">
                   <h3>{lesson.topic}</h3>
+                </div>
+                <div className="training-session-plan">
                   <p className="dashboard-lesson-meta">
                     <CalendarDays aria-hidden="true" />
                     <time dateTime={lesson.startsAt}>

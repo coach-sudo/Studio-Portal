@@ -47,56 +47,101 @@
 
 .today-dashboard > .section:first-child,
 .training-lesson .section {
-  padding: clamp(0.9rem, 2vw, 1.65rem);
-  background: var(--app-surface-soft);
+  padding: clamp(1rem, 2.2vw, 1.75rem);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
   border-radius: var(--radius-card);
+}
+
+.today-dashboard > .section:first-child > header h2,
+.training-lesson .section > header h2 {
+  margin: 0;
+  font: 650 var(--text-meta) / 1.35 var(--font-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .today-hero,
 .training-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
 }
 
-.today-hero.has-portrait {
-  grid-template-columns: minmax(96px, 0.68fr) minmax(0, 1.5fr);
+.today-hero {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "lesson" "preparation" "actions";
 }
-.training-hero.has-portrait {
-  grid-template-columns: minmax(120px, 0.72fr) minmax(0, 2fr);
+
+.today-hero:has(> .dashboard-portrait) {
+  grid-template-columns: minmax(80px, 0.75fr) minmax(0, 1.6fr);
+  grid-template-areas: "portrait lesson" "portrait preparation" "actions actions";
+}
+
+.training-hero {
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 1fr);
+  grid-template-areas: "lesson plan";
+  align-items: start;
+}
+
+.training-hero:has(> .dashboard-portrait) {
+  grid-template-columns: minmax(4.5rem, 0.52fr) minmax(0, 1fr) minmax(
+      15rem,
+      1.25fr
+    );
+  grid-template-areas: "portrait lesson plan";
 }
 
 .dashboard-portrait {
+  grid-area: portrait;
   display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
-  max-height: 15rem;
-  border-radius: var(--radius-control);
+  max-height: 16rem;
+  border-radius: var(--radius-sm);
   object-fit: cover;
 }
 
-.today-hero > .dashboard-portrait {
-  grid-row: 1 / span 2;
-}
-.training-hero > .dashboard-portrait {
-  aspect-ratio: 4 / 3;
-}
 .today-hero-content,
 .training-hero-content {
+  grid-area: lesson;
   min-width: 0;
+}
+
+.today-featured-preparation {
+  grid-area: preparation;
+}
+
+.training-session-plan {
+  grid-area: plan;
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-1);
+  border-inline-start: 1px solid var(--app-border);
+  padding-inline-start: var(--space-4);
+}
+
+.training-session-plan .dashboard-lesson-meta {
+  margin: 0;
+}
+
+.training-script span {
+  display: grid;
 }
 
 .today-hero-content .dashboard-featured-name,
 .training-hero h3 {
   margin: 0;
-  font: 600 clamp(1.65rem, 3.3vw, 2.85rem) / 1.04 var(--font-heading);
+  font: 600 clamp(1.65rem, 3.3vw, 2.75rem) / 1.07 var(--font-heading);
   overflow-wrap: anywhere;
 }
 
-.today-hero .today-hero-content h3 {
+.today-hero-content > .dashboard-session-topic {
+  font-weight: var(--weight-strong);
   margin: var(--space-1) 0;
-  font: 650 1rem / 1.35 var(--font-body);
 }
 
 .dashboard-lesson-meta {
@@ -120,7 +165,7 @@
 
 .today-featured-actions {
   display: flex;
-  grid-column: 1 / -1;
+  grid-area: actions;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
@@ -403,47 +448,6 @@
   margin: 0;
   color: var(--muted);
 }
-.today-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: end;
-  gap: 0.35rem;
-  margin-block-end: 0.25rem;
-  position: relative;
-  z-index: 5;
-}
-.today-toolbar > a,
-.today-toolbar > button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0 0.65rem;
-  color: var(--ink);
-  text-decoration: none;
-}
-.today-toolbar > a:last-child {
-  padding: 0;
-}
-.today-toolbar img {
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  object-fit: cover;
-}
-.today-toolbar .activity-center {
-  position: relative;
-  inset: auto;
-}
-.today-toolbar .activity-bell {
-  box-shadow: none;
-}
-.today-toolbar kbd {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
 
 .training-hero-content button {
   min-height: 44px;
@@ -458,7 +462,7 @@
 .training-work {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  grid-template-areas: "practice resources" "feedback resources";
+  grid-template-areas: "practice resources" "practice feedback";
   gap: clamp(1rem, 2vw, 1.65rem);
   align-items: start;
 }
@@ -472,9 +476,8 @@
 }
 .training-feedback-section {
   grid-area: feedback;
-  border-inline-start: 3px solid var(--forest);
-  padding: var(--space-3);
-  background: var(--app-surface-soft);
+  border-block-start: 1px solid var(--app-border);
+  padding-block-start: var(--space-3);
 }
 .training-practice .portal-row {
   display: grid;
@@ -484,6 +487,13 @@
   border-radius: 0;
   padding: 0.35rem 0;
   background: transparent;
+}
+.training-practice .portal-row > svg {
+  width: min(24px, 100%);
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  justify-self: center;
 }
 .training-home .training-practice .portal-row > button {
   grid-column: 3;
@@ -595,13 +605,6 @@
   }
 }
 @media (max-width: 600px) {
-  .today-toolbar {
-    padding-inline-end: env(safe-area-inset-right);
-  }
-  .today-toolbar > button > span,
-  .today-toolbar kbd {
-    display: none;
-  }
   .dashboard-welcome {
     padding-block-start: 0.35rem;
   }
@@ -610,8 +613,8 @@
   .family-dashboard {
     margin-block-start: 0.55rem;
   }
-  .today-hero.has-portrait,
-  .training-hero.has-portrait {
+  .today-hero:has(> .dashboard-portrait),
+  .training-hero:has(> .dashboard-portrait) {
     grid-template-columns: minmax(70px, 0.55fr) minmax(0, 1.6fr);
   }
   .today-hero .dashboard-portrait,
@@ -661,19 +664,6 @@
 }
 .page.page-today {
   padding-block-start: 0.65rem;
-}
-.today-toolbar {
-  padding-inline: clamp(1rem, 3.4vw, 48px);
-  padding-block-start: var(--space-2);
-}
-@media (min-width: 769px) {
-  .today-toolbar > button:first-of-type {
-    margin-inline-end: auto;
-  }
-}
-.today-dashboard > .section:first-child,
-.training-lesson .section {
-  background: color-mix(in srgb, var(--app-surface) 94%, var(--gold));
 }
 .today-featured-preparation .lesson-readiness {
   border-radius: 0;
@@ -748,9 +738,6 @@
 }
 
 @media (max-width: 600px) {
-  .today-toolbar {
-    padding-inline: 0.65rem max(0.65rem, env(safe-area-inset-right));
-  }
   .today-dashboard .section > header,
   .training-dashboard .section > header {
     flex-direction: row;
@@ -783,9 +770,6 @@
 }
 .today-dashboard .section.marked > header {
   background: transparent;
-}
-.today-dashboard > .section:first-child {
-  border-inline-start: 3px solid var(--gold);
 }
 .today-prep-checks .compact-check {
   display: inline-flex;
@@ -856,15 +840,6 @@
   border-radius: 0;
 }
 @media (max-width: 700px) {
-  .today-hero > .dashboard-portrait {
-    grid-row: 1;
-  }
-  .today-featured-preparation {
-    grid-column: 1 / -1;
-  }
-  .today-toolbar > a:has(svg.lucide-plus) > span {
-    display: none;
-  }
   .today-featured-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -916,4 +891,94 @@
   align-items: center;
   min-height: 44px;
   color: var(--ink);
+}
+
+.today-dashboard > .section:nth-child(2) {
+  border-block: 1px solid var(--app-border);
+  padding-block: var(--space-3);
+}
+
+.today-dashboard > .section:last-child {
+  border-top: 1px solid var(--app-border);
+  padding-block-start: var(--space-3);
+}
+
+.today-dashboard .dashboard-timeline time,
+.family-dashboard .family-lesson-date {
+  font-variant-numeric: tabular-nums;
+}
+
+.family-home .dashboard-learner-filter {
+  overflow: visible;
+  flex-wrap: wrap;
+}
+
+.family-home .dashboard-learner-filter a {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+
+@media (max-width: 900px) {
+  .training-hero,
+  .training-hero:has(> .dashboard-portrait) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "lesson" "plan";
+  }
+
+  .training-hero:has(> .dashboard-portrait) {
+    grid-template-columns: clamp(3.5rem, 23%, 6rem) minmax(0, 1fr);
+    grid-template-areas: "portrait lesson" "portrait plan";
+  }
+
+  .training-session-plan {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .today-hero:has(> .dashboard-portrait) {
+    grid-template-columns: minmax(4.1rem, 29%) minmax(0, 1fr);
+    grid-template-areas: "portrait lesson" "preparation preparation" "actions actions";
+  }
+}
+
+.family-dashboard > .section > header {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.family-empty {
+  margin: 0;
+  padding-block: 0.85rem;
+  border-block-start: 1px solid var(--app-border);
+  color: var(--muted);
+}
+
+.family-action-rail {
+  grid-column: 1 / -1;
+}
+
+.family-action-rail:empty {
+  display: none;
+}
+
+.family-learner-actions {
+  margin-block: 0;
+  padding-block: 0;
+  border-block-start: 1px solid var(--app-border);
+}
+
+@media (max-width: 375px) {
+  .dashboard-timeline > .dashboard-family-row {
+    grid-template-columns: var(--time-column) 0.56rem minmax(0, 1fr);
+  }
+
+  .dashboard-family-row > .button-link {
+    grid-column: 3;
+    justify-self: start;
+    margin-block-start: -0.25rem;
+  }
 }

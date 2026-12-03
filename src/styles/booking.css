@@ -755,3 +755,84 @@
   min-height: 2.75rem;
   margin: 0;
 }
+
+.booking-center > .booking-configuration {
+  margin-block: var(--space-3);
+  border-block: 1px solid var(--line);
+  padding-block: var(--space-2);
+}
+
+.booking-configuration > summary {
+  cursor: pointer;
+  min-height: var(--control-md);
+  align-content: center;
+  font-weight: var(--weight-strong);
+}
+
+.booking-configuration > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-md);
+}
+
+.booking-public .booking-catalog-intro {
+  min-height: 0;
+  padding-block: clamp(1.75rem, 5vw, 3.25rem);
+}
+
+.booking-catalog-intro::after {
+  content: none;
+}
+
+.service-list .service-card {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  gap: var(--space-3) var(--space-6);
+  align-items: center;
+  min-height: 0;
+  padding: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.service-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.service-description > small {
+  color: var(--muted);
+  text-transform: capitalize;
+}
+
+.service-description :is(h3, p) {
+  margin: var(--space-1) 0 0;
+}
+
+.service-next {
+  display: grid;
+  justify-items: end;
+}
+
+.service-next > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-md);
+  text-decoration: none;
+}
+
+.service-next > a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .service-list .service-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .service-description {
+    grid-column: 1 / -1;
+  }
+}

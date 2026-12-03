@@ -4,7 +4,7 @@ import {
   useUrlChoice,
   useWorkspaceNavigation,
 } from "../../hooks/useWorkspaceLocation";
-import { Plus, Search, Upload, Users } from "lucide-react";
+import { ArrowRight, Plus, Search, Upload, Users } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -20,7 +20,7 @@ import {
   Drawer,
   EmptyState,
   ListControls,
-  Section,
+  PageHeader,
   Status,
 } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
@@ -38,6 +38,7 @@ import {
   useStudents,
 } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
+import "./StudentDirectory.css";
 
 const uid = () => `student-${crypto.randomUUID()}`;
 
@@ -316,82 +317,72 @@ export function StudentsIndex({
 
   return (
     <>
-      <Section
-        title="Roster"
-        marked
-        aside={
+      <PageHeader
+        title="Students"
+        action={
           <button className="primary-button" onClick={() => setAdding(true)}>
-            <Plus />
+            <Plus aria-hidden="true" />
             Add student
           </button>
         }
-      >
-        {notice && (
-          <p className="portal-notice" role="status">
-            {notice}
-          </p>
-        )}
-        <div className="roster-summary">
-          <button
-            className={status === "all" ? "active" : ""}
-            onClick={() => setStatus("all")}
-          >
-            <strong>
-              {serverPaging
-                ? (allCount.data?.total ?? 0)
-                : data.students.length}
-            </strong>
-            <span>Everyone</span>
-          </button>
-          <button
-            className={status === "active" ? "active" : ""}
-            onClick={() => setStatus("active")}
-          >
-            <strong>{count("active", activeCount)}</strong>
-            <span>Active</span>
-          </button>
-          <button
-            className={status === "lead" ? "active" : ""}
-            onClick={() => setStatus("lead")}
-          >
-            <strong>{count("lead", leadCount)}</strong>
-            <span>Interested</span>
-          </button>
-          <button
-            className={status === "paused" ? "active" : ""}
-            onClick={() => setStatus("paused")}
-          >
-            <strong>{count("paused", pausedCount)}</strong>
-            <span>Paused</span>
-          </button>
-          <button
-            className={status === "alumni" ? "active" : ""}
-            onClick={() => setStatus("alumni")}
-          >
-            <strong>{count("alumni", alumniCount)}</strong>
-            <span>Alumni</span>
-          </button>
+      />
+      {notice && (
+        <p className="portal-notice" role="status">
+          {notice}
+        </p>
+      )}
+      <section className="roster-directory" aria-label="Student roster">
+        <div className="roster-filters">
+          <label className="roster-search">
+            <Search aria-hidden="true" />
+            <input
+              aria-label="Search students"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search students…"
+            />
+          </label>
+          <label className="roster-sort">
+            <span>Sort</span>
+            <select
+              aria-label="Sort students"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as typeof sort)}
+            >
+              <option value="name">Name</option>
+              <option value="newest">Newest</option>
+            </select>
+          </label>
         </div>
-        <label className="roster-search">
-          <Search />
-          <input
-            aria-label="Search students"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name, email, focus, or source…"
-          />
-        </label>
-        <label>
-          Sort
-          <select
-            aria-label="Sort students"
-            value={sort}
-            onChange={(e) => setSort(e.target.value as typeof sort)}
-          >
-            <option value="name">Name</option>
-            <option value="newest">Newest</option>
-          </select>
-        </label>
+        <div
+          className="roster-statuses"
+          role="group"
+          aria-label="Student status"
+        >
+          {(
+            [
+              [
+                "all",
+                "Everyone",
+                serverPaging ? allCount.data?.total : data.students.length,
+              ],
+              ["active", "Active", count("active", activeCount)],
+              ["lead", "Interested", count("lead", leadCount)],
+              ["paused", "Paused", count("paused", pausedCount)],
+              ["alumni", "Alumni", count("alumni", alumniCount)],
+            ] as const
+          ).map(([value, label, total]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+            >
+              {label}
+              {total !== undefined && <small>{total}</small>}
+            </button>
+          ))}
+        </div>
         {shouldShowPagination(totalStudents, pageSize) && (
           <ListControls
             page={page}
@@ -410,13 +401,7 @@ export function StudentsIndex({
               className="student-roster-row"
               onClick={() => workspace.open(`/coach/students/${student.id}`)}
             >
-              <span className="avatar">
-                {student.fullName
-                  .split(" ")
-                  .map((part) => part[0])
-                  .join("")}
-              </span>
-              <div>
+              <span className="roster-learner">
                 <strong>{student.fullName}</strong>
                 <small>
                   {student.focusArea || "Focus not set"} ·{" "}
@@ -424,7 +409,7 @@ export function StudentsIndex({
                     ? "Workspace ready"
                     : "No portal access"}
                 </small>
-              </div>
+              </span>
               <span className="roster-contact">
                 {student.email || student.guardianEmail || "No email"}
               </span>
@@ -439,22 +424,44 @@ export function StudentsIndex({
               >
                 {student.status}
               </Status>
-              <span className="open-label">Open</span>
+              <span className="roster-open">
+                <span className="visually-hidden">Open</span>
+                <ArrowRight aria-hidden="true" />
+              </span>
             </button>
           ))}
-          {!students.length && (
-            <EmptyState
-              title="No students match"
-              detail="Clear the search or choose another status."
-            />
+          {serverPaging && studentPage.isError ? (
+            <p className="portal-notice" role="alert">
+              Student roster is unavailable.
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => void studentPage.refetch()}
+              >
+                Retry
+              </button>
+            </p>
+          ) : serverPaging && studentPage.isPending ? (
+            <p className="field-help" role="status">
+              Loading students…
+            </p>
+          ) : (
+            !students.length && (
+              <EmptyState
+                title="No students match"
+                detail="Clear the search or choose another status."
+              />
+            )
           )}
         </div>
-      </Section>
-      <section className="quiet-tool">
+      </section>
+      <section
+        className="quiet-tool roster-import"
+        aria-label="Roster management"
+      >
         <Upload />
         <div>
-          <strong>Bringing in an existing roster?</strong>
-          <small>Review duplicates before importing a CSV.</small>
+          <strong>Roster management</strong>
         </div>
         <input
           ref={fileInput}

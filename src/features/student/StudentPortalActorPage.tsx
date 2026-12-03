@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { UserRound } from "lucide-react";
+import { ArrowUpRight, Pencil } from "lucide-react";
 import { useState } from "react";
 import { ActorProfilePreview } from "../../components/ActorProfilePreview";
 import "../../components/IdentityActions.css";
-import { Drawer, Section, Status } from "../../components/Primitives";
+import { Drawer, Status } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
@@ -15,6 +15,7 @@ import {
 
 import { PortalList } from "./StudentPortalList";
 import { Materials } from "./StudentPortalWorkContent";
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { ActorBuilder } from "../../components/ActorBuilder";
 
 export function ActorPage({
@@ -88,8 +89,16 @@ export function ActorPage({
       throw reason;
     }
   };
+  const actorMaterials = data.materials.filter(
+    (item) =>
+      item.studentId === profile.studentId && item.role === "actor_material",
+  );
+  const headshot = actorMaterials.find(
+    (item) => item.id === profile.draftContent?.primaryHeadshotMaterialId,
+  )?.externalUrl;
+  const published = profile.status === "published";
   return (
-    <div className="student-page">
+    <div className="student-page actor-workspace-entry">
       <header className="student-header">
         <h1>Actor Page</h1>
       </header>
@@ -98,37 +107,51 @@ export function ActorPage({
           {notice}
         </p>
       )}
-      <Section title="Profile" marked>
-        <div className="table-list">
-          <article>
-            <UserRound />
-            <div>
-              <strong>{profile.displayName}</strong>
-              <small>/actors/{profile.slug}</small>
-            </div>
-            <Status tone={profile.status === "published" ? "good" : "warn"}>
-              {profile.status.replaceAll("_", " ")}
+      <section
+        className="actor-workspace-identity"
+        aria-labelledby="actor-workspace-name"
+      >
+        {headshot && (
+          <ContextPhoto className="actor-workspace-headshot" src={headshot} />
+        )}
+        <div>
+          <div className="actor-workspace-states">
+            <Status tone={published ? "good" : "neutral"}>
+              {published ? "Published" : profile.status.replaceAll("_", " ")}
             </Status>
-            <div className="profile-actions">
-              <button onClick={() => setEditing(true)}>Edit</button>
-              <button onClick={() => setPreviewing(true)}>Preview draft</button>
-              {profile.status === "published" && (
-                <a
-                  className="button-link"
-                  href={`/actors/${profile.slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  View live page
-                </a>
-              )}
-            </div>
-          </article>
+            {published && profile.draftStatus && (
+              <Status>
+                {profile.draftStatus === "draft"
+                  ? "Private draft"
+                  : profile.draftStatus.replaceAll("_", " ")}
+              </Status>
+            )}
+          </div>
+          <h2 id="actor-workspace-name">{profile.displayName}</h2>
+          <div className="actor-workspace-actions">
+            <button
+              className="primary"
+              type="button"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil size={16} aria-hidden="true" />
+              Edit
+            </button>
+            <button type="button" onClick={() => setPreviewing(true)}>
+              Preview draft
+            </button>
+            {published && (
+              <a
+                href={"/actors/" + profile.slug}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View live page <ArrowUpRight size={16} aria-hidden="true" />
+              </a>
+            )}
+          </div>
         </div>
-      </Section>
-      <p className="section-intro">
-        Upload actor-page media here. Your coach reviews it before publication.
-      </p>
+      </section>
       {!editing && <Materials data={data} isDemo={isDemo} embedded actorOnly />}
       {previewing && (
         <Drawer
@@ -137,9 +160,7 @@ export function ActorPage({
         >
           <ActorProfilePreview
             profile={profile}
-            materials={data.materials.filter(
-              (item) => item.role === "actor_material",
-            )}
+            materials={actorMaterials}
             studioName={data.settings.studioName}
             logoUrl={data.settings.branding.logoUrl}
           />
@@ -155,9 +176,7 @@ export function ActorPage({
           onSave={(displayName, bio, portfolio, submit) =>
             save(displayName, bio, portfolio, submit)
           }
-          materials={data.materials.filter(
-            (item) => item.role === "actor_material",
-          )}
+          materials={actorMaterials}
           studioName={data.settings.studioName}
           logoUrl={data.settings.branding.logoUrl}
         />

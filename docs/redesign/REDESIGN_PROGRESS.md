@@ -148,3 +148,25 @@ Studio Settings brings the selected category forward. Communications exposes bat
 The Calendar appointment drawer places exact actions with the appointment facts. Student assignments keep lesson context beside the response. The Actor Builder labels the private preview and the draft and live states separately. The public portfolio retains published media authorization and section order.
 
 [Comparison and device checklist](VISUAL_ACCEPTANCE.md#lookbook-fidelity-pass)
+
+## Portal-wide visual reconciliation
+
+The correction starts from production 581d91d7e11a. The retained audited v3.1 and v4 archives remain the source references. This pass changes workspace presentation and contextual imagery. The existing authorization, writing, bookings, finance, delivery and publication paths still own their data and actions.
+
+The Coach account toolbar uses an account icon. The compact, named sidebar identity can still show the coach photo. A learner’s record uses only that learner’s authorized profile photo. Actor review uses the selected Actor asset. Public portfolios use published media and collapse to an editorial text layout when the headshot is missing or fails to load.
+
+See [coverage and design evidence](VISUAL_ACCEPTANCE.md#portal-wide-reconciliation). Owner review of the integrated corrective candidate remains pending.
+
+## Integrated visual acceptance reset
+
+The owner declined the integrated protected preview at `1efa12fd81c6` and reset approval for PR #133. Prior release approvals preserve the accepted functionality and writing interactions. The renewed candidate is for protected staging review. Production publication requires separate explicit approval.
+
+The correction uses a shared portrait-free toolbar, distinct feature, directory, ledger, conversation and settings compositions, and learner-specific actions. The [route and evidence register](VISUAL_ACCEPTANCE.md#portal-wide-reconciliation) records remaining gaps on staged Finance, booking, tokens and device inspection.
+
+### PR #133 interaction acceptance
+
+The owner identified four interaction defects during device review of `7b04104c0513`. Exact Coach Today notes now dismiss through the same URL update from the footer, header, Escape, or backdrop. Writing uses the italic font face and permits italic synthesis in writing and note content when a face is unavailable. Coach Actor review keeps confirmation outside the scrolling preview and shows version conflicts and save errors in the review. The session gate defers role lookups until the auth callback completes, ignores superseded checks, and offers a retry at the same URL when access verification is temporarily unavailable. Physical Request Desktop Site and Netlify perimeter continuity still require a device check.
+
+The disposable local acceptance database replayed all 110 migration versions recorded in production with no production data or credentials. All 1,029 database assertions passed, including shared-credit reservation and settlement, booking replay, and populated Finance. The existing staging database is retained for recovery. Its earlier ledger and access policies make the proposed three-migration replay unsafe.
+
+Use the shared protected preview for interaction checks. For hosted Finance, select a separate synthetic Supabase project or a data-free temporary branch built from the verified migration chain once compute is approved. Use only that database’s project-scoped URL and keys on a dedicated protected preview, verify the build and server function both target its project reference, and keep worker and provider credentials absent. Return to the existing protected preview to roll back environment selection, and retire the isolated branch after acceptance. The current Stripe credential’s mode needs confirmation before a fresh hosted checkout.

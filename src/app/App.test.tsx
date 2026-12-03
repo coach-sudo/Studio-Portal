@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { App } from "./App";
@@ -75,7 +75,7 @@ describe("studio surfaces", () => {
   it("opens bookings on the calendar and keeps every management view", async () => {
     renderApp("/coach/bookings");
     expect(
-      await screen.findByRole("heading", { name: "Bookings" }),
+      await screen.findByRole("heading", { name: "Scheduling" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Calendar" })).toHaveClass(
       "active",
@@ -84,6 +84,7 @@ describe("studio surfaces", () => {
     expect(
       screen.getByRole("button", { name: "Overview" }),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Scheduling configuration"));
     expect(
       screen.getByRole("button", { name: "Services" }),
     ).toBeInTheDocument();

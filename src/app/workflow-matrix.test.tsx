@@ -761,7 +761,12 @@ describe("50 start-to-finish studio workflows", () => {
       expect(
         screen.getByRole("heading", { name: "Upcoming lessons" }),
       ).toBeInTheDocument();
-      expect(screen.getByLabelText("Household context")).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Open schedule" }),
+      ).toHaveAttribute("href", "/portal/bookings?student=student-sarah");
+      expect(
+        screen.queryByRole("navigation", { name: "Household learners" }),
+      ).not.toBeInTheDocument();
     });
     it("G2 opens the linked student schedule", async () => {
       renderGuardian("/portal/bookings");

@@ -16,28 +16,29 @@ test.describe("guardian banner layout", () => {
     page,
   }) => {
     await settled(page, "/portal");
-    const banner = page.getByRole("region", {
-      name: "Household context",
-      exact: true,
+    const learnerNavigation = page.getByRole("navigation", {
+      name: "Household learners",
     });
-    await expect(banner).toBeVisible();
+    const learnerContext =
+      (await learnerNavigation.count()) > 0
+        ? learnerNavigation
+        : page.locator(".family-welcome p");
+    await expect(learnerContext).toBeVisible();
     const bell = await page.locator(".activity-bell").boundingBox();
     expect(bell).not.toBeNull();
-    for (const locator of [banner.locator("strong"), banner.locator("span")]) {
-      const text = await locator.boundingBox();
-      expect(text).not.toBeNull();
-      const overlaps =
-        text!.x < bell!.x + bell!.width &&
-        text!.x + text!.width > bell!.x &&
-        text!.y < bell!.y + bell!.height &&
-        text!.y + text!.height > bell!.y;
-      expect
-        .soft(
-          overlaps,
-          "The bell must not cover household identity or relationship text",
-        )
-        .toBe(false);
-    }
+    const text = await learnerContext.boundingBox();
+    expect(text).not.toBeNull();
+    const overlaps =
+      text!.x < bell!.x + bell!.width &&
+      text!.x + text!.width > bell!.x &&
+      text!.y < bell!.y + bell!.height &&
+      text!.y + text!.height > bell!.y;
+    expect
+      .soft(
+        overlaps,
+        "The bell must not cover household identity or relationship text",
+      )
+      .toBe(false);
   });
 });
 async function settled(page: Page, path: string) {

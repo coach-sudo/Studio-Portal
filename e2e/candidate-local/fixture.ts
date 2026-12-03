@@ -20,6 +20,7 @@ export async function installFixture(
     guardian?: string;
     relationship?: string;
     coach?: string;
+    resumeSession?: boolean;
   } = {},
 ) {
   const identity = role === "student" ? ids.learner : ids[role];
@@ -39,11 +40,12 @@ export async function installFixture(
   };
   const jwt = `${Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url")}.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.local-test-signature`;
   await context.addInitScript(
-    ({ jwt, user }) => {
+    ({ jwt, user, resumeSession }) => {
       // Axe creates opaque sandbox frames. Synthetic auth belongs only to the
       // top-level loopback application, never to those frames or other origins.
       if (window !== window.top || location.origin !== "http://127.0.0.1:4187")
         return;
+      if (resumeSession && localStorage.getItem("sb-127-auth-token")) return;
       localStorage.setItem(
         "sb-127-auth-token",
         JSON.stringify({
@@ -56,7 +58,7 @@ export async function installFixture(
         }),
       );
     },
-    { jwt, user },
+    { jwt, user, resumeSession: names.resumeSession },
   );
   const student = {
     id: ids.student,
@@ -132,6 +134,7 @@ export async function installFixture(
     additionalLessons: [] as Record<string, unknown>[],
     notes: [] as Record<string, unknown>[],
     assignments: [] as Record<string, unknown>[],
+    actorProfiles: [] as Record<string, unknown>[],
     imports: [] as Record<string, unknown>[],
     pageErrors: [] as string[],
     requests: [] as string[],
@@ -273,6 +276,7 @@ export async function installFixture(
     if (table === "lesson_list_rows")
       return state.empty ? [] : [lesson, ...state.additionalLessons];
     if (table === "assignments") return state.assignments;
+    if (table === "actor_profiles") return state.actorProfiles;
     if (table === "package_definitions") return state.packageDefinitions;
     if (table === "package_billing_options") return state.packageBillingOptions;
     return [];
@@ -375,6 +379,18 @@ export async function installFixture(
     if (url.origin === "http://127.0.0.1:4187") return route.continue();
     state.requests.push(url.pathname);
     if (url.pathname === "/auth/v1/user") return reply(route, user);
+    if (
+      url.pathname === "/auth/v1/token" &&
+      url.searchParams.get("grant_type") === "refresh_token"
+    )
+      return reply(route, {
+        access_token: jwt,
+        refresh_token: "local-contract-refresh-renewed",
+        expires_in: 3600,
+        expires_at: claims.exp,
+        token_type: "bearer",
+        user,
+      });
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
       const rpc = url.pathname.split("/").pop();
       if (rpc === "portal_student_contexts") {
@@ -419,6 +435,9 @@ export async function installFixture(
             : [],
           lessonParticipants: state.lessonParticipants,
           assignments: domains.includes("work") ? rows("assignments") : [],
+          profiles: domains.includes("actorProfiles")
+            ? rows("actor_profiles")
+            : [],
           notes: domains.includes("work") ? rows("notes") : [],
           lessons: domains.some((d) => ["lessons", "booking"].includes(d))
             ? rows("lesson_list_rows")

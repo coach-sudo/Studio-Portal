@@ -1,0 +1,46 @@
+.student-work-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.student-work-tools > nav {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.student-work-tools > .portal-practice-progress {
+  display: grid;
+  grid-template-columns: auto minmax(3rem, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  width: min(100%, 18rem);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.student-work-tools .portal-practice-progress span {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.student-work-tools .portal-practice-progress p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.student-work-tools .portal-practice-progress progress {
+  width: 100%;
+  height: 0.5rem;
+  accent-color: var(--brand-text);
+}
+
+@media (max-width: 600px) {
+  .student-work-tools > .portal-practice-progress {
+    width: 100%;
+    padding-block: var(--space-2);
+    border-block: 1px solid var(--line);
+  }
+}

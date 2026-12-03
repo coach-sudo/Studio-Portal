@@ -20,11 +20,11 @@ const renderRoute = (path: string) =>
 const routes = [
   ["31 coach home", "/coach", /^Today$/i],
   ["32 today follow-up queue", "/coach/today", /Notes due within 48 hours/i],
-  ["33 booking administration", "/coach/bookings", /^Bookings$/i],
+  ["33 booking administration", "/coach/bookings", /^Scheduling$/i],
   [
     "34 legacy lesson route joins booking calendar",
     "/coach/lessons",
-    /^Bookings$/i,
+    /^Scheduling$/i,
   ],
   ["35 legacy notes route joins Today", "/coach/notes", /^Today$/i],
   ["36 global materials", "/coach/materials", /^Materials$/i],

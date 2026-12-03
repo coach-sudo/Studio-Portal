@@ -124,7 +124,7 @@ describe("database contracts", () => {
     );
     expect(studentWorkspace).toContain("Send new portal invite");
     expect(loginPage).toContain(
-      "Google sign-in is available only to the studio coach account",
+      "Sign in with your studio Google account or your portal password.",
     );
     expect(loginPage).toContain('className="google-mark"');
     expect(fs.readFileSync("src/app-system.css", "utf8")).toContain(

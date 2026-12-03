@@ -1,0 +1,35 @@
+.student-schedule-page .schedule-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  color: var(--muted);
+}
+
+.schedule-overview p {
+  margin: 0;
+}
+
+.schedule-overview a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-md);
+}
+
+.student-schedule-page .student-bookings > article {
+  border-radius: 0;
+  border-width: 0 0 1px;
+  border-color: var(--line);
+  background: transparent;
+  padding-inline: 0;
+}
+
+.student-schedule-page .student-bookings > article:first-child {
+  border-top-width: 1px;
+}
+
+.student-schedule-page .student-bookings > article > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   CalendarDays,
   CheckSquare,
   CircleDollarSign,
@@ -77,7 +78,7 @@ function LiveOverview({
     <div className="record-overview">
       <div className="record-main">
         <Section title="What matters now" marked>
-          <div className="focus-grid">
+          <div className="workspace-focus-list">
             <RecordCard
               icon={CalendarDays}
               label="Next lesson"
@@ -253,7 +254,7 @@ function DemoOverview({
     <div className="record-overview">
       <div className="record-main">
         <Section title="What matters now" marked>
-          <div className="focus-grid">
+          <div className="workspace-focus-list">
             <RecordCard
               icon={CalendarDays}
               label="Next lesson"
@@ -372,11 +373,14 @@ function RecordCard({
   link: string;
 }) {
   return (
-    <Link className="record-card" to={link}>
-      <Icon />
-      <span>{label}</span>
-      <strong>{value}</strong>
-      {detail && <small>{detail}</small>}
+    <Link className="workspace-focus-row" to={link}>
+      <Icon aria-hidden="true" />
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        {detail && <small>{detail}</small>}
+      </div>
+      <ArrowRight aria-hidden="true" />
     </Link>
   );
 }

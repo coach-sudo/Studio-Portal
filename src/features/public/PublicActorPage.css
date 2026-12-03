@@ -78,29 +78,10 @@
   align-items: center;
   gap: 60px;
 }
-.actor-monogram {
-  aspect-ratio: 3/4;
-  display: grid;
-  place-items: center;
-  background: var(--forest);
-  color: var(--on-forest);
-  font:
-    600 70px Oswald,
-    sans-serif;
-}
 .actor-public h1 {
   margin: 0;
   font-size: clamp(48px, 8vw, 90px);
   letter-spacing: -0.055em;
-}
-.actor-public-hero-sparse {
-  min-height: 340px !important;
-  grid-template-columns: 180px 1fr !important;
-  gap: 38px !important;
-}
-.actor-public-hero-sparse .actor-monogram {
-  max-width: 180px;
-  font-size: 48px;
 }
 .actor-public article p {
   max-width: 530px;
@@ -139,28 +120,11 @@
   color: var(--muted);
 }
 @media (max-width: 768px) {
-  .actor-public-hero-sparse {
-    grid-template-columns: 1fr !important;
-    gap: 20px !important;
-    padding-top: 30px !important;
-  }
-}
-@media (max-width: 768px) {
-  .actor-public-hero-sparse .actor-monogram {
-    max-width: 140px;
-  }
-}
-@media (max-width: 768px) {
   .actor-public > article {
     min-height: auto;
     padding: 45px 0;
     grid-template-columns: 1fr;
     gap: 28px;
-  }
-}
-@media (max-width: 768px) {
-  .actor-monogram {
-    max-width: 270px;
   }
 }
 @media (max-width: 768px) {
@@ -321,12 +285,6 @@
   grid-template-columns: minmax(300px, 460px) minmax(0, 1fr) !important;
   gap: clamp(50px, 8vw, 120px) !important;
   padding: 80px 0 105px;
-}
-.actor-public-hero.actor-public-hero-sparse {
-  min-height: 340px !important;
-  grid-template-columns: 180px minmax(0, 1fr) !important;
-  gap: 38px !important;
-  padding: 45px 0;
 }
 .actor-public-hero:after {
   content: "";
@@ -512,14 +470,6 @@
   }
 }
 @media (max-width: 760px) {
-  .actor-public-hero.actor-public-hero-sparse {
-    min-height: 0 !important;
-    grid-template-columns: 1fr !important;
-    gap: 20px !important;
-    padding: 30px 0 44px;
-  }
-}
-@media (max-width: 760px) {
   .actor-public-hero:after {
     display: none;
   }
@@ -609,9 +559,7 @@
 }
 /* Match the preview container, including when a desktop user selects mobile. */
 @container (max-width: 600px) {
-  .actor-public.actor-render-preview .actor-public-hero,
-  .actor-public.actor-render-preview
-    .actor-public-hero.actor-public-hero-sparse {
+  .actor-public.actor-render-preview .actor-public-hero {
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 1.5rem !important;
     min-width: 0;
@@ -756,4 +704,15 @@
     box-shadow: 12px 12px 0
       color-mix(in srgb, var(--actor-accent, var(--gold)), transparent 12%);
   }
+}
+
+/* A missing or revoked image leaves the performer’s own editorial introduction. */
+.actor-public > .actor-public-hero:not(:has(> .actor-headshot)) {
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-height: auto !important;
+  padding-block: clamp(2rem, 7vw, 5rem);
+}
+
+.actor-public > .actor-public-hero:not(:has(> .actor-headshot))::after {
+  content: none;
 }

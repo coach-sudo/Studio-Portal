@@ -1,3 +1,4 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { CoachBillingContact } from "../finance/CoachBillingContact";
 import { CoachBillingSummary } from "../finance/CoachBillingSummary";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -851,40 +852,16 @@ export function Account({
     }
   };
   return (
-    <div className="two-section-grid">
-      <div className="coach-account-billing">
-        <CoachBillingSummary
-          data={data}
-          studentId={student.id}
-          isDemo={isDemo}
-        />
-        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
-        <Link
-          className="button-link"
-          to={`/coach/students/${student.id}/payments`}
-        >
-          Open billing, invoices and payment history
-        </Link>
-      </div>
-      <StudentCommunication
-        data={data}
-        studentId={student.id}
-        isDemo={isDemo}
-      />
+    <div className="student-account-layout">
       <Section title="Access & visibility" marked>
         <div className="settings-list">
-          <div className="profile-identity-card">
-            <span>
-              {student.profilePhotoUrl ? (
-                <img src={student.profilePhotoUrl} alt="" />
-              ) : (
-                student.fullName
-                  .split(" ")
-                  .map((part) => part[0])
-                  .join("")
-                  .slice(0, 2)
-              )}
-            </span>
+          <div className="account-photo-setting">
+            {student.profilePhotoUrl && (
+              <ContextPhoto
+                src={student.profilePhotoUrl}
+                position={student.profilePhotoPosition}
+              />
+            )}
             <div>
               <strong>Portal profile photo</strong>
               <small>
@@ -952,6 +929,25 @@ export function Account({
         student={student}
         busy={settingCredentials}
         onInvite={onInvite}
+        isDemo={isDemo}
+      />
+      <div className="coach-account-billing">
+        <CoachBillingSummary
+          data={data}
+          studentId={student.id}
+          isDemo={isDemo}
+        />
+        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
+        <Link
+          className="button-link"
+          to={`/coach/students/${student.id}/payments`}
+        >
+          Open billing, invoices and payment history
+        </Link>
+      </div>
+      <StudentCommunication
+        data={data}
+        studentId={student.id}
         isDemo={isDemo}
       />
       {student.specialPricingEnabled && (

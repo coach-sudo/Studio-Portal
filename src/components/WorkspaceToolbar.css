@@ -1,0 +1,124 @@
+.workspace-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding: var(--space-1) clamp(16px, 3.4vw, 48px);
+  border-block-end: 1px solid var(--app-border);
+  color: var(--ink);
+  background: var(--app-canvas);
+}
+
+.workspace-toolbar-brand {
+  display: none;
+}
+
+.workspace-toolbar-search {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  margin-inline-end: auto;
+}
+
+.workspace-toolbar-search:hover {
+  border-color: var(--app-border);
+  background: var(--app-surface);
+}
+
+.workspace-toolbar-search kbd {
+  margin-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+
+.workspace-toolbar-context {
+  min-width: 0;
+  max-width: 19rem;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  overflow-wrap: anywhere;
+}
+
+.workspace-toolbar-context label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-toolbar-context select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+}
+
+.workspace-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+}
+
+.workspace-toolbar-actions > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.workspace-toolbar .activity-center {
+  position: relative;
+  inset: auto;
+}
+
+.workspace-toolbar .activity-bell {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .workspace-toolbar {
+    flex-wrap: wrap;
+    gap: 0 var(--space-1);
+    padding-inline: max(var(--space-2), env(safe-area-inset-left))
+      max(var(--space-2), env(safe-area-inset-right));
+  }
+
+  .workspace-toolbar-brand {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 1.15rem / 1.15 var(--font-heading);
+  }
+
+  .workspace-toolbar-search {
+    justify-content: center;
+    margin: 0;
+  }
+
+  .workspace-toolbar-search :is(span, kbd),
+  .workspace-toolbar-actions > a > span {
+    display: none;
+  }
+
+  .workspace-toolbar-context {
+    order: 1;
+    width: 100%;
+    max-width: none;
+    margin-block-start: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+}

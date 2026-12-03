@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { workSectionSearch } from "../../hooks/useWorkView";
 import {
   usePortalContexts,
@@ -5,15 +6,10 @@ import {
 } from "../../data/portalContext";
 import { isDemoMode, isSupabaseConfigured } from "../../lib/supabase";
 import "../../styles/appearance.css";
-import {
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-  ShieldCheck,
-  Search,
-} from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import {
+  Link,
   Navigate,
   NavLink,
   Route,
@@ -25,9 +21,10 @@ import {
 import { portalNavigation } from "../../app/portalNavigation";
 import { RecordRoute, RecordUnavailable } from "../../components/RecordRoute";
 import { WorkspaceSearch } from "../../components/WorkspaceSearch";
+import { WorkspaceToolbar } from "../../components/WorkspaceToolbar";
 import { WorkspaceScrollRestoration } from "../../hooks/useWorkspaceLocation";
 import { useStudioStore, scopeStudioSnapshot } from "../../state/StudioStore";
-import { Dialog } from "../../components/Primitives";
+import { Dialog, PageSkeleton } from "../../components/Primitives";
 import { ActivityCenter } from "../../components/ActivityCenter";
 import { DailyPopup } from "../../components/DailyPopup";
 import "../../components/IdentityActions.css";
@@ -101,10 +98,12 @@ export function StudentPortal({
     [contextPage, setContextPage] = useState(1);
   const demo = !isSupabaseConfigured && isDemoMode;
   const requested = params.get("student") || undefined;
+  const invalidRequest =
+    !demo && !!requested && !z.uuid().safeParse(requested).success;
   const authorized = usePortalContexts(
     requested || previous.current,
     contextPage,
-    !demo,
+    !demo && !invalidRequest,
   );
   const demoIdentity = scopeStudioSnapshot(
       store.snapshot,
@@ -172,19 +171,29 @@ export function StudentPortal({
     authorized.isFetching,
     authorized.identity,
   ]);
-  if (
-    !demo &&
-    (authorized.isFetching || authorized.isPending) &&
-    validated.current !== `${authorized.identity}:${selected}` &&
-    !authorized.isError
-  )
-    return (
-      <div className="loading" role="status">
-        Checking student access…
-      </div>
-    );
-  if (authorized.isError || !selected || !permitted)
-    return <RecordUnavailable fallback="/portal" />;
+  if (invalidRequest) return <RecordUnavailable fallback="/portal" />;
+  if (!demo) {
+    const checkingAccess =
+      !authorized.identity ||
+      authorized.isPending ||
+      (authorized.isFetching &&
+        (!permitted ||
+          validated.current !== `${authorized.identity}:${selected}`));
+
+    if (checkingAccess)
+      return <PageSkeleton label="Checking student access…" />;
+    if (authorized.isError)
+      return (
+        <main className="public-empty">
+          <h1>Student access could not load</h1>
+          <button type="button" onClick={() => void authorized.refetch()}>
+            Try again
+          </button>
+        </main>
+      );
+  }
+
+  if (!selected || !permitted) return <RecordUnavailable fallback="/portal" />;
   return (
     <>
       <PortalWorkspace
@@ -225,17 +234,14 @@ function PortalWorkspace({
   access?: PortalContext;
 }) {
   const location = useLocation();
-  const homeParams = new URLSearchParams(location.search);
-  const multiLearnerHome =
-    role === "guardian" &&
-    contexts.length > 1 &&
-    (homeParams.get("household") === "all" || !homeParams.has("student")) &&
-    /^\/portal\/?$/.test(location.pathname);
+  const portalHome = /^\/portal\/?$/.test(location.pathname);
   const {
     data: routeData,
     isLoading,
     isDemo,
     error,
+    isFetching,
+    refetch,
   } = useStudioRoute(role, studentId, portalDomains(location.pathname));
   const data =
     routeData && routeData.students.some((s) => s.id === studentId)
@@ -289,9 +295,23 @@ function PortalWorkspace({
       delete document.documentElement.dataset.portalTheme;
     };
   }, [portalAppearance]);
-  if (error) return <RecordUnavailable fallback="/portal" />;
-  if (isLoading || !data)
-    return <div className="loading">Preparing your workspace…</div>;
+  if (error)
+    return (
+      <main className="public-empty">
+        <h1>Student workspace could not load</h1>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+        >
+          Try again
+        </button>
+        <Link to={portalPath("")}>Back to home</Link>
+      </main>
+    );
+  if (isLoading || (isFetching && !data))
+    return <PageSkeleton label="Preparing your workspace…" />;
+  if (!data) return <RecordUnavailable fallback="/portal" />;
   const person = data.students[0];
   const linkedAccess =
     role === "guardian"
@@ -424,59 +444,45 @@ function PortalWorkspace({
       </aside>
       <main id="portal-main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
-        <div className="workspace-student-context">
-          {role === "guardian" && contexts.length > 1 && !multiLearnerHome && (
-            <label>
-              Student
-              <select
-                value={studentId}
-                onChange={(e) => {
-                  navigatePortal(
-                    "/portal?student=" + encodeURIComponent(e.target.value),
-                  );
-                }}
-              >
-                {contexts.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.preferredName || s.fullName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button
-            onClick={(event) => {
-              event.currentTarget.focus();
-              setSearchOpen(true);
-            }}
-            aria-label="Search portal"
-          >
-            <Search aria-hidden="true" />
-            Search
-          </button>
-        </div>
+        <WorkspaceToolbar
+          studioName={data.settings.studioName}
+          searchLabel="Search portal"
+          onSearch={() => setSearchOpen(true)}
+          context={
+            role === "guardian" &&
+            !portalHome &&
+            (contexts.length > 1 ? (
+              <label>
+                Student
+                <select
+                  value={studentId}
+                  onChange={(event) =>
+                    navigatePortal(
+                      "/portal?student=" +
+                        encodeURIComponent(event.target.value),
+                    )
+                  }
+                >
+                  {contexts.map((learner) => (
+                    <option key={learner.id} value={learner.id}>
+                      {learner.preferredName || learner.fullName}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <span>{studentDisplayName}’s workspace</span>
+            ))
+          }
+        >
+          <ActivityCenter data={data} audience={role} studentId={studentId} />
+        </WorkspaceToolbar>
         {isDemo && (
           <div className="demo-banner">
             <ShieldCheck />
             Practice, profile, and studio-work changes are saved on this device.
             Live charges remain in preview until Stripe is connected.
           </div>
-        )}
-        {role === "guardian" && !multiLearnerHome && (
-          <section
-            className="guardian-context guardian-context-shell"
-            aria-label="Household context"
-          >
-            <div>
-              <small>You’re viewing</small>
-              <strong>{studentDisplayName}’s workspace</strong>
-            </div>
-            <span>
-              {linkedAccess?.relationshipLabel ||
-                linkedAccess?.relationshipType?.replaceAll("_", " ") ||
-                "Household access"}
-            </span>
-          </section>
         )}
         <Suspense
           fallback={
@@ -663,7 +669,6 @@ function PortalWorkspace({
           </Routes>
         </Suspense>
       </main>
-      <ActivityCenter data={data} audience={role} studentId={studentId} />
       <DailyPopup
         popup={data.settings.dailyPopup}
         studioId={data.studioId}

@@ -97,6 +97,29 @@ for (const variant of variants) {
       await expect(
         page.getByRole("dialog").getByText("Unrelated note"),
       ).toHaveCount(0);
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .locator(".form-actions")
+        .getByRole("button", { name: "Close", exact: true })
+        .click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page).not.toHaveURL(/\bnote=/);
+      const lesson = page
+        .locator(".lesson-note-index button")
+        .filter({ hasText: "Candidate scene study" });
+      for (const dismiss of [
+        () => dialog.locator("header > button[aria-label=Close]").click(),
+        () => page.keyboard.press("Escape"),
+        () =>
+          page.locator(".dialog-backdrop").click({ position: { x: 4, y: 4 } }),
+      ]) {
+        await lesson.click();
+        await expect(dialog.getByText("Exact note record")).toBeVisible();
+        await dismiss();
+        await expect(dialog).toHaveCount(0);
+        await expect(lesson).toBeFocused();
+        await expect(page.locator("body")).not.toHaveCSS("overflow", "hidden");
+      }
       return;
     }
     await target.click();
