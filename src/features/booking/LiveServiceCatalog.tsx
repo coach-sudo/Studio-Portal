@@ -23,9 +23,11 @@ export function LiveServiceCatalog({
   return (
     <>
       <section className="booking-hero booking-catalog-intro">
-        <span className="eyebrow">{studio.bookingCopy.eyebrow}</span>
+        {studio.bookingCopy.eyebrow && (
+          <span className="eyebrow">{studio.bookingCopy.eyebrow}</span>
+        )}
         <h1>{studio.bookingCopy.headline}</h1>
-        <p>{studio.bookingCopy.intro}</p>
+        {studio.bookingCopy.intro && <p>{studio.bookingCopy.intro}</p>}
         {studio.bookingPage.showCoachName && studio.coachName && (
           <p className="booking-coach">Coaching with {studio.coachName}</p>
         )}

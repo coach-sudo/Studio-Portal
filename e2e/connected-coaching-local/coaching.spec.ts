@@ -887,7 +887,7 @@ test("whole-lesson payment selection stays readable across layouts and themes", 
       await page.goto("/portal/bookings?student=student-maya");
       await expect(
         page.getByText(
-          "Your coach has scheduled 6 confirmed upcoming lessons.",
+          "6 confirmed upcoming lessons · 6 scheduled by your coach",
         ),
       ).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute(
@@ -1549,4 +1549,28 @@ test("Coach account tools do not repeat a studio portrait across workspaces", as
     .fill("Maya");
   await page.getByRole("button", { name: /Maya.+Open/ }).click();
   await expect(page).toHaveURL(/\/students\/student-maya/);
+});
+
+test("public booking still opens when an older studio has no booking presentation settings", async ({
+  page,
+}) => {
+  await page.route("**/api/v2/public/booking/services", (route) =>
+    route.fulfill({
+      json: {
+        studio: { name: "Synthetic Studio", branding: {} },
+        services: [],
+        offerings: [],
+      },
+    }),
+  );
+  await page.goto("/book");
+  await expect(
+    page.getByRole("heading", { name: "Book a lesson", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Choose your session", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("No sessions are available to book right now."),
+  ).toBeVisible();
 });

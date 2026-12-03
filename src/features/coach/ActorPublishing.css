@@ -119,11 +119,14 @@
   min-height: 44px;
   align-items: center;
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .actor-publishing-list > li {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.65rem;
   }
+}
+
+@media (max-width: 760px) {
   .actor-publishing-more > div {
     inset-inline: 0 auto;
   }
