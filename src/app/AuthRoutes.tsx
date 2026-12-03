@@ -155,7 +155,8 @@ export function AuthGate({
     if (!isSupabaseConfigured || !client) return;
     let active = true;
     let revision = 0;
-    let deferred: ReturnType<typeof setTimeout> | undefined;
+    const scheduler = new MessageChannel();
+    let pending: { session: Session; revision: number } | undefined;
     const check = async (session: Session | null, current: number) => {
       const update = (next: typeof state) => {
         if (active && current === revision) setState(next);
@@ -201,21 +202,27 @@ export function AuthGate({
     const unavailable = (current: number) => {
       if (active && current === revision) setState("unavailable");
     };
+    scheduler.port1.onmessage = () => {
+      const next = pending;
+      pending = undefined;
+      if (active && next?.revision === revision)
+        void check(next.session, next.revision).catch(() =>
+          unavailable(next.revision),
+        );
+    };
     const initial = revision;
     const { data } = client.auth.onAuthStateChange((event, session) => {
       if (event === "INITIAL_SESSION") return;
       const current = ++revision;
-      clearTimeout(deferred);
       if (!session) {
+        pending = undefined;
         setState("login");
         return;
       }
       // The auth callback runs under Supabase's session lock. PostgREST also
       // needs that lock to obtain its token. Check access after it is released.
-      deferred = setTimeout(
-        () => void check(session, current).catch(() => unavailable(current)),
-        0,
-      );
+      pending = { session, revision: current };
+      scheduler.port2.postMessage(null);
     });
     void client.auth
       .getSession()
@@ -226,7 +233,8 @@ export function AuthGate({
       .catch(() => unavailable(initial));
     return () => {
       active = false;
-      clearTimeout(deferred);
+      scheduler.port1.close();
+      scheduler.port2.close();
       data.subscription.unsubscribe();
     };
   }, [role, retry]);

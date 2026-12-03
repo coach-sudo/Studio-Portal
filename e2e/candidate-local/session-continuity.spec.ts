@@ -31,6 +31,8 @@ test("same-origin user-agent reload, tab switches and refresh preserve the exact
   if (cdp) expect(await page.evaluate(() => navigator.userAgent)).toBe(mobile);
   await cdp?.send("Network.setUserAgentOverride", { userAgent: desktop });
   await page.setViewportSize({ width: 1366, height: 820 });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
   await page.evaluate(() => {
     const key = "sb-127-auth-token";
     const session = JSON.parse(localStorage.getItem(key)!);
@@ -42,6 +44,12 @@ test("same-origin user-agent reload, tab switches and refresh preserve the exact
   );
   await page.reload();
   expect((await refresh).ok()).toBe(true);
+  await expect(
+    page
+      .getByRole("status", { name: "Opening the studio…" })
+      .or(page.getByRole("heading", { name: "Coach notes" })),
+  ).toBeVisible();
+  await page.clock.resume();
   await verify();
   await cdp?.send("Network.setUserAgentOverride", { userAgent: mobile });
   await page.setViewportSize({ width: 844, height: 390 });
