@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { StudentPortal } from "./StudentPortal";
@@ -7,6 +7,9 @@ import { StudentPortal } from "./StudentPortal";
 const fixture = vi.hoisted(() => ({
   id: "ae100000-0000-4000-8000-000000000001",
   request: vi.fn(),
+  route: vi.fn(
+    () => ({ data: undefined, isLoading: true }) as Record<string, unknown>,
+  ),
 }));
 
 vi.mock("../../data/portalContext", () => ({
@@ -17,7 +20,7 @@ vi.mock("../../lib/supabase", () => ({
   isSupabaseConfigured: true,
 }));
 vi.mock("../../hooks/useStudio", () => ({
-  useStudioRoute: () => ({ data: undefined, isLoading: true }),
+  useStudioRoute: fixture.route,
 }));
 vi.mock("../../state/StudioStore", async (importOriginal) => {
   const { demoSnapshot } = await import("../../data/demo");
@@ -79,5 +82,34 @@ describe("learner URL resolution", () => {
     expect(
       screen.getByRole("heading", { name: "Record unavailable" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("direct Materials workspace", () => {
+  it("shows a loading state during an authorized cold request", () => {
+    fixture.request.mockReturnValue({
+      identity: "synthetic-user",
+      data: { items: [], selected: { id: fixture.id } },
+    });
+    fixture.route.mockReturnValueOnce({ isLoading: true, isFetching: true });
+    openPortal("/portal/materials?student=" + fixture.id);
+    expect(
+      screen.getByRole("status", { name: "Preparing your workspace…" }),
+    ).toBeInTheDocument();
+  });
+
+  it("retries the failed workspace request without refreshing the page", () => {
+    const refetch = vi.fn();
+    fixture.request.mockReturnValue({
+      identity: "synthetic-user",
+      data: { items: [], selected: { id: fixture.id } },
+    });
+    fixture.route.mockReturnValueOnce({
+      error: new Error("Synthetic unavailable"),
+      refetch,
+    });
+    openPortal("/portal/materials?student=" + fixture.id);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(refetch).toHaveBeenCalledOnce();
   });
 });

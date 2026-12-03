@@ -146,3 +146,9 @@ Coach dashboard composition follows the approved v3.1 desktop, tablet and phone 
 Local browser captures render the real application with isolated synthetic data. Any intercepted response is identified in the comparison. Hosted checks exercise protected staging and the existing synthetic identities. Device emulation and physical Android Chrome or iOS Safari are distinct evidence. Renew device review for the mobile toolbar and notification overlay, household selection and the reflowed Library and Actor entry. Earlier unchanged keyboard editor behavior keeps its prior acceptance, subject to regression checks.
 
 The integrated candidate remains subject to renewed owner visual acceptance and the open staged fixtures and device evidence. The two missing staging Finance functions are an environment limitation. The application continues to use the existing contracts, and this visual branch carries no schema change.
+
+### Final responsive acceptance
+
+The Coach learner header now reserves its narrow portrait track only while a contextual image is rendered. The mobile identity and status share the remaining space and record actions wrap separately. Profile tabs stay horizontally scrollable and keyboard reachable. The focused synthetic browser cases cover short, long, multi-word and hyphenated names, a long email, and successful, unavailable and omitted portraits at 320, 360, 375, 390, 412, 768 and 1440 CSS px. The Morgan presentation fixture reproduces the old 52 px identity track.
+
+Direct learner Materials distinguishes loading, a completed unavailable result and a retryable workspace query error. Default access responses no longer invalidate the record that is about to resolve. The original review archive remains the reference for unaffected compositions.

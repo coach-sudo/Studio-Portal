@@ -185,11 +185,72 @@
   }
 
   .student-record-identity {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px var(--space-3);
+    margin-block-start: var(--space-2);
+    align-items: start;
   }
 
-  .student-record-identity > div {
-    flex-basis: 65%;
+  .student-record-identity:has(> .student-record-photo) {
+    grid-template-columns: 44px minmax(0, 1fr);
+  }
+
+  .student-record-photo {
+    width: 44px;
+    grid-row: 1 / span 2;
+  }
+
+  .student-record-identity:has(> .student-record-photo) > :is(div, .status) {
+    grid-column: 2;
+  }
+
+  .student-record-identity > .status {
+    justify-self: start;
+  }
+
+  .student-record-header .back-button {
+    min-height: 44px;
+  }
+
+  .student-record-header .record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block-start: var(--space-3);
+  }
+
+  .student-record-header .record-actions > :is(button, a, details) {
+    width: auto;
+    min-width: 0;
+  }
+
+  .student-record-header .record-actions > .primary {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+
+  .student-record-header .record-add-menu > summary {
+    min-height: 44px;
+  }
+
+  .student-record-page > .record-tabs {
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .student-record-page > .record-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .student-record-page > .record-tabs > a {
+    flex: 0 0 auto;
+    min-height: 44px;
+    scroll-margin-inline: var(--space-2);
+  }
+
+  .student-record-page > .record-tabs > a:focus-visible {
+    outline-offset: -3px;
   }
 }
 

@@ -240,6 +240,8 @@ function PortalWorkspace({
     isLoading,
     isDemo,
     error,
+    isFetching,
+    refetch,
   } = useStudioRoute(role, studentId, portalDomains(location.pathname));
   const data =
     routeData && routeData.students.some((s) => s.id === studentId)
@@ -297,11 +299,19 @@ function PortalWorkspace({
     return (
       <main className="public-empty">
         <h1>Student workspace could not load</h1>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={isFetching}
+        >
+          Try again
+        </button>
         <Link to={portalPath("")}>Back to home</Link>
       </main>
     );
-  if (isLoading || !data)
-    return <div className="loading">Preparing your workspace…</div>;
+  if (isLoading || (isFetching && !data))
+    return <PageSkeleton label="Preparing your workspace…" />;
+  if (!data) return <RecordUnavailable fallback="/portal" />;
   const person = data.students[0];
   const linkedAccess =
     role === "guardian"
