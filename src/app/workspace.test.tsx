@@ -174,27 +174,29 @@ describe("connected workspace", () => {
     );
     const user = userEvent.setup();
     show(`/portal?student=${first.id}`, true);
-    const selector = await screen.findByRole("combobox", { name: "Student" });
-    await user.selectOptions(selector, second.id);
+    const choices = await screen.findByRole("navigation", {
+      name: "Household learners",
+    });
+    const firstName = first.preferredName || first.fullName;
+    const secondName = second.preferredName || second.fullName;
+    await user.click(within(choices).getByRole("link", { name: secondName }));
     await waitFor(() =>
       expect(screen.getByTestId("url")).toHaveTextContent(
         `student=${second.id}`,
       ),
     );
-    expect(
-      screen.getByRole("region", { name: "Household context" }),
-    ).toHaveTextContent(second.preferredName || second.fullName);
+    const learnerLink = (name: string) =>
+      within(
+        screen.getByRole("navigation", { name: "Household learners" }),
+      ).getByRole("link", { name });
+    expect(learnerLink(secondName)).toHaveAttribute("aria-current", "page");
     await user.click(screen.getByRole("button", { name: "Browser Back" }));
     await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Student" })).toHaveValue(
-        first.id,
-      ),
+      expect(learnerLink(firstName)).toHaveAttribute("aria-current", "page"),
     );
     await user.click(screen.getByRole("button", { name: "Browser Forward" }));
     await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Student" })).toHaveValue(
-        second.id,
-      ),
+      expect(learnerLink(secondName)).toHaveAttribute("aria-current", "page"),
     );
   });
   it("does not substitute a child for an unauthorized URL context", async () => {
