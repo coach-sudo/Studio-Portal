@@ -3,6 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { isDemoMode, isSupabaseConfigured, supabase } from "../lib/supabase";
 import { useQueryClient } from "@tanstack/react-query";
 import { ensureQueryIdentityIsolation } from "../data/queryIdentity";
+import type { Session } from "@supabase/supabase-js";
 
 const StudentPortal = lazy(() =>
   import("../features/student/StudentPortal").then((module) => ({
@@ -145,19 +146,22 @@ export function AuthGate({
     if (supabase) ensureQueryIdentityIsolation(queryClient, supabase.auth);
   }, [queryClient]);
   const [state, setState] = useState<
-    "checking" | "allowed" | "login" | "role_home"
+    "checking" | "allowed" | "login" | "role_home" | "unavailable"
   >(isSupabaseConfigured ? "checking" : isDemoMode ? "allowed" : "login");
+  const [retry, setRetry] = useState(0);
   const location = useLocation();
   useEffect(() => {
     const client = supabase;
     if (!isSupabaseConfigured || !client) return;
     let active = true;
-    const check = async () => {
-      const {
-        data: { session },
-      } = await client.auth.getSession();
+    let revision = 0;
+    let deferred: ReturnType<typeof setTimeout> | undefined;
+    const check = async (session: Session | null, current: number) => {
+      const update = (next: typeof state) => {
+        if (active && current === revision) setState(next);
+      };
       if (!session) {
-        if (active) setState("login");
+        update("login");
         return;
       }
       if (role === "coach") {
@@ -166,8 +170,7 @@ export function AuthGate({
           .select("id")
           .eq("role", "coach")
           .limit(1);
-        if (active)
-          setState(!error && Boolean(data?.length) ? "allowed" : "role_home");
+        update(error ? "unavailable" : data?.length ? "allowed" : "role_home");
         return;
       }
       const [
@@ -187,30 +190,70 @@ export function AuthGate({
           .eq("portal_enabled", true)
           .limit(1),
       ]);
-      if (active)
-        setState(
-          (!ownedError && Boolean(owned?.length)) ||
-            (!relatedError && Boolean(related?.length))
-            ? "allowed"
+      update(
+        (!ownedError && owned?.length) || (!relatedError && related?.length)
+          ? "allowed"
+          : ownedError || relatedError
+            ? "unavailable"
             : "role_home",
-        );
+      );
     };
-    void check();
-    const { data } = client.auth.onAuthStateChange(() => void check());
+    const unavailable = (current: number) => {
+      if (active && current === revision) setState("unavailable");
+    };
+    const initial = revision;
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION") return;
+      const current = ++revision;
+      clearTimeout(deferred);
+      if (!session) {
+        setState("login");
+        return;
+      }
+      // The auth callback runs under Supabase's session lock. PostgREST also
+      // needs that lock to obtain its token. Check access after it is released.
+      deferred = setTimeout(
+        () => void check(session, current).catch(() => unavailable(current)),
+        0,
+      );
+    });
+    void client.auth
+      .getSession()
+      .then(({ data: { session }, error }) => {
+        if (error) return unavailable(initial);
+        if (active && initial === revision) return check(session, initial);
+      })
+      .catch(() => unavailable(initial));
     return () => {
       active = false;
+      clearTimeout(deferred);
       data.subscription.unsubscribe();
     };
-  }, [role]);
+  }, [role, retry]);
   if (state === "checking")
     return <div className="loading">Verifying secure access…</div>;
   if (state === "login")
     return (
       <Navigate
-        to={`/${role === "coach" ? "coach/login" : "login"}?returnTo=${encodeURIComponent(location.pathname + location.search)}`}
+        to={`/${role === "coach" ? "coach/login" : "login"}?returnTo=${encodeURIComponent(location.pathname + location.search + location.hash)}`}
         replace
       />
     );
   if (state === "role_home") return <Navigate to="/" replace />;
+  if (state === "unavailable")
+    return (
+      <div className="error-state">
+        <strong role="alert">Access could not be verified.</strong>
+        <button
+          type="button"
+          onClick={() => {
+            setState("checking");
+            setRetry((attempt) => attempt + 1);
+          }}
+        >
+          Retry access check
+        </button>
+      </div>
+    );
   return children;
 }

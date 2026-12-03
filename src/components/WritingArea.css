@@ -41,6 +41,11 @@ textarea.writing-area-long {
   white-space: pre-wrap;
 }
 
+/* Keep emphasis visible when the selected typeface has no italic face. */
+:is(.rich-editor-body, .published-note-body, .rich-note-body) :where(em, i) {
+  font-synthesis-style: auto;
+}
+
 .writing-rich .rich-toolbar button {
   min-height: 44px;
   min-width: 44px;

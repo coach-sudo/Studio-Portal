@@ -185,7 +185,7 @@ test("saving a working revision of a published note stays private until explicit
     });
     expect(command.payload.body).toContain(newBody);
     expect(command.payload.bodyHtml).toMatch(
-      /<(b|strong)>Approved revision text<\/(b|strong)>/,
+      /<strong><em>Approved revision text<\/em><\/strong>/,
     );
     expect(command.payload.bodyHtml).toContain("<h4>Practice plan</h4>");
     expect(command.payload.bodyHtml).toContain(
@@ -212,8 +212,12 @@ test("saving a working revision of a published note stays private until explicit
     .poll(() => page.evaluate(() => getSelection()?.toString().trim()))
     .toBe(newBody);
   await composer.getByRole("button", { name: "Bold", exact: true }).click();
+  await composer.getByRole("button", { name: "Italic", exact: true }).click();
+  await expect(editor.locator("strong em")).toHaveText(newBody);
   await editor.press("ControlOrMeta+End");
   await editor.press("Enter");
+  await composer.getByRole("button", { name: "Italic", exact: true }).click();
+  await composer.getByRole("button", { name: "Bold", exact: true }).click();
   await editor.evaluate((element) => {
     const content = new DataTransfer();
     content.setData("text/plain", "Practice plan\nRehearse\nReference notes");
@@ -243,6 +247,7 @@ test("saving a working revision of a published note stays private until explicit
     "Private draft recovered",
   );
   await expect(editor.locator("h4")).toHaveText("Practice plan");
+  await expect(editor.locator("strong em")).toHaveText(newBody);
   await expect(editor.locator('ol[start="4"] ul a u')).toHaveText(
     "Reference notes",
   );
@@ -263,4 +268,10 @@ test("saving a working revision of a published note stays private until explicit
   expect(publishCount).toBe(1);
   expect(publishedNote.body).toContain(newBody);
   expect(checkpoint).toBeNull();
+  await page.reload();
+  const published = page
+    .getByRole("dialog")
+    .locator(".rich-note-body strong em");
+  await expect(published).toHaveText(newBody);
+  await expect(published).toHaveCSS("font-style", "italic");
 });

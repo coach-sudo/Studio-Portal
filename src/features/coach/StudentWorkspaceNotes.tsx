@@ -1,7 +1,6 @@
 import { useUrlValue, useUrlNumber } from "../../hooks/useWorkspaceLocation";
 import DOMPurify from "dompurify";
 import { CalendarDays, Plus, Search, Trash2 } from "lucide-react";
-import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   Dialog,
@@ -90,7 +89,20 @@ export function Notes({
         updatedAt: exactNote.updatedAt,
         notes: [exactNote],
       }
-    : groups.find((group) => group.lessonId === selectedLessonId);
+    : selectedLessonId
+      ? groups.find((group) => group.lessonId === selectedLessonId)
+      : undefined;
+  const closeNotes = () => {
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete("note");
+        next.delete("lesson");
+        return next;
+      },
+      { replace: true },
+    );
+  };
   return (
     <Section
       title="Coach notes"
@@ -136,7 +148,16 @@ export function Notes({
           <button
             type="button"
             key={group.lessonId}
-            onClick={() => setSelectedLessonId(group.lessonId)}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              if (group.lessonId) setSelectedLessonId(group.lessonId);
+              else
+                setParams((current) => {
+                  const next = new URLSearchParams(current);
+                  next.set("note", group.notes[0].id);
+                  return next;
+                });
+            }}
           >
             <CalendarDays />
             <span>
@@ -191,17 +212,7 @@ export function Notes({
                 )
               : "General coaching note"
           }
-          onClose={() => {
-            setParams(
-              (current) => {
-                const next = new URLSearchParams(current);
-                next.delete("note");
-                next.delete("lesson");
-                return next;
-              },
-              { replace: true },
-            );
-          }}
+          onClose={closeNotes}
         >
           <div className="lesson-note-stack">
             {selected.notes.map((note) => (
@@ -239,7 +250,7 @@ export function Notes({
                     className="danger-button"
                     onClick={() => {
                       onDelete(note);
-                      setSelectedLessonId("");
+                      closeNotes();
                     }}
                   >
                     <Trash2 />
@@ -250,7 +261,7 @@ export function Notes({
             ))}
           </div>
           <div className="form-actions">
-            <button type="button" onClick={() => setSelectedLessonId("")}>
+            <button type="button" onClick={closeNotes}>
               Close
             </button>
           </div>

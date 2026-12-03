@@ -28,6 +28,22 @@ test("professional formatting stays semantic and follows the selection", async (
   await format("Heading 2").click();
   await expect(editor.locator("h2")).toHaveText("Listening and intention");
   await expect(format("Heading 2")).toHaveAttribute("aria-pressed", "true");
+  await editor.press("ControlOrMeta+a");
+  await format("Italic").click();
+  await expect(editor.locator("em")).toHaveText("Listening and intention");
+  await expect(editor.locator("em")).toHaveCSS("font-style", "italic");
+  await expect(editor.locator("em")).toHaveCSS("font-synthesis-style", "auto");
+  await format("Bold").click();
+  await expect(editor.locator("strong em, em strong")).toHaveText(
+    "Listening and intention",
+  );
+  await format("Undo").click();
+  await expect(editor.locator("strong")).toHaveCount(0);
+  await format("Redo").click();
+  await expect(editor.locator("strong em, em strong")).toHaveText(
+    "Listening and intention",
+  );
+  await editor.press("End");
   await editor.press("Enter");
   await format("Numbered list").click();
   await page.keyboard.insertText("Rehearse the first beat");

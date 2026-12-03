@@ -119,6 +119,24 @@
   min-height: 44px;
   align-items: center;
 }
+.workflow-dialog.actor-review-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.actor-review-content {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.actor-review-dialog .form-actions {
+  flex-wrap: wrap;
+  padding: 0.7rem 1rem;
+}
+.actor-review-dialog .form-actions > p {
+  flex-basis: 100%;
+  margin: 0;
+}
 @media (max-width: 900px) {
   .actor-publishing-list > li {
     grid-template-columns: minmax(0, 1fr);

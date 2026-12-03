@@ -31,15 +31,20 @@ export function ActorPagesView({
   const store = useStudioStore(),
     queryClient = useQueryClient(),
     [notice, setNotice] = useState(""),
+    [reviewError, setReviewError] = useState(""),
     [review, setReview] = useState<{
       profile: ActorProfile;
       status: ReviewIntent;
     }>(),
     [busy, setBusy] = useState(false);
+  const closeReview = () => {
+    setReview(undefined);
+    setReviewError("");
+  };
   const change = async (id: string, status: ReviewIntent, version: number) => {
     if (busy) return;
     setBusy(true);
-    const profile = data.actorProfiles.find((item) => item.id === id)!;
+    setReviewError("");
     try {
       if (isDemo)
         store.transact((draft) => {
@@ -50,8 +55,12 @@ export function ActorPagesView({
           } else if (status === "unpublish") {
             item.status = "changes_requested";
             item.draftStatus = "changes_requested";
+          } else if (status === "approved") {
+            if (item.status !== "published") item.status = "approved";
+            item.draftStatus = "approved";
           } else {
             item.status = status;
+            item.draftStatus = undefined;
           }
           item.version += 1;
           item.updatedAt = new Date().toISOString();
@@ -73,9 +82,9 @@ export function ActorPagesView({
             ? "Actor Page unpublished."
             : `Actor page marked ${status}.`,
       );
-      setReview(undefined);
+      closeReview();
     } catch (reason) {
-      setNotice(
+      setReviewError(
         reason instanceof Error
           ? reason.message
           : "Actor page could not be updated.",
@@ -84,6 +93,11 @@ export function ActorPagesView({
       setBusy(false);
     }
   };
+  const latestReviewProfile = review
+    ? data.actorProfiles.find((profile) => profile.id === review.profile.id)
+    : undefined;
+  const reviewIsStale =
+    !!review && latestReviewProfile?.version !== review.profile.version;
   return (
     <div className="actor-publishing">
       {notice && (
@@ -202,6 +216,7 @@ export function ActorPagesView({
       </Section>
       {review && (
         <Dialog
+          className="actor-review-dialog"
           title={
             review.status === "published"
               ? "Publish reviewed revision"
@@ -211,38 +226,44 @@ export function ActorPagesView({
                   ? "Request draft changes"
                   : "Unpublish Actor Page"
           }
-          onClose={() => !busy && setReview(undefined)}
+          onClose={() => !busy && closeReview()}
         >
-          <p>
-            {review.status === "published"
-              ? "The approved content and approved media below will replace the public revision."
-              : review.status === "approved"
-                ? "Approval records this draft version. Publication remains a separate action."
-                : review.status === "request_changes"
-                  ? "Return this draft to the actor. Any current public revision stays live."
-                  : "The public URL becomes unavailable. Revisions and authored content remain in history."}
-          </p>
-          <ActorProfilePreview
-            profile={review.profile}
-            materials={data.materials.filter(
-              (m) =>
-                m.studentId === review.profile.studentId &&
-                m.role === "actor_material",
-            )}
-            studioName={data.settings.studioName}
-            logoUrl={data.settings.branding.logoUrl}
-          />
+          <div className="actor-review-content">
+            <p>
+              {review.status === "published"
+                ? "The approved content and approved media below will replace the public revision."
+                : review.status === "approved"
+                  ? "Approval records this draft version. Publication remains a separate action."
+                  : review.status === "request_changes"
+                    ? "Return this draft to the actor. Any current public revision stays live."
+                    : "The public URL becomes unavailable. Revisions and authored content remain in history."}
+            </p>
+            <ActorProfilePreview
+              profile={review.profile}
+              materials={data.materials.filter(
+                (m) =>
+                  m.studentId === review.profile.studentId &&
+                  m.role === "actor_material",
+              )}
+              studioName={data.settings.studioName}
+              logoUrl={data.settings.branding.logoUrl}
+            />
+          </div>
           <div className="form-actions">
-            <button disabled={busy} onClick={() => setReview(undefined)}>
-              Cancel
+            {reviewError && <p role="alert">{reviewError}</p>}
+            {reviewIsStale && (
+              <p role="status">
+                This draft changed. Close and reopen the review to inspect the
+                latest revision.
+              </p>
+            )}
+            <button type="button" disabled={busy} onClick={closeReview}>
+              {reviewIsStale ? "Close review" : "Cancel"}
             </button>
             <button
+              type="button"
               className="primary"
-              disabled={
-                busy ||
-                data.actorProfiles.find((p) => p.id === review.profile.id)
-                  ?.version !== review.profile.version
-              }
+              disabled={busy || reviewIsStale}
               onClick={() =>
                 void change(
                   review.profile.id,

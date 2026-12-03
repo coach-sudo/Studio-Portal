@@ -365,7 +365,11 @@ export function Dialog({
   return (
     <div
       className={`dialog-backdrop ${presentation === "drawer" ? "drawer-backdrop" : ""}`}
-      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        onClose();
+      }}
     >
       <section
         ref={ref}
