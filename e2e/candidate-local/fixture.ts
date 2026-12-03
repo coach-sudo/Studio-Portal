@@ -387,6 +387,7 @@ export async function installFixture(
         access_token: jwt,
         refresh_token: "local-contract-refresh-renewed",
         expires_in: 3600,
+        expires_at: claims.exp,
         token_type: "bearer",
         user,
       });

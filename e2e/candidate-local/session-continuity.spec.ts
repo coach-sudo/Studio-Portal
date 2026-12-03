@@ -1,6 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { ids, installFixture } from "./fixture";
 
+test("a clock ahead of the server cannot trap access in a token refresh loop", async ({
+  page,
+  context,
+}) => {
+  await installFixture(context, "coach", { resumeSession: true });
+  const path = `/coach/students/${ids.student}/work?view=notes`;
+  await page.goto(path);
+  await expect(
+    page.getByRole("heading", { name: "Coach notes" }),
+  ).toBeVisible();
+  await page.clock.install({ time: new Date(Date.now() + 2 * 60 * 60 * 1000) });
+  const refresh = page.waitForResponse((response) =>
+    response.url().includes("/auth/v1/token?grant_type=refresh_token"),
+  );
+  await page.goto("/coach/today");
+  expect((await refresh).ok()).toBe(true);
+  await expect(
+    page.getByRole("heading", { name: "Today", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Verifying secure access…")).toHaveCount(0);
+});
+
 test("same-origin user-agent reload, tab switches and refresh preserve the exact coach route", async ({
   page,
   context,

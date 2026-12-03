@@ -212,7 +212,10 @@ export function AuthGate({
     };
     const initial = revision;
     const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (event === "INITIAL_SESSION") return;
+      // A role lookup may itself renew the token. Refreshing a session does
+      // not change its identity and must not restart that lookup.
+      if (!active || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED")
+        return;
       const current = ++revision;
       if (!session) {
         pending = undefined;
