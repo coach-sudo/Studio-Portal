@@ -163,9 +163,7 @@ export function ActorPage({
       )}
       <Section title="Actor page" marked>
         {profile ? (
-          <div
-            className={`actor-coach-preview${portrait ? " has-portrait" : ""}`}
-          >
+          <div className="actor-coach-preview">
             {portrait && <ContextPhoto src={portrait} />}
             <div>
               <h2>{profile.displayName}</h2>

@@ -1,3 +1,4 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { localSchedulingConflicts } from "../../domain/schedulingConflicts";
 import "../../styles/dashboards.css";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
@@ -423,14 +424,12 @@ export function TodayView({
       <div className="today-dashboard">
         <Section title="Up next" marked>
           {upNext ? (
-            <div
-              className={`today-hero${nextContext?.student.profilePhotoUrl ? " has-portrait" : ""}`}
-            >
+            <div className="today-hero">
               {nextContext?.student.profilePhotoUrl && (
-                <img
+                <ContextPhoto
                   className="dashboard-portrait"
                   src={nextContext.student.profilePhotoUrl}
-                  alt=""
+                  position={nextContext.student.profilePhotoPosition}
                 />
               )}
               <div className="today-hero-content">
