@@ -488,6 +488,13 @@
   padding: 0.35rem 0;
   background: transparent;
 }
+.training-practice .portal-row > svg {
+  width: min(24px, 100%);
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  justify-self: center;
+}
 .training-home .training-practice .portal-row > button {
   grid-column: 3;
   width: 44px;
@@ -962,4 +969,16 @@
   margin-block: 0;
   padding-block: 0;
   border-block-start: 1px solid var(--app-border);
+}
+
+@media (max-width: 375px) {
+  .dashboard-timeline > .dashboard-family-row {
+    grid-template-columns: var(--time-column) 0.56rem minmax(0, 1fr);
+  }
+
+  .dashboard-family-row > .button-link {
+    grid-column: 3;
+    justify-self: start;
+    margin-block-start: -0.25rem;
+  }
 }
