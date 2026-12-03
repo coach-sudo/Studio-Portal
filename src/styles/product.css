@@ -72,8 +72,10 @@ textarea {
   padding: 0 6px;
 }
 .shell-brand .wordmark {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-heading);
-  font-size: 28px;
+  font-size: clamp(1.2rem, 2vw, 1.6rem);
   font-weight: 400;
   letter-spacing: -0.04em;
   text-transform: none;
@@ -92,6 +94,10 @@ textarea {
 .student-shell > aside nav {
   margin-top: 32px;
   gap: 5px;
+}
+.sidebar nav a[aria-current="page"],
+.student-shell > aside nav a[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--gold);
 }
 .sidebar nav a,
 .student-shell > aside nav a {
@@ -208,14 +214,14 @@ textarea {
 }
 .page-header,
 .student-header {
-  min-height: 100px;
-  padding: 0 56px 24px 0;
+  min-height: 0;
+  padding: 0 0 var(--space-4);
   border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
   overflow: visible;
-  align-items: flex-start;
+  align-items: end;
 }
 .page-header::after,
 .student-header::after {
@@ -1300,6 +1306,7 @@ input[type="radio"] {
   .page-header,
   .student-header {
     flex-direction: column;
+    align-items: flex-start;
     gap: 16px;
     min-height: 0;
     padding-bottom: 12px;
@@ -1757,6 +1764,16 @@ input[type="radio"] {
     background-color var(--motion-fast),
     border-color var(--motion-fast);
 }
+/* Keep paired brand colors readable when the studio palette first loads. */
+:is(.sidebar, .student-shell > aside) button.session-button,
+.button-link.primary {
+  transition:
+    transform 120ms ease,
+    box-shadow 160ms ease;
+}
+.student-bookings > article {
+  transition-property: border-color, transform, box-shadow;
+}
 :is(.app-shell, .student-shell, .workflow-dialog) button[aria-busy="true"] {
   cursor: wait;
 }
@@ -1880,12 +1897,26 @@ input[type="radio"] {
 }
 
 .assignments-list > article.assignment-card {
-  padding-block: var(--space-4);
+  padding-block: var(--space-2) var(--space-4);
   scroll-margin-block-start: var(--space-6);
 }
-
-.assignment-card .assignment-lesson-link {
-  justify-self: start;
+.assignment-context-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--brand-text);
+}
+.detail-grid.appointment-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-3);
+}
+.appointment-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.connected-payments .payment-history-amount {
+  font-variant-numeric: tabular-nums;
 }
 
 .connected-payments .payment-header-actions {
@@ -1904,13 +1935,34 @@ input[type="radio"] {
   box-shadow: inset 3px 0 var(--gold, #b99551);
 }
 .studio-settings-workspace .settings-content > h2 {
-  padding-block: 0.65rem;
-  border-bottom: 1px solid var(--border);
-  letter-spacing: -0.025em;
+  margin: 0;
+  font: 600 var(--text-section) / var(--leading-heading) var(--font-heading);
+}
+.page-settings > .studio-settings-workspace {
+  margin-block-start: 0;
 }
 .studio-settings-workspace .settings-subnav {
   flex-wrap: wrap;
   overflow: visible;
+}
+.communications-sections > a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-underline-offset: 0.2em;
+}
+@media (min-width: 740px) and (max-width: 900px) {
+  .studio-settings-workspace > .settings-nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .studio-settings-workspace > .settings-nav button {
+    min-width: 0;
+    flex: 1 1 30%;
+  }
+  .studio-settings-workspace > .settings-mobile-selector {
+    display: none;
+  }
 }
 
 @media (min-width: 980px) {

@@ -74,7 +74,11 @@ test("@journey @a11y Studio Library uploads once, assigns repeatedly, and preser
     .locator(".resource-results article")
     .filter({ has: page.getByText(title, { exact: true }) });
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: "Assign", exact: true }).click();
+  await row.getByRole("button", { name: title, exact: true }).click();
+  await page
+    .locator(".materials-detail")
+    .getByRole("button", { name: "Assign resource", exact: true })
+    .click();
   const assign = page.getByRole("dialog", { name: "Assign resource" });
   await assign
     .getByRole("searchbox", { name: "Find students to assign" })

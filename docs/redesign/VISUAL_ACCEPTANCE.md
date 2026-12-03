@@ -96,3 +96,19 @@ The [protected Release B preview](https://6b0890145854f19a992fade6--coachd-stagi
 These application captures use synthetic fixtures. Compare the [desktop editor](evidence/c/professional-desktop.png), [tablet workspace](evidence/c/professional-tablet.png) and [expanded mobile editor](evidence/c/professional-mobile.png) with v3.1 pages 16–17. The desktop canvas has a separate lesson context column. The phone editor uses the available viewport and keeps the footer separate from the scrolling document. The current toolbar wraps the working controls into rows.
 
 Page 18 is represented by the [resource picker](evidence/c/resource-library-selection.png), [file selection](evidence/c/lesson-file-selection.png), [attachment retry](evidence/c/upload-attachment-retry.png), and [publication review](evidence/c/publication-review.png). Page 19's save states are represented by a [confirmed private draft](evidence/c/professional-saved.png) and an [interrupted save with recovery](evidence/c/professional-retry.png). The [Student journal](evidence/c/assignment-response.png) shows saved writing before explicit assignment completion, and the [Actor biography](evidence/c/actor-biography.png) shows the plain-text editing mode.
+
+## Lookbook fidelity pass
+
+Compare the [desktop](evidence/fidelity/materials-1440.png), [tablet](evidence/fidelity/materials-768.png), and [phone](evidence/fidelity/materials-390.png) Materials views with v3.1 references 07 and 08. They show the same selected resource at all three widths. The lookbook’s illustrated collection tiles and cover art remain illustrative. The app uses actual resource metadata, authorized actions, and file-type treatments. See the [previous desktop catalog](evidence/e/materials-desktop.png) for the earlier results-only layout.
+
+Compare Communications on [desktop](evidence/fidelity/communications-1440.png), [tablet](evidence/fidelity/communications-768.png), and [phone](evidence/fidelity/communications-390.png) with v3.1 references 06, 08, and 11. These are loopback captures with synthetic data and a demo banner. Check the hosted candidate for current Gmail status, the existing hold, and populated delivery rows. The v4 Actor previews and v3.1 professional editor captures remain the reference for their accepted layout and keyboard contracts.
+
+### Physical device acceptance
+
+Open the protected candidate from the PR and sign in with the existing synthetic accounts. Repeat on Android Chrome and iOS Safari. Record the actual device and browser separately from Chromium and WebKit automation.
+
+1. As Coach, search Materials, filter access, open a result, then return to the same search and filter. Open a Calendar appointment and its exact lesson. In Communications, find batching preferences and check the Gmail and hold indicators without saving.
+2. As Student, open the next lesson and exact assignment. Open the editor with the keyboard visible. Confirm the canvas and actions remain reachable. In Actor Builder, enter synthetic text, open Private preview, then return to edit and verify the text.
+3. As Household, filter to one learner. Verify the schedule and work actions identify that learner and that restricted payment or work controls remain absent. On a separate anonymous app session, check the synthetic public Actor portfolio through the protected deployment.
+
+Merge and production publication require separate authorization. If a published follow-up ever needs reversal, revert the fidelity change through the normal source release process so the Release A–F foundation and its safeguards remain intact.

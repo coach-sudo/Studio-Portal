@@ -15,6 +15,8 @@ import { FamilyHub, type HouseholdLearner } from "./FamilyHub";
 import "../../components/IdentityActions.css";
 import "../../styles/dashboards.css";
 import { JoinLessonBanner } from "../../components/JoinLessonBanner";
+import { recordLink } from "../../app/recordLinks";
+import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { EmptyState, Section } from "../../components/Primitives";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import {
@@ -303,6 +305,7 @@ function HomePriorities({
 }) {
   const student = data.students[0];
   const open = useNavigate();
+  const workspace = useWorkspaceNavigation(base);
   const navigate = (path: string) => open(portalContextLink(path, student.id));
   const context = coachingContext(data, student.id)!;
   const next = showSchedule
@@ -352,10 +355,13 @@ function HomePriorities({
                   {script && (
                     <Link
                       className="training-script"
-                      to={portalContextLink(
-                        `${base}/work?view=scripts`,
-                        student.id,
-                      )}
+                      to={recordLink(data.role, {
+                        kind: "resource",
+                        id: script.resourceId || script.id,
+                        assignmentId: script.resourceId ? script.id : undefined,
+                        studentId: student.id,
+                      })}
+                      state={workspace.returnState()}
                     >
                       <FileText size={18} aria-hidden="true" /> {script.title}
                     </Link>

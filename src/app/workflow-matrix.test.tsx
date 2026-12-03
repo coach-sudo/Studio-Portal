@@ -318,7 +318,11 @@ describe("50 start-to-finish studio workflows", () => {
       expect(
         await screen.findByText(/identity and contact details saved/i),
       ).toBeInTheDocument();
-      expect(screen.getByText("New Studio Name")).toBeInTheDocument();
+      expect(
+        within(
+          screen.getByRole("complementary", { name: "Studio sidebar" }),
+        ).getByText("New Studio Name"),
+      ).toBeInTheDocument();
     });
     it("14 updates student workspace visibility", async () => {
       const user = userEvent.setup();

@@ -13,13 +13,17 @@
   background: color-mix(in srgb, var(--gold, #b99551) 11%, var(--app-surface));
 }
 .delivery-heading h2,
-.delivery-heading p,
 .delivery-columns h3 {
   margin: 0;
 }
-.delivery-heading p {
-  margin-top: 0.25rem;
-  color: var(--muted);
+.delivery-heading h2 {
+  font: 600 var(--text-section) / var(--leading-heading) var(--font-heading);
+}
+.delivery-health {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
 }
 .delivery-heading a,
 .delivery-settings h3 {
@@ -37,14 +41,14 @@
 }
 .delivery-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr);
 }
 .delivery-queue,
 .delivery-settings {
   padding: clamp(1rem, 2.6vw, 1.55rem);
   min-width: 0;
 }
-.delivery-settings {
+.delivery-queue {
   border-inline-start: 1px solid var(--border);
 }
 .delivery-filters {
@@ -120,7 +124,7 @@
   .delivery-columns {
     grid-template-columns: minmax(0, 1fr);
   }
-  .delivery-settings {
+  .delivery-queue {
     border-inline-start: 0;
     border-top: 1px solid var(--border);
   }

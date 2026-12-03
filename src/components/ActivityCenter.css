@@ -58,7 +58,10 @@
 }
 .activity-menu h2 {
   margin: 0;
-  font-size: 1.4rem;
+  font: 600 1.4rem / 1.15 var(--font-heading);
+}
+.activity-menu > header small {
+  color: var(--muted);
 }
 .activity-menu header button {
   width: 44px;
@@ -90,7 +93,7 @@
   border-radius: 0;
 }
 .activity-filters button[aria-pressed="true"] {
-  box-shadow: inset 0 -2px var(--ink);
+  box-shadow: inset 0 -2px var(--gold);
   font-weight: 700;
 }
 .activity-list {

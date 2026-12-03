@@ -253,25 +253,25 @@ export function Practice({
                     {item.lessonId &&
                       ` · ${data.lessons.find((lesson) => lesson.id === item.lessonId)?.topic || "Lesson"}`}
                   </small>
+                  {context.lessons.some(
+                    (lesson) => lesson.id === item.lessonId,
+                  ) && (
+                    <Link
+                      className="assignment-context-link"
+                      to={portalContextLink(
+                        `/portal/lessons/${encodeURIComponent(item.lessonId!)}`,
+                        studentId,
+                      )}
+                      state={workspace.returnState()}
+                    >
+                      Related lesson
+                    </Link>
+                  )}
                 </div>
                 <Status tone="neutral">
                   {(item.activityType || "instruction").replaceAll("_", " ")}
                 </Status>
               </header>
-              {context.lessons.some(
-                (lesson) => lesson.id === item.lessonId,
-              ) && (
-                <Link
-                  className="button-link assignment-lesson-link"
-                  to={portalContextLink(
-                    `/portal/lessons/${encodeURIComponent(item.lessonId!)}`,
-                    studentId,
-                  )}
-                  state={workspace.returnState()}
-                >
-                  Related lesson
-                </Link>
-              )}
               <AssignmentActivity
                 attachmentStudioId={isDemo ? undefined : data.studioId}
                 readOnly={
@@ -304,7 +304,7 @@ export function Practice({
           {!routeTarget && !assignmentPage.total && (
             <EmptyState
               title="You’re caught up"
-              detail="Completed work moves to the archive so the next useful assignment stays clear."
+              detail="Completed work is in the archive."
             />
           )}
         </div>

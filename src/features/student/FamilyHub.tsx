@@ -12,6 +12,20 @@ import type { StudioSnapshot } from "../../domain/model";
 import { formatStudioDate, formatStudioTime } from "../../domain/presentation";
 import { scopeStudioSnapshot, useStudioStore } from "../../state/StudioStore";
 
+function LearnerInitials({ name }: { name: string }) {
+  return (
+    <span className="family-learner-initials" aria-hidden="true">
+      {name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join("")
+        .toUpperCase()}
+    </span>
+  );
+}
+
 export type HouseholdLearner = Pick<
   PortalContext,
   "id" | "fullName" | "preferredName"
@@ -134,7 +148,12 @@ export function FamilyHub({
                 </time>
               </div>
               <div className="family-lesson-context">
-                <strong>{learner.preferredName || learner.fullName}</strong>
+                <strong>
+                  <LearnerInitials
+                    name={learner.preferredName || learner.fullName}
+                  />
+                  {learner.preferredName || learner.fullName}
+                </strong>
                 <span>{lesson.topic}</span>
                 <span>
                   {formatStudioTime(lesson.startsAt, timezone)} ·{" "}
@@ -184,6 +203,9 @@ export function FamilyHub({
                 <div>
                   <strong>{assignment.title}</strong>
                   <span>
+                    <LearnerInitials
+                      name={learner.preferredName || learner.fullName}
+                    />
                     {learner.preferredName || learner.fullName}
                     {assignment.dueAt
                       ? " · Due " + formatStudioDate(assignment.dueAt, timezone)

@@ -74,21 +74,6 @@ export function AppShell() {
             {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
           </button>
         </div>
-        {!today && (
-          <button
-            type="button"
-            className="shell-search"
-            onClick={(event) => {
-              event.currentTarget.focus();
-              setSearchOpen(true);
-            }}
-            aria-label="Search records and destinations"
-          >
-            <Search aria-hidden="true" />
-            <span>Search</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-        )}
         <nav aria-label="Coach navigation">
           {coachNavigation.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === "/coach"}>
@@ -128,35 +113,36 @@ export function AppShell() {
       </aside>
       <main className="main" id="main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
-        {today && (
-          <div className="today-toolbar" aria-label="Studio tools">
-            <span className="today-mobile-brand">Coach’D</span>
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              aria-label="Search records and destinations"
-            >
-              <Search size={17} aria-hidden="true" />
-              <span>Search</span>
-              <kbd>Ctrl K</kbd>
-            </button>
+        <div className="today-toolbar" aria-label="Studio tools">
+          <span className="today-mobile-brand">
+            {data?.settings.studioName ?? "Coach’D"}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search records and destinations"
+          >
+            <Search size={17} aria-hidden="true" />
+            <span>Search</span>
+            <kbd>Ctrl K</kbd>
+          </button>
+          {today && (
             <Link to="/coach/bookings?create=booking" aria-label="New booking">
               <Plus size={17} aria-hidden="true" />
               <span>New booking</span>
             </Link>
-            {data && <ActivityCenter data={data} audience="coach" />}
-            <Link to="/coach/settings" aria-label="Account settings">
-              {data?.settings.branding.coachProfilePhotoUrl ? (
-                <img src={data.settings.branding.coachProfilePhotoUrl} alt="" />
-              ) : (
-                <UserRound size={17} aria-hidden="true" />
-              )}
-            </Link>
-          </div>
-        )}
+          )}
+          {data && <ActivityCenter data={data} audience="coach" />}
+          <Link to="/coach/settings" aria-label="Account settings">
+            {data?.settings.branding.coachProfilePhotoUrl ? (
+              <img src={data.settings.branding.coachProfilePhotoUrl} alt="" />
+            ) : (
+              <UserRound size={17} aria-hidden="true" />
+            )}
+          </Link>
+        </div>
         <Outlet />
       </main>
-      {data && !today && <ActivityCenter data={data} audience="coach" />}
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {coachNavigation.slice(0, 4).map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === "/coach"}>

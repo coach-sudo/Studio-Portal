@@ -136,3 +136,15 @@ The protected preview serves `addaac81d3df` and requires Netlify team sign-in fo
 The owner approved Release E after hosted acceptance. Required CI passed on `7308902e733d`, including 64 deployed browser checks and 20 Calendar focus repetitions. Production serves the matching tree at `94a6b22d989c` on locked deploy `6b0fc2865c42d9f5a10c0921`. The public Actor function digest matches Release D, the older deployment remains contained, and seven provider and delivery settings match their pre-release snapshot. The live Gmail authorization check refreshed successfully without sending a message.
 
 Local visual evidence uses the actual app with synthetic fixtures. [Desktop Materials](evidence/e/materials-desktop.png) · [Desktop Calendar](evidence/e/calendar-desktop.png) · [Tablet billing settings](evidence/e/payment-settings-tablet.png) · [Phone assignment](evidence/e/assignment-phone.png)
+
+## Lookbook fidelity · Integrated review
+
+The pass starts from published Release F at `aa56579a72ce`. It carries the accepted studio navigation and warm editorial hierarchy through Coach workspaces, with compact page introductions and a consistent tool header. The Coach dashboard keeps its three regions. Training Home opens the exact current script and Family Hub identifies each learner within their authorized records.
+
+The Materials catalog keeps its search, taxonomy, pagination, canonical resource and permission contracts. Search and removable filters now sit together. Selecting a title keeps the resource beside results at wide widths and gives it a focused view at narrower widths. The existing exact resource reader remains available. Thumbnails are represented by file-type illustrations where the catalog has no authorized preview source.
+
+Studio Settings brings the selected category forward. Communications exposes batching preferences before queue rows and keeps authorization and delivery-hold indicators separate. Notification categories use existing activity data, and history identifies its recent coverage. The approved email designs and delivery logic are outside the presentation pass.
+
+The Calendar appointment drawer places exact actions with the appointment facts. Student assignments keep lesson context beside the response. The Actor Builder labels the private preview and the draft and live states separately. The public portfolio retains published media authorization and section order.
+
+[Comparison and device checklist](VISUAL_ACCEPTANCE.md#lookbook-fidelity-pass)

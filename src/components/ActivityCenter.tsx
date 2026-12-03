@@ -116,8 +116,11 @@ export function ActivityCenter({
   const categories = {
     All: null,
     Lessons: ["lesson", "booking"],
-    Work: ["material", "assignment", "note"],
+    Assignments: ["assignment"],
+    Resources: ["material"],
+    Feedback: ["note"],
     Messages: ["message"],
+    ...(audience === "coach" ? { System: ["import"] } : {}),
   };
   const kinds = categories[filter as keyof typeof categories];
   const rows = (history ? feed : visibleFeed).filter(
@@ -187,7 +190,10 @@ export function ActivityCenter({
       {open && (
         <section className="activity-menu" aria-label="Recent activity">
           <header>
-            <h2>Notifications</h2>
+            <div>
+              <h2>Notifications</h2>
+              {history && <small>Recent updates from the last 30 days</small>}
+            </div>
             <button
               type="button"
               aria-label="Close notifications"
@@ -231,7 +237,7 @@ export function ActivityCenter({
                   <span>
                     <strong>{item.title}</strong>
                     <small>{item.detail}</small>
-                    <time>
+                    <time dateTime={item.occurredAt}>
                       {formatStudioDateTime(
                         item.occurredAt,
                         data.settings.timezone,
