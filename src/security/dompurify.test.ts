@@ -25,11 +25,11 @@ describe("DOMPurify note and content rendering", () => {
   });
 });
 
-describe("DOMPurify 3.4.17 security patch", () => {
+describe("DOMPurify security regressions", () => {
   it("loads the exact patched ESM and CommonJS exports", () => {
-    expect(DOMPurify.version).toBe("3.4.17");
+    expect(DOMPurify.version).toBe("3.5.1");
     const common = createRequire(import.meta.url)("dompurify")(window);
-    expect(common.version).toBe("3.4.17");
+    expect(common.version).toBe("3.5.1");
     expect(
       common.sanitize("<p>Valid <em>scene</em><script>bad()</script></p>"),
     ).toBe("<p>Valid <em>scene</em></p>");

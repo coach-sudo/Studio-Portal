@@ -40,7 +40,7 @@
     "@tiptap/core": "3.35.1",
     "@tiptap/react": "3.35.1",
     "@tiptap/starter-kit": "3.35.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "lucide-react": "^1.23.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.4.299",
