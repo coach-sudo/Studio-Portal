@@ -11,6 +11,7 @@ export type GiftSummary = {
   transferable: boolean;
   issuedOn: string;
   canSubmit?: boolean;
+  message?: string;
 };
 
 export async function giftRequest<T>(

@@ -195,6 +195,7 @@ export default function GiftClaim() {
               Claim by{" "}
               <strong>{giftDeadline(gift.claimBy)}, Eastern Time</strong>.
             </p>
+            {gift.message && <p className="gift-message">{gift.message}</p>}
             <details className="raffle-terms">
               <summary>Gift terms</summary>
               <p>

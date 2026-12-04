@@ -107,7 +107,8 @@ begin
     delete from credit_internal.gift_claim_sessions where expires_at<=now();
     insert into credit_internal.gift_claim_sessions(token_hash,gift_id,source_hash,is_transfer)
       values(session_hash,g.id,source,is_transfer);
-    return credit_internal.gift_card(g)||jsonb_build_object('canSubmit',eastern_day>=g.issued_on);
+    return credit_internal.gift_card(g)||jsonb_build_object('canSubmit',eastern_day>=g.issued_on,
+      'message',case when is_transfer then g.transfer_contact->>'message' else g.personal_message end);
   end if;
 
   if p_action<>'submit' or mode is null or mode not in ('self','guardian','transfer') then

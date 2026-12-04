@@ -22,6 +22,9 @@
   margin: 0 0 14px;
   overflow-wrap: anywhere;
 }
+.gift-message {
+  overflow-wrap: anywhere;
+}
 .raffle-card p {
   line-height: 1.55;
 }
