@@ -125,9 +125,15 @@ select is((select count(*) from storage.objects where name=current_setting('test
 select set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000003', true);
 select throws_ok($$select public.merge_studio_students(
   'aa000000-0000-4000-8000-000000000012',
-  'aa000000-0000-4000-8000-000000000011')$$, '23514',
-  'ASSIGNMENT_ATTACHMENTS_PREVENT_MERGE',
-  'A roster merge cannot move an assignment with attachments to a different student');
+  'aa000000-0000-4000-8000-000000000011')$$,
+  'P0001', 'REVIEW_REQUIRED: student_merge_access',
+  'A roster merge cannot reassign an attached file to a conflicting identity');
+reset role;
+select throws_ok($$update public.assignments
+  set student_id = 'aa000000-0000-4000-8000-000000000012'
+  where id = current_setting('test.assignment_files.id')::uuid$$, '23514',
+  'ASSIGNMENT_ATTACHMENTS_PREVENT_MERGE', 'Assignment files still prevent direct reassignment');
+set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000001', true);
 select is((select count(*) from public.assignment_attachments where student_id =
   'aa000000-0000-4000-8000-000000000011'), 1::bigint,
@@ -135,10 +141,20 @@ select is((select count(*) from public.assignment_attachments where student_id =
 select is((select count(*) from storage.objects where name=current_setting('test.assignment_files.path')),
   1::bigint, 'The original student can still download their file after a blocked merge');
 select set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000003', true);
-select lives_ok($$select public.merge_studio_students(
+select throws_ok($$select public.merge_studio_students(
   'aa000000-0000-4000-8000-000000000011',
   'aa000000-0000-4000-8000-000000000012')$$,
-  'Assignments without attachments can still move during a roster merge');
+  'P0001', 'REVIEW_REQUIRED: student_merge_access',
+  'An attachment-free assignment still cannot cross different identities');
+reset role;
+insert into public.students(id, studio_id, user_id, full_name) values
+  ('aa000000-0000-4000-8000-000000000015', 'aa000000-0000-4000-8000-000000000010',
+   'aa000000-0000-4000-8000-000000000002', 'Peer duplicate');
+set local role authenticated;
+select lives_ok($$select public.merge_studio_students(
+  'aa000000-0000-4000-8000-000000000015',
+  'aa000000-0000-4000-8000-000000000012')$$,
+  'Attachment-free assignments can still move within the same identity with no additional readers');
 reset role;
 set local role service_role;
 select lives_ok($$update public.assignments set status = 'reopened' where id = current_setting('test.assignment_files.id')::uuid$$,

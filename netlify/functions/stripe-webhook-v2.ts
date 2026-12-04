@@ -215,12 +215,33 @@ export default async (request: Request, context: Context) => {
         if (settled.error) throw settled.error;
         return await done({ invoice: settled.data });
       }
-      if (event.type === "checkout.session.async_payment_succeeded")
-        return await done();
       // Payment-method Checkout sessions are completed by the subsequent
       // setup_intent event; they are never package purchases.
       if (object.mode === "setup") return await done({ setup: true });
       const giftId = object.metadata?.package_gift_id;
+      const packageId = object.metadata?.package_id;
+      const isPackageCheckout = Boolean(giftId || packageId);
+      const isLegacySubscriptionSetup =
+        !giftId &&
+        Boolean(packageId && object.metadata?.package_subscription_id) &&
+        object.mode === "subscription";
+      if (
+        event.type === "checkout.session.async_payment_succeeded" &&
+        !isPackageCheckout
+      )
+        return await done();
+      // Checkout completion can precede settlement for delayed payment methods.
+      // Explicit zero-price checkouts remain valid provider-confirmed purchases.
+      if (
+        isPackageCheckout &&
+        !isLegacySubscriptionSetup &&
+        object.payment_status !== "paid" &&
+        !(
+          object.payment_status === "no_payment_required" &&
+          object.amount_total === 0
+        )
+      )
+        return await done({ packagePaymentPending: true });
       if (giftId) {
         const { data: gift, error: giftError } = await db
           .from("package_gifts")
@@ -229,6 +250,24 @@ export default async (request: Request, context: Context) => {
           .single();
         if (giftError || !gift)
           throw giftError || new Error("Package gift not found.");
+        if (
+          gift.stripe_checkout_session_id &&
+          gift.stripe_checkout_session_id !== object.id
+        )
+          throw new Error(
+            "VALIDATION_FAILED: Package gift Checkout reference mismatch.",
+          );
+        const giftPrice = object.metadata?.package_price_minor;
+        const giftCurrency = object.metadata?.package_currency;
+        if (
+          (giftPrice !== undefined &&
+            Number(giftPrice) !== object.amount_total) ||
+          (giftCurrency !== undefined &&
+            giftCurrency.toLowerCase() !== object.currency)
+        )
+          throw new Error(
+            "VALIDATION_FAILED: Package gift payment terms mismatch.",
+          );
         const definition = Array.isArray(gift.package_definitions)
           ? gift.package_definitions[0]
           : gift.package_definitions;
@@ -391,8 +430,7 @@ export default async (request: Request, context: Context) => {
         }
         return await done(data as Record<string, unknown>);
       }
-      const studentId = object.metadata?.student_id,
-        packageId = object.metadata?.package_id;
+      const studentId = object.metadata?.student_id;
       if (!studentId || !packageId)
         throw new Error("VALIDATION_FAILED: Checkout metadata is incomplete.");
       const packageSubscriptionId = object.metadata?.package_subscription_id;
@@ -400,6 +438,10 @@ export default async (request: Request, context: Context) => {
         subscriptionCheckout: object.mode === "subscription",
       };
       if (!(packageSubscriptionId && object.mode === "subscription")) {
+        if (object.amount_total === null || !object.currency)
+          throw new Error(
+            "VALIDATION_FAILED: Package payment amount or currency is missing.",
+          );
         const processed = await db.rpc("process_stripe_checkout", {
           event_id: event.id,
           event_type: event.type,
@@ -407,8 +449,8 @@ export default async (request: Request, context: Context) => {
           session_id: object.id,
           student_id: studentId,
           package_id: packageId,
-          amount_minor: object.amount_total || 0,
-          currency: object.currency || "usd",
+          amount_minor: object.amount_total,
+          currency: object.currency,
         });
         if (processed.error) throw processed.error;
         data = processed.data;

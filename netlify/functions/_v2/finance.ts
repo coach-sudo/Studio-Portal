@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import Stripe from "stripe";
 import { json } from "../_shared/http";
 import {
@@ -807,11 +808,26 @@ export async function handleFinanceCommands(
     const stripeKey = Netlify.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("Stripe is not configured.");
     const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" });
+    const oneTime = requestedMode === "one_time";
+    // One request key names one local lot and one provider session even after
+    // transport failure. Scope it to the verified actor and the exact offer.
+    const attempt = createHash("sha256")
+      .update(
+        JSON.stringify([
+          authData.user.id,
+          student.id,
+          definition.id,
+          input.idempotencyKey,
+        ]),
+      )
+      .digest("hex");
+    const attemptPackageId = `${attempt.slice(0, 8)}-${attempt.slice(8, 12)}-${attempt.slice(12, 16)}-${attempt.slice(16, 20)}-${attempt.slice(20, 32)}`;
+    const checkoutKey = oneTime ? `package:${attempt}` : input.idempotencyKey;
     const stripePriceId = await packageStripePrice(
       stripe,
       billingOption.stripe_price_id,
       quote,
-      input.idempotencyKey,
+      checkoutKey,
     );
     const expiresAt = definition.expiration_days
       ? new Date(
@@ -825,22 +841,50 @@ export async function handleFinanceCommands(
       .maybeSingle();
     if (creditAccount.error) throw creditAccount.error;
     const autoApply = creditAccount.data?.auto_apply === true;
-    const { data: pkg, error: packageError } = await service
-      .from("packages")
-      .insert({
-        student_id: student.id,
-        definition_id: definition.id,
-        name: definition.name,
-        price_minor: quote.price_minor,
-        currency: quote.currency,
-        expires_at: expiresAt,
-        stripe_price_id: stripePriceId,
-        credit_quantity: definition.session_count,
-        auto_apply: autoApply,
-      })
-      .select()
-      .single();
-    if (packageError) throw packageError;
+    const values = {
+      student_id: student.id,
+      definition_id: definition.id,
+      name: definition.name,
+      price_minor: quote.price_minor,
+      currency: quote.currency,
+      expires_at: expiresAt,
+      stripe_price_id: stripePriceId,
+      credit_quantity: definition.session_count,
+      auto_apply: autoApply,
+    };
+    const packages = service.from("packages");
+    const inserted = oneTime
+      ? await packages
+          .upsert(
+            { id: attemptPackageId, ...values },
+            { onConflict: "id", ignoreDuplicates: true },
+          )
+          .select()
+          .maybeSingle()
+      : await packages.insert(values).select().single();
+    if (inserted.error) throw inserted.error;
+    const recovered =
+      oneTime && !inserted.data
+        ? await service
+            .from("packages")
+            .select("*")
+            .eq("id", attemptPackageId)
+            .single()
+        : inserted;
+    if (recovered.error) throw recovered.error;
+    const pkg = recovered.data;
+    if (
+      !pkg ||
+      pkg.student_id !== student.id ||
+      pkg.definition_id !== definition.id ||
+      Number(pkg.price_minor) !== Number(quote.price_minor) ||
+      pkg.currency !== quote.currency ||
+      pkg.credit_quantity !== definition.session_count ||
+      pkg.stripe_price_id !== stripePriceId
+    )
+      throw new Error(
+        "VALIDATION_FAILED: Package changed; review the current quote.",
+      );
     let packageSubscriptionId: string | undefined;
     try {
       const origin = portalOrigin(ctx.context);
@@ -876,7 +920,10 @@ export async function handleFinanceCommands(
         if (subscriptionError) throw subscriptionError;
         packageSubscriptionId = subscription.id;
       }
-      const integrationIdentifier = `coachd_pkg_${Array.from(crypto.getRandomValues(new Uint8Array(8)), (value) => String.fromCharCode(97 + (value % 26))).join("")}`;
+      const integrationBytes = oneTime
+        ? Buffer.from(attempt.slice(32, 48), "hex")
+        : crypto.getRandomValues(new Uint8Array(8));
+      const integrationIdentifier = `coachd_pkg_${Array.from(integrationBytes, (value) => String.fromCharCode(97 + (value % 26))).join("")}`;
       const checkout = await stripe.checkout.sessions.create(
         {
           mode: scheduled ? "subscription" : "payment",
@@ -918,11 +965,11 @@ export async function handleFinanceCommands(
                 ? "package_purchase"
                 : "package_subscription",
             renewal_mode: requestedMode,
-            auto_apply: String(autoApply),
+            auto_apply: String(pkg.auto_apply),
             idempotency_key: input.idempotencyKey,
           },
         },
-        { idempotencyKey: input.idempotencyKey },
+        { idempotencyKey: checkoutKey },
       );
       return json({
         resource: { id: checkout.id, url: checkout.url },
@@ -931,6 +978,9 @@ export async function handleFinanceCommands(
         queuedSideEffects: ["stripe_webhook"],
       });
     } catch (error) {
+      // A timeout can occur after Stripe has accepted the one-time request.
+      // Retain that lot for webhook fulfillment or retry with the same key.
+      if (oneTime) throw error;
       if (packageSubscriptionId)
         await service
           .from("package_subscriptions")
@@ -1004,22 +1054,49 @@ export async function handleFinanceCommands(
       .single();
     if (pkgError || !pkg?.stripe_price_id)
       throw new Error("VALIDATION_FAILED: Package price is not configured.");
+    const { data: student, error: studentError } = await db
+      .from("students")
+      .select("id,studio_id")
+      .eq("id", pkg.student_id)
+      .is("deleted_at", null)
+      .single();
+    const { data: identity, error: identityError } = await db.auth.getUser();
+    if (
+      studentError ||
+      !student ||
+      identityError ||
+      !identity.user ||
+      !(await canManagePackagePayment(
+        identity.user.id,
+        student.id,
+        student.studio_id,
+      ))
+    )
+      throw new Error("FORBIDDEN");
     const stripeKey = Netlify.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("Stripe is not configured.");
     const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" });
     const origin = portalOrigin();
-    const checkout = await stripe.checkout.sessions.create({
-      mode: "payment",
-      line_items: [{ price: pkg.stripe_price_id, quantity: 1 }],
-      client_reference_id: `${pkg.student_id}:${pkg.id}`,
-      success_url: `${origin}/portal/payments?checkout=processing`,
-      cancel_url: `${origin}/portal/payments?checkout=cancelled`,
-      metadata: {
-        student_id: pkg.student_id,
-        package_id: pkg.id,
-        idempotency_key: input.idempotencyKey,
+    const checkoutKey = createHash("sha256")
+      .update(JSON.stringify([identity.user.id, pkg.id, input.idempotencyKey]))
+      .digest("hex");
+    const checkout = await stripe.checkout.sessions.create(
+      {
+        mode: "payment",
+        line_items: [{ price: pkg.stripe_price_id, quantity: 1 }],
+        client_reference_id: `${pkg.student_id}:${pkg.id}`,
+        success_url: `${origin}/portal/payments?checkout=processing`,
+        cancel_url: `${origin}/portal/payments?checkout=cancelled`,
+        metadata: {
+          student_id: pkg.student_id,
+          package_id: pkg.id,
+          idempotency_key: input.idempotencyKey,
+        },
       },
-    });
+      {
+        idempotencyKey: `existing-package:${checkoutKey}`,
+      },
+    );
     return json({
       resource: { id: checkout.id, url: checkout.url },
       recommendations: [],

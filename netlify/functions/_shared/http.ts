@@ -94,14 +94,25 @@ export function toAppError(error: unknown): AppError {
           typeof error.message === "string"
         ? error.message
         : String(error);
-  if (message.includes("REVIEW_REQUIRED"))
+  if (message.includes("REVIEW_REQUIRED")) {
+    const reason = message.split(":").slice(1).join(":").trim();
+    const studentReviewReasons: Record<string, string> = {
+      student_shared_lessons:
+        "Review this student's upcoming shared lessons before removing the student.",
+      student_merge_access:
+        "These records have different identities or linked access. Review the profiles separately before combining records.",
+      student_merge_private_records:
+        "This record contains private or protected information. Review the profiles separately before combining records.",
+    };
     return new AppError("REVIEW_REQUIRED", {
       status: 409,
       message:
-        lessonChangeReasons[message.split(":").slice(1).join(":").trim()] ||
+        studentReviewReasons[reason] ||
+        lessonChangeReasons[reason] ||
         "Review the booking, class, payment, or synchronization details before changing this occurrence.",
       cause: error,
     });
+  }
   if (message.includes("CREDIT_UNAVAILABLE"))
     return new AppError("VALIDATION_FAILED", {
       status: 422,
