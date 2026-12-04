@@ -1,0 +1,129 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+const fixture = {
+  title: "Synthetic acting intensive",
+  occasion: "Synthetic raffle",
+  duration: 60,
+  quantity: 4,
+  retailMinor: 24000,
+  currency: "USD",
+  issuedOn: "2026-12-05",
+  claimBy: "2027-03-05",
+  transferable: true,
+  canSubmit: true,
+};
+
+test("@mobile @a11y public gift QR destination, private validation and recipient choices", async ({
+  page,
+}) => {
+  let submitted = 0;
+  await page.route("**/api/v2/gift-certificates/*", async (route) => {
+    const request = route.request();
+    const action = new URL(request.url()).pathname.split("/").at(-1);
+    if (action === "open_code") {
+      if (request.postDataJSON().secret === "demo - gift - 0001")
+        await route.fulfill({ json: fixture });
+      else
+        await route.fulfill({
+          status: 400,
+          json: { message: "We couldn’t open this gift." },
+        });
+    } else {
+      const body = request.postDataJSON();
+      expect(body).toMatchObject({
+        mode: "guardian",
+        name: "Example Guardian",
+        actor: "Example Actor",
+        consent: true,
+      });
+      expect(body).not.toHaveProperty("secret");
+      submitted++;
+      await route.fulfill({ json: { state: "claim_pending" } });
+    }
+  });
+  for (const width of [320, 375, 390, 430, 768, 1024, 1440, 1920]) {
+    await page.setViewportSize({ width, height: width === 430 ? 360 : 820 });
+    await page.goto("/gift/claim");
+    await expect(
+      page.getByRole("heading", { name: "The gift of acting." }),
+    ).toBeVisible();
+    await expect(page.getByText(fixture.title)).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 320, height: 650 });
+  const code = page.getByLabel("Private redemption code");
+  await code.fill("incorrect");
+  await page.getByRole("button", { name: "Find my gift" }).click();
+  await expect(page.getByRole("alert")).toContainText("couldn’t open");
+  await expect(code).toHaveValue("incorrect");
+  await expect(page.getByText(fixture.title)).toHaveCount(0);
+  await code.fill("demo - gift - 0001");
+  await code.press("Enter");
+  await expect(
+    page.getByRole("heading", { name: fixture.title }),
+  ).toBeFocused();
+  await expect(page.getByText("4 lessons", { exact: true })).toBeVisible();
+  await expect(code).toHaveCount(0);
+  await expect(page).toHaveURL(/\/gift\/claim$/);
+  await page.getByRole("radio", { name: "I’m keeping it for myself!" }).check();
+  await expect(page.getByLabel("I’m 18 or older.")).toBeVisible();
+  await expect(page.getByLabel("Actor’s name")).toHaveCount(0);
+  await page
+    .getByRole("radio", { name: "I’d like to gift it to someone." })
+    .check();
+  await expect(
+    page.getByRole("button", { name: "Create acceptance link" }),
+  ).toBeVisible();
+  await page
+    .getByRole("radio", {
+      name: "It’s for my child or someone I’m the guardian of.",
+    })
+    .check();
+  await page.getByLabel("Guardian name").fill("Example Guardian");
+  await page.getByLabel("Guardian email").fill("guardian@example.com");
+  await page.getByLabel("Actor’s name").fill("Example Actor");
+  await page
+    .getByRole("checkbox", { name: /parent or legal guardian/ })
+    .check();
+  const issues = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+    .analyze();
+  expect(issues.violations).toEqual([]);
+  await page.getByRole("button", { name: "Submit claim" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: "Your gift is one step closer to the stage.",
+    }),
+  ).toBeVisible();
+  expect(submitted).toBe(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
+
+test("@mobile gift invitation fragment stays out of HTTP requests", async ({
+  page,
+}) => {
+  const privateValue = "E".repeat(43);
+  await page.route(
+    "**/api/v2/gift-certificates/open_transfer",
+    async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ secret: privateValue });
+      expect(route.request().url()).not.toContain(privateValue);
+      expect(route.request().headers().referer).not.toContain(privateValue);
+      await route.fulfill({ json: fixture });
+    },
+  );
+  await page.goto(`/gift/claim#accept=${privateValue}`);
+  await expect(page).toHaveURL(/\/gift\/claim$/);
+  await page.getByRole("button", { name: "Open gift invitation" }).click();
+  await expect(
+    page.getByRole("heading", { name: fixture.title }),
+  ).toBeVisible();
+  await expect(page.getByText("I’d like to gift it to someone.")).toHaveCount(
+    0,
+  );
+});

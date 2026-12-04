@@ -76,6 +76,7 @@ export function BookingFlow({
   live,
   studio,
   booker,
+  gift,
   continuation,
   initialReferralCode,
   initialDiscountCode,
@@ -86,6 +87,7 @@ export function BookingFlow({
   live: boolean;
   studio: PublicStudio;
   booker?: AuthenticatedBooker;
+  gift?: { packageId: string; available: number };
   continuation?: BookingContinuation;
   initialReferralCode: string;
   initialDiscountCode: string;
@@ -366,6 +368,7 @@ export function BookingFlow({
       }
       const body = JSON.stringify({
         serviceId: service.id,
+        giftPackageId: gift?.packageId,
         offeringId: chosenOffering?.id,
         startsAt: chosen.startsAt,
         endsAt: chosen.endsAt,
@@ -392,8 +395,8 @@ export function BookingFlow({
         reviewUnitMinor: !reviewOnly ? scheduleReview?.unitMinor : undefined,
         termsAccepted: true,
         termsVersion: "2026-08-20",
-        discountCode: discountCode.trim() || undefined,
-        referralCode: referralCode || undefined,
+        discountCode: gift ? undefined : discountCode.trim() || undefined,
+        referralCode: gift ? undefined : referralCode || undefined,
       });
       if (!reviewOnly && bookingRequest.current?.body !== body)
         bookingRequest.current = { body, key: crypto.randomUUID() };
@@ -487,10 +490,12 @@ export function BookingFlow({
             <dd>{service.durationMinutes} minutes</dd>
           </div>
           <div>
-            <dt>Price</dt>
+            <dt>{gift ? "Amount due today" : "Price"}</dt>
             <dd>
               <span aria-live="polite">
-                {exactBookingPriceLabel(displayedPrice, service.currency)}
+                {gift
+                  ? formatMoney(0, service.currency)
+                  : exactBookingPriceLabel(displayedPrice, service.currency)}
               </span>
               {locationUpcharge > 0 && (
                 <small>
@@ -933,9 +938,13 @@ export function BookingFlow({
                 >
                   <CreditCard />
                   <div>
-                    <strong>{item.replaceAll("_", " ")}</strong>
+                    <strong>
+                      {gift ? "Gift credit" : item.replaceAll("_", " ")}
+                    </strong>
                     <small>
-                      {paymentDescription(item, service, displayedPrice)}
+                      {gift
+                        ? `${gift.available} eligible ${gift.available === 1 ? "credit" : "credits"} available`
+                        : paymentDescription(item, service, displayedPrice)}
                     </small>
                   </div>
                   <span>{payment === item ? <Check /> : ""}</span>
@@ -976,14 +985,14 @@ export function BookingFlow({
                 selectLeadDays={setProposedLead}
               />
             )}
-            {booker && (
+            {!gift && booker && (
               <p className="booking-referral">
                 If you have an unused $15 referral reward, it will apply
                 automatically at checkout. To use a free-lesson reward instead,
                 enter its code below.
               </p>
             )}
-            {referralCode && (
+            {!gift && referralCode && (
               <p className="booking-referral">
                 Referral link applied. When your paid booking is confirmed, your
                 friend can earn a reward.{" "}
@@ -999,25 +1008,27 @@ export function BookingFlow({
                 </button>
               </p>
             )}
-            <label className="booking-discount">
-              Coupon or discount code
-              <input
-                value={discountCode}
-                onChange={(event) => {
-                  window.sessionStorage.removeItem("studio-reward-code");
-                  setDiscountCode(
-                    event.target.value
-                      .toUpperCase()
-                      .replace(/[^A-Z0-9_-]/g, ""),
-                  );
-                }}
-                placeholder="Optional"
-                maxLength={40}
-              />
-              <small>
-                Valid codes are applied securely before Stripe opens.
-              </small>
-            </label>
+            {!gift && (
+              <label className="booking-discount">
+                Coupon or discount code
+                <input
+                  value={discountCode}
+                  onChange={(event) => {
+                    window.sessionStorage.removeItem("studio-reward-code");
+                    setDiscountCode(
+                      event.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9_-]/g, ""),
+                    );
+                  }}
+                  placeholder="Optional"
+                  maxLength={40}
+                />
+                <small>
+                  Valid codes are applied securely before Stripe opens.
+                </small>
+              </label>
+            )}
             {studio.bookingPage.showPolicies && (
               <div className="policy-box">
                 <strong>Change policy</strong>

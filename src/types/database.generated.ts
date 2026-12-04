@@ -5684,6 +5684,22 @@ export type Database = {
       get_material_assignment: { Args: { p_id: string }; Returns: Json }
       get_material_collection: { Args: { p_id: string }; Returns: Json }
       get_material_resource: { Args: { p_id: string }; Returns: Json }
+      gift_booking_recipient: {
+        Args: { p_actor: string; p_package: string; p_service: string }
+        Returns: Json
+      }
+      gift_claim_command: {
+        Args: { p_action: string; p_actor: string; p_value: Json }
+        Returns: Json
+      }
+      gift_credit_wallet: {
+        Args: { p_actor: string; p_student: string }
+        Returns: Json
+      }
+      gift_manage_command: {
+        Args: { p_action: string; p_actor: string; p_value: Json }
+        Returns: Json
+      }
       gmail_delivery_oauth_refresh: {
         Args: { p_client: string; p_email: string; p_studio: string }
         Returns: string
@@ -6261,16 +6277,28 @@ export type Database = {
         Args: { p_invoice: string; p_version: number }
         Returns: Json
       }
-      wave3_booking_credit_check: {
-        Args: {
-          p_actor: string
-          p_offering: string
-          p_service: string
-          p_starts: string[]
-          p_student: string
-        }
-        Returns: string
-      }
+      wave3_booking_credit_check:
+        | {
+            Args: {
+              p_actor: string
+              p_offering: string
+              p_service: string
+              p_starts: string[]
+              p_student: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              p_actor: string
+              p_location: string
+              p_offering: string
+              p_service: string
+              p_starts: string[]
+              p_student: string
+            }
+            Returns: string
+          }
     }
     Enums: {
       actor_profile_status:

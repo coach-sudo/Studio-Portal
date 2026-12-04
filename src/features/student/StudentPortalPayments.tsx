@@ -1,3 +1,4 @@
+import { GiftedLessons } from "../gifts/GiftedLessons";
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { LessonPaymentOptions } from "./LessonPaymentOptions";
@@ -495,14 +496,19 @@ export function Payments({
         </details>
       )}
       {!isDemo && !paying && !recurringOnly && student && (
-        <LessonCreditWallet
-          students={
-            household?.length
-              ? household
-              : [{ id: student.id, fullName: student.fullName }]
-          }
-          timezone={data.settings.timezone}
-        />
+        <>
+          {(household?.length ? household : [student]).map((learner) => (
+            <GiftedLessons key={learner.id} studentId={learner.id} />
+          ))}
+          <LessonCreditWallet
+            students={
+              household?.length
+                ? household
+                : [{ id: student.id, fullName: student.fullName }]
+            }
+            timezone={data.settings.timezone}
+          />
+        </>
       )}
       {!paying && !recurringOnly && packages.length > 0 && (
         <Section title="Your packages">
@@ -710,9 +716,9 @@ export function Payments({
             )}
             {renewalMode === "balance_threshold" && (
               <p className="portal-notice">
-                By continuing, you authorize Coach’D to charge the saved payment
-                method when the package reaches the selected number of lessons
-                remaining. You can turn this off later.
+                By continuing, you authorize Coach’D to charge the saved
+                payment method when the package reaches the selected number of
+                lessons remaining. You can turn this off later.
               </p>
             )}
             {notice && (

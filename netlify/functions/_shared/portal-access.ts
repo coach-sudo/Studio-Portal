@@ -79,6 +79,7 @@ export async function provisionPortalAccount(
     linkedContactId?: string;
     expectedRecipient?: string;
     contactVersion?: number;
+    manualVerifiedInvite?: boolean;
   },
 ) {
   const [{ data: student, error: studentError }, { data: studio }] =
@@ -183,6 +184,8 @@ export async function provisionPortalAccount(
   }
   if (!authUser) {
     const existingIdentity = await findAuthUserByEmail(db, email);
+    if (existingIdentity && options.manualVerifiedInvite)
+      throw new Error("REVIEW_REQUIRED: Link the existing account in the student workspace.");
     authUser = existingIdentity;
     linkedToStudent = Boolean(existingIdentity);
   }
@@ -200,6 +203,8 @@ export async function provisionPortalAccount(
     linked_contact_id: linkedContact?.id,
     relationship_type: linkedContact?.relationship_type,
   };
+  if (authUser && options.manualVerifiedInvite)
+    throw new Error("REVIEW_REQUIRED: Review existing portal access in the student workspace.");
   if (authUser) {
     const { error } = await db.auth.admin.updateUserById(authUser.id, {
       email,
@@ -268,7 +273,7 @@ export async function provisionPortalAccount(
     username,
     email,
     must_change_password: true,
-    instructions_sent_at: queuedAt,
+    instructions_sent_at: options.manualVerifiedInvite ? null : queuedAt,
     updated_at: queuedAt,
   };
   const accountWrite = currentAccount
@@ -299,6 +304,16 @@ export async function provisionPortalAccount(
     .select()
     .single();
   if (updateError) throw updateError;
+
+  if (options.manualVerifiedInvite)
+    return {
+      accountType: options.accountType,
+      recipient: email,
+      username,
+      instructionsQueued: false,
+      alreadyExisted: false,
+      student: updatedStudent,
+    };
 
   const loginUrl = portalActionUrl(portalOrigin(), "login");
   const studioName = studio?.name || "Coach'D";

@@ -581,7 +581,23 @@ async function createBooking(request: Request, context: Context) {
       )
         throw new Error("SLOT_UNAVAILABLE");
     }
-    if (input.paymentPolicy === "credits") {
+    if (input.giftPackageId) {
+      if (!authenticatedActor) throw new Error("FORBIDDEN");
+      const { data: recipient, error } = await db.rpc("gift_booking_recipient", {
+        p_package: input.giftPackageId, p_service: service.id, p_actor: authenticatedActor,
+      });
+      if (error) throw error;
+      if (!recipient) throw new Error("FORBIDDEN");
+      if (recipient.available < 1) throw new Error("CREDIT_UNAVAILABLE");
+      authenticatedStudent = recipient;
+      // The verified learner supplies booking identity. A client cannot switch the
+      // booking to a different student or write alternate contact information.
+      input.guestName = recipient.name;
+      input.guestEmail = recipient.email;
+      input.forMinor = recipient.isMinor;
+      input.guardianName = recipient.isMinor ? recipient.guardianName : undefined;
+      input.guardianEmail = recipient.isMinor ? recipient.guardianEmail : undefined;
+    } else if (input.paymentPolicy === "credits") {
       const authenticated = userClient(request);
       const {
         data: { user },
@@ -607,8 +623,10 @@ async function createBooking(request: Request, context: Context) {
         p_service: service.id,
         p_starts: occurrenceStarts,
         p_offering: input.offeringId || null,
+        p_location: input.location,
       });
       if (error) throw error;
+      authenticatedStudent = student;
       if (eligibility === "review")
         throw new Error("INVALID_TRANSITION: Ask the studio to review the eligible shared packages.");
       if (eligibility !== "eligible")
@@ -888,7 +906,7 @@ async function createBooking(request: Request, context: Context) {
       claimedDiscountId = discount[0].code_id;
       discountMinor = Number(discount[0].discount_minor || 0);
     }
-    const totalMinor = Math.max(0, subtotalMinor - discountMinor),
+    const totalMinor = input.giftPackageId ? 0 : Math.max(0, subtotalMinor - discountMinor),
       billingCount =
         input.paymentPolicy === "installments" ? occurrenceCount : 1,
       installmentUnit =
@@ -972,6 +990,7 @@ async function createBooking(request: Request, context: Context) {
         policy_snapshot: {
           ...service.policy,
           policyVersion: service.policy_version,
+          giftPackageId: input.giftPackageId,
         },
         pricing_snapshot: {
           basePriceMinor: Number(pricingRule?.price_minor ?? service.price_minor),
