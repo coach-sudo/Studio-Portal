@@ -103,6 +103,7 @@ jobs:
       - run: npm run supabase:types
       - run: npx supabase test db
       - run: node scripts/test-credit-concurrency.mjs
+      - run: node scripts/test-gift-concurrency.mjs
       - run: node scripts/test-lesson-change-concurrency.mjs
       - run: node scripts/test-lesson-bulk-concurrency.mjs
       - run: node scripts/test-material-study-concurrency.mjs

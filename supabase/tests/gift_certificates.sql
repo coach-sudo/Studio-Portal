@@ -122,5 +122,22 @@ select is(pg_temp.open_gift(3,'expired-session'),null::jsonb,'A passed Eastern c
 select is(pg_temp.coach('extend',(select expired_id from gift_fixtures),jsonb_build_object('claimBy',(now() at time zone 'America/New_York')::date))->>'state','issued','Coach can extend an unclaimed gift');
 select is(pg_temp.open_gift(3,'extended-session')->>'quantity','1','The Eastern deadline date is inclusive');
 
+-- Exercise the exact batch shape with synthetic hashes, never the printed secrets.
+insert into public.booking_services(id,studio_id,slug,name,category,duration_minutes,price_minor,published,payment_policies)
+values(pg_temp.id(32),pg_temp.id(10),'60-min-private-acting-coachings','E2E manifest service','private',60,6000,true,array['credits']);
+create temp table synthetic_manifest as
+select jsonb_agg(jsonb_build_object('certificateId','HPAC-2026-0'||n,
+  'codeHash',repeat(case when n=1 then 'c' else 'd' end,64),'serviceId',pg_temp.id(32),
+  'title',case when n=1 then 'The Actor''s Session' else 'The Actor''s Intensive' end,
+  'occasion','E2E printed raffle','category','Raffle','quantity',case when n=1 then 1 else 4 end,
+  'retailMinor',case when n=1 then 6000 else 24000 end,
+  'issuedOn','2026-12-05','claimBy','2027-03-05','transferable',true) order by n) records
+from generate_series(1,2) n;
+select is(jsonb_array_length(public.gift_manage_command('register_batch',(select records from synthetic_manifest),pg_temp.id(1))),2,'The two manifest entries register in one command');
+select is(public.gift_manage_command('register_batch',(select records from synthetic_manifest),pg_temp.id(1))->1->>'replayed','true','Repeating the same batch does not replace either code');
+select is((select array_agg(quantity order by certificate_id) from credit_internal.gift_certificates
+  where studio_id=pg_temp.id(10) and certificate_id like 'HPAC-%' and state='issued' and package_id is null),
+  array[1,4],'Exact manifest quantities remain unclaimed with no issued credits');
+
 select * from finish();
 rollback;
