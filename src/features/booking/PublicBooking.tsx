@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { BookingContinuation } from "../../domain/recurringOccurrences";
 import { applyStudioBranding } from "../../lib/branding";
+import { giftRequest } from "../gifts/giftApi";
 import { isDemoMode, supabase } from "../../lib/supabase";
 import { useStudioStore } from "../../state/StudioStore";
 
@@ -23,6 +24,7 @@ import {
 export function PublicBooking() {
   const { slug, token } = useParams();
   const [searchParams] = useSearchParams();
+  const giftPackageId = searchParams.get("gift") || undefined;
   const sourceSeriesId = searchParams.get("continueSeries");
   const continuationStudentId = searchParams.get("student");
   const continuationStart = searchParams.get("start");
@@ -228,6 +230,63 @@ export function PublicBooking() {
       ? "Booking · Coach’D"
       : `${studio.name} — ${slug ? "Book a session" : "Booking"} · Coach’D`;
   }, [catalogLoading, slug, studio.name]);
+  const serviceForGift = giftPackageId
+    ? services.find((service) => service.slug === slug)
+    : undefined;
+  const [giftBooking, setGiftBooking] = useState<{
+    packageId: string;
+    serviceId: string;
+    booker?: AuthenticatedBooker;
+    available?: number;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (!giftPackageId || !serviceForGift) return;
+    const serviceId = serviceForGift.id;
+    const controller = new AbortController();
+    void giftRequest<{
+      id: string;
+      name: string;
+      email: string;
+      isMinor: boolean;
+      guardianName: string;
+      guardianEmail: string;
+      available: number;
+    }>("booking", { packageId: giftPackageId, serviceId }, controller.signal)
+      .then((recipient) => {
+        setGiftBooking({
+          packageId: giftPackageId,
+          serviceId,
+          available: recipient.available,
+          booker: {
+            studentId: recipient.id,
+            name: recipient.name,
+            email: recipient.email,
+            forMinor: recipient.isMinor,
+            guardianName: recipient.guardianName,
+            guardianEmail: recipient.guardianEmail,
+          },
+        });
+      })
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted)
+          setGiftBooking({
+            packageId: giftPackageId,
+            serviceId,
+            error:
+              reason instanceof Error
+                ? reason.message
+                : "The gift balance could not be loaded.",
+          });
+      });
+    return () => controller.abort();
+  }, [giftPackageId, serviceForGift]);
+  const activeGift =
+    giftBooking?.packageId === giftPackageId &&
+    giftBooking?.serviceId === serviceForGift?.id
+      ? giftBooking
+      : undefined;
+
   if (token)
     return (
       <>
@@ -278,7 +337,9 @@ export function PublicBooking() {
           <div className="booking-loading-copy">
             <span className="eyebrow">Live availability</span>
             <h1>Opening the booking calendar…</h1>
-            <p>Loading services, pricing, and the studio’s current schedule.</p>
+            <p>
+              Loading services, pricing, and the studio’s current schedule.
+            </p>
           </div>
           <div className="booking-loading-grid" aria-hidden="true">
             <i />
@@ -288,10 +349,33 @@ export function PublicBooking() {
         </section>
       )}
       {!catalogLoading &&
-      sourceSeriesId &&
-      (!selected ||
-        !continuation ||
-        booker?.studentId !== continuation.studentId) ? (
+      giftPackageId &&
+      (!activeGift?.booker || !activeGift.available || !selected) ? (
+        <section className="catalog-error" aria-live="polite">
+          <h1>Book a gifted lesson</h1>
+          {activeGift?.error ? (
+            <>
+              <p>{activeGift.error}</p>
+              <Link
+                className="button-link"
+                to={`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+              >
+                Sign in
+              </Link>
+            </>
+          ) : !selected ? (
+            <p>This gift’s service is unavailable. Contact your coach.</p>
+          ) : activeGift ? (
+            <p>All credits in this gift are currently reserved or used.</p>
+          ) : (
+            <p>Checking your gifted credits…</p>
+          )}
+        </section>
+      ) : !catalogLoading &&
+        sourceSeriesId &&
+        (!selected ||
+          !continuation ||
+          booker?.studentId !== continuation.studentId) ? (
         <section className="catalog-error">
           <h1>Open your lesson schedule</h1>
           <p>Sign in with scheduling access to continue this series.</p>
@@ -304,14 +388,29 @@ export function PublicBooking() {
         </section>
       ) : !catalogLoading && selected ? (
         <BookingFlow
-          key={continuation?.sourceSeriesId ?? selected.id}
-          service={selected}
+          key={giftPackageId ?? continuation?.sourceSeriesId ?? selected.id}
+          service={
+            giftPackageId
+              ? {
+                  ...selected,
+                  defaultLocation: "google_meet",
+                  locationOptions: ["google_meet"],
+                  recurrenceOptions: ["none"],
+                  paymentPolicies: ["credits"],
+                }
+              : selected
+          }
           offerings={offerings}
-          initialOfferingId={initialOfferingId}
+          initialOfferingId={giftPackageId ? undefined : initialOfferingId}
           live={liveCatalog}
           studio={studio}
-          booker={booker}
-          continuation={continuation}
+          booker={giftPackageId ? activeGift?.booker : booker}
+          gift={
+            giftPackageId && activeGift?.available
+              ? { packageId: giftPackageId, available: activeGift.available }
+              : undefined
+          }
+          continuation={giftPackageId ? undefined : continuation}
           initialReferralCode={referralCode}
           initialDiscountCode={rewardDiscountCode}
         />

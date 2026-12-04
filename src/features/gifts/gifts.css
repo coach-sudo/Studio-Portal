@@ -1,0 +1,125 @@
+.raffle-claim {
+  min-height: 100svh;
+  display: grid;
+  place-items: start center;
+  padding: max(24px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+}
+.raffle-claim .raffle-card {
+  width: min(100%, 36rem);
+  min-width: 0;
+  margin-block: clamp(8px, 5vh, 56px);
+  padding: clamp(18px, 5vw, 40px);
+  color: var(--on-surface);
+}
+.raffle-card .raffle-brand {
+  color: var(--muted);
+  font-weight: 700;
+  margin: 0 0 20px;
+}
+.raffle-card h1 {
+  margin: 0 0 14px;
+  overflow-wrap: anywhere;
+}
+.gift-message {
+  overflow-wrap: anywhere;
+}
+.raffle-card p {
+  line-height: 1.55;
+}
+.raffle-form {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  margin-block-start: 14px;
+}
+.raffle-form fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+.raffle-form legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.raffle-form label,
+.gift-copy-control label {
+  display: grid;
+  gap: 6px;
+  color: inherit;
+}
+.raffle-form
+  :is(input:not([type="checkbox"], [type="radio"]), textarea, select),
+.gift-copy-control input {
+  font-size: 16px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.raffle-form .raffle-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-card);
+}
+.raffle-choice input {
+  flex: 0 0 auto;
+}
+.raffle-claim button,
+.gift-copy-control button {
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+}
+.raffle-claim :is(input, button, textarea, a, summary):focus-visible {
+  outline: 2px solid var(--focus-outer);
+  outline-offset: 3px;
+}
+.raffle-terms summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.gift-copy-control {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.gift-print-ticket {
+  overflow-wrap: anywhere;
+}
+.gift-print-code {
+  border-block-start: 1px dashed currentColor;
+  margin-block-start: 24px;
+  padding-block-start: 12px;
+}
+@media print {
+  body:has(.gift-print-ticket) {
+    background: white;
+  }
+  body:has(.gift-print-ticket) * {
+    visibility: hidden;
+  }
+  body:has(.gift-print-ticket) .gift-print-ticket,
+  body:has(.gift-print-ticket) .gift-print-ticket * {
+    visibility: visible;
+  }
+  body:has(.gift-print-ticket) .gift-print-ticket {
+    position: absolute;
+    inset: 0 0 auto;
+    width: 100%;
+    color: black;
+    padding: 24mm;
+    margin: 0;
+  }
+}

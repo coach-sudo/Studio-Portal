@@ -1,3 +1,4 @@
+import { GiftedLessons } from "../gifts/GiftedLessons";
 import { ContextPhoto } from "../../components/ContextPhoto";
 import {
   ArrowRight,
@@ -168,6 +169,7 @@ export function StudentHome({
           </div>
         }
       />
+      {!isDemo && <GiftedLessons studentId={data.students[0]?.id} />}
       <JoinLessonBanner lessons={data.lessons} />
       <HomePriorities
         data={data}

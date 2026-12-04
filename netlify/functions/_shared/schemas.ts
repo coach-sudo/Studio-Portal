@@ -180,6 +180,7 @@ export const publicManageBookingSchema = z.object({
 export const publicBookingSchema = z
   .object({
     serviceId: z.string().min(1),
+    giftPackageId: uuid.optional(),
     offeringId: z.string().uuid().optional(),
     startsAt: z.string().datetime(),
     endsAt: z.string().datetime(),
@@ -223,6 +224,11 @@ export const publicBookingSchema = z
     termsVersion: z.literal("2026-08-20"),
   })
   .superRefine((value, ctx) => {
+    if (value.giftPackageId && (value.paymentPolicy !== "credits" || value.location !== "google_meet" ||
+      value.recurrence !== "none" || value.offeringId || value.continuation || value.discountCode ||
+      value.referralCode || value.createPortalProfile)) {
+      ctx.addIssue({ code: "custom", path: ["giftPackageId"], message: "Choose one virtual lesson covered by the gift." });
+    }
     if (
       (value.reviewOnly || value.reviewUnitMinor !== undefined) &&
       !value.continuation

@@ -1,3 +1,4 @@
+import { GiftManagement } from "../gifts/GiftManagement";
 import { useId, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -249,6 +250,7 @@ export function FinanceCenter({
       )}
       {view === "packages" && (
         <>
+          <GiftManagement students={data.students} isDemo={isDemo} />
           {packages}
           <ReportPanel
             data={data}
