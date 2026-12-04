@@ -25,11 +25,11 @@ describe("DOMPurify note and content rendering", () => {
   });
 });
 
-describe("DOMPurify 3.4.17 security patch", () => {
+describe("DOMPurify security regressions", () => {
   it("loads the exact patched ESM and CommonJS exports", () => {
-    expect(DOMPurify.version).toBe("3.4.17");
+    expect(DOMPurify.version).toBe("3.5.1");
     const common = createRequire(import.meta.url)("dompurify")(window);
-    expect(common.version).toBe("3.4.17");
+    expect(common.version).toBe("3.5.1");
     expect(
       common.sanitize("<p>Valid <em>scene</em><script>bad()</script></p>"),
     ).toBe("<p>Valid <em>scene</em></p>");
@@ -82,12 +82,12 @@ describe("DOMPurify 3.4.17 security patch", () => {
       '<template><p><strong>Monologue</strong><img onerror="bad()"><script>bad()</script></p></template><p>Scene</p>',
       { WHOLE_DOCUMENT: true, RETURN_DOM: true },
     );
-    const template = (result as Element).querySelector("template");
+    const template = result?.querySelector("template");
     expect(template?.content.querySelector("strong")?.textContent).toBe(
       "Monologue",
     );
     expect(template?.content.querySelector("script,[onerror]")).toBeNull();
-    expect(result.textContent).toContain("Scene");
+    expect(result?.textContent).toContain("Scene");
   });
   it("scrubs a template expression assembled across shadow text nodes", () => {
     const host = document.createElement("div"),
