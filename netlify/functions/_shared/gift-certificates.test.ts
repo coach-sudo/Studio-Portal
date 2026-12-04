@@ -1,14 +1,14 @@
 import { createHash } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import { beforeEach, expect, it, vi } from "vitest";
-import handler, { normalizeGiftCode } from "./gift-certificates";
+import handler, { normalizeGiftCode } from "../gift-certificates";
 
 const { rpc, getUser } = vi.hoisted(() => ({
   rpc: vi.fn(),
   getUser: vi.fn(),
 }));
 
-vi.mock("./_shared/supabase", () => ({
+vi.mock("./supabase", () => ({
   serviceClient: () => ({ rpc }),
   userClient: () => ({ auth: { getUser } }),
 }));
