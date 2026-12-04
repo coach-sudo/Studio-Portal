@@ -95,7 +95,7 @@ test("@mobile @a11y public gift QR destination, private validation and recipient
   await page.getByRole("button", { name: "Submit claim" }).click();
   await expect(
     page.getByRole("heading", {
-      name: "Your gift is one step closer to the stage.",
+      name: "Your gift claim is received",
     }),
   ).toBeVisible();
   expect(submitted).toBe(1);
@@ -126,4 +126,29 @@ test("@mobile gift invitation fragment stays out of HTTP requests", async ({
   await expect(page.getByText("I’d like to gift it to someone.")).toHaveCount(
     0,
   );
+});
+
+test("GIFT-01.1 verification waits for an explicit recipient action and shows coach review status", async ({
+  page,
+}) => {
+  let verifications = 0;
+  await page.route("**/api/v2/gift-certificates/verify", async (route) => {
+    verifications++;
+    await route.fulfill({
+      json: { ...fixture, state: "verified", email: "verified@example.test" },
+    });
+  });
+  await page.goto("/gift/claim#verify=" + "v".repeat(43));
+  await expect(page).toHaveURL(/\/gift\/claim$/);
+  expect(verifications).toBe(0);
+  await page.getByRole("button", { name: "Verify my email" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Email verified!" }),
+  ).toBeVisible();
+  await expect(page.getByText("verified@example.test")).toBeVisible();
+  await expect(page.getByText(/awaiting coach approval/)).toBeVisible();
+  expect(verifications).toBe(1);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width);
 });

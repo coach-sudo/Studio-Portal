@@ -11,8 +11,15 @@ type Mode = "self" | "transfer" | "guardian";
 type Invitation = {
   action: "open_transfer" | "verify" | "login";
   value: string;
+  booking?: string;
 };
-type Result = { state: string; transferLink?: string };
+type Result = Partial<GiftSummary> & {
+  state: string;
+  transferLink?: string;
+  delivery?: string;
+  email?: string;
+};
+const giftBookingPath = /^\/book\/[a-z0-9-]+\?gift=[0-9a-f-]{36}$/i;
 
 function readInvitation(): Invitation | undefined {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
@@ -22,7 +29,17 @@ function readInvitation(): Invitation | undefined {
     ["login", "login"],
   ] as const) {
     const value = fragment.get(key);
-    if (value) return { action, value };
+    if (value) {
+      const booking = fragment.get("booking");
+      return {
+        action,
+        value,
+        booking:
+          action === "login" && booking && giftBookingPath.test(booking)
+            ? booking
+            : undefined,
+      };
+    }
   }
 }
 
@@ -31,6 +48,8 @@ export default function GiftClaim() {
   const [gift, setGift] = useState<GiftSummary>();
   const [mode, setMode] = useState<Mode>();
   const [result, setResult] = useState<Result>();
+  const [correcting, setCorrecting] = useState(false);
+  const [cooldown, setCooldown] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -43,6 +62,11 @@ export default function GiftClaim() {
     if (invitation && window.location.hash)
       window.history.replaceState(null, "", window.location.pathname);
   }, [invitation]);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = window.setTimeout(() => setCooldown(false), 120_000);
+    return () => window.clearTimeout(timer);
+  }, [cooldown]);
   useEffect(() => {
     if (result || gift) heading.current?.focus();
   }, [gift, result]);
@@ -88,7 +112,7 @@ export default function GiftClaim() {
       if (invitation?.action === "login") {
         if (!supabase)
           throw new Error("The portal is temporarily unavailable.");
-        const { error: signInError } = await supabase.auth.verifyOtp({
+        const { data, error: signInError } = await supabase.auth.verifyOtp({
           token_hash: invitation.value,
           type: "email",
         });
@@ -96,7 +120,12 @@ export default function GiftClaim() {
           throw new Error(
             "This sign-in link is unavailable. Ask your coach for a fresh invitation.",
           );
-        window.location.replace("/portal");
+        const booking = invitation.booking;
+        window.location.replace(
+          data.user?.user_metadata.must_change_password === true && booking
+            ? `/change-password?giftReturn=${encodeURIComponent(booking)}`
+            : (booking ?? "/portal"),
+        );
         return;
       }
       if (invitation?.action === "verify") {
@@ -121,13 +150,26 @@ export default function GiftClaim() {
     event.preventDefault();
     const fields = Object.fromEntries(new FormData(event.currentTarget));
     void run(async () => {
+      const { recipientEmail, ...claimFields } = fields;
       const response = await giftRequest<Result>("submit", {
         mode,
-        ...fields,
+        ...claimFields,
+        ...(mode === "transfer" &&
+        typeof recipientEmail === "string" &&
+        recipientEmail.trim()
+          ? { recipientEmail: recipientEmail.trim() }
+          : {}),
         adult: fields.adult === "on",
         consent: fields.consent === "on",
       });
-      setResult(response);
+      setResult({
+        ...response,
+        email:
+          response.email ??
+          (typeof fields.email === "string" ? fields.email.trim() : undefined),
+      });
+      if (response.delivery === "accepted" || response.delivery === "sending")
+        setCooldown(true);
       setInvitation(undefined);
     });
   }
@@ -147,18 +189,33 @@ export default function GiftClaim() {
         {result ? (
           <>
             <h1 ref={heading} tabIndex={-1}>
-              {result.state === "verified"
-                ? "Your email is verified."
-                : result.state === "transfer_pending"
-                  ? "Your gift invitation is ready."
-                  : "Your gift is one step closer to the stage."}
+              {result.state === "redeemed"
+                ? "Your gifted lessons are ready!"
+                : result.state === "verified" || result.delivery === "verified"
+                  ? "Email verified!"
+                  : result.state === "transfer_pending"
+                    ? "Your gift invitation is ready."
+                    : result.delivery === "accepted"
+                      ? "Check your inbox"
+                      : "Your gift claim is received"}
             </h1>
+            {(result.title || gift) && (
+              <p>
+                {result.title ?? gift?.title} ·{" "}
+                {result.quantity ?? gift?.quantity}{" "}
+                {(result.quantity ?? gift?.quantity) === 1
+                  ? "lesson"
+                  : "lessons"}
+              </p>
+            )}
             {result.state === "transfer_pending" ? (
               <>
                 <p>
-                  Share the private link directly with the recipient or their
-                  guardian. They can accept it and complete their own claim. The
-                  link works for up to seven days, through the claim deadline.
+                  {result.delivery === "accepted"
+                    ? "We submitted the acceptance email to our mail provider. You can also share the private link below."
+                    : "Share the private link directly with the recipient or their guardian. They can accept it and complete their own claim."}{" "}
+                  The link works for up to seven days, through the claim
+                  deadline.
                 </p>
                 {result.transferLink ? (
                   <GiftCopyLink
@@ -170,9 +227,123 @@ export default function GiftClaim() {
                 )}
               </>
             ) : (
+              <>
+                {result.email && (
+                  <p>
+                    Coach’D email <strong>{result.email}</strong>
+                  </p>
+                )}
+                {result.state === "redeemed" ? (
+                  <Link
+                    className="button-link primary"
+                    to="/login?returnTo=%2Fportal"
+                  >
+                    Sign in to view your gifted lessons
+                  </Link>
+                ) : result.state === "verified" ||
+                  result.delivery === "verified" ? (
+                  <p>
+                    Your gift is awaiting coach approval. Use the same email
+                    when you sign in. Your coach can help you access Coach’D if
+                    automated email is unavailable.
+                  </p>
+                ) : (
+                  <>
+                    <p>
+                      {result.delivery === "accepted"
+                        ? "We submitted your verification email. Open it and verify your email so your coach can approve your gift. Check spam or junk if it doesn’t appear."
+                        : "Your coach needs to help you verify your email before approving your gift. If you received a private verification link, open it and choose Verify my email."}
+                    </p>
+                    {(result.delivery === "accepted" ||
+                      result.delivery === "sending" ||
+                      result.delivery === "failed" ||
+                      result.delivery === "uncertain") && (
+                      <button
+                        type="button"
+                        disabled={busy || cooldown}
+                        onClick={() =>
+                          void run(async () => {
+                            const response = await giftRequest<Result>(
+                              "resend_verification",
+                              {},
+                            );
+                            setResult({
+                              ...result,
+                              delivery: response.delivery,
+                            });
+                            setCooldown(true);
+                          })
+                        }
+                      >
+                        Resend verification email
+                      </button>
+                    )}
+                    {cooldown && (
+                      <small role="status">
+                        Please wait up to two minutes before resending.
+                      </small>
+                    )}
+                    {correcting ? (
+                      <form
+                        className="raffle-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const email = new FormData(event.currentTarget).get(
+                            "email",
+                          );
+                          void run(async () => {
+                            const response = await giftRequest<Result>(
+                              "correct_email",
+                              { email },
+                            );
+                            setResult({ ...result, ...response });
+                            setCorrecting(false);
+                          });
+                        }}
+                      >
+                        <label htmlFor="gift-correct-email">
+                          Corrected email
+                          <input
+                            id="gift-correct-email"
+                            name="email"
+                            type="email"
+                            autoComplete="email"
+                            maxLength={254}
+                            defaultValue={result.email}
+                            required
+                          />
+                        </label>
+                        <button className="primary" disabled={busy}>
+                          Save corrected email
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCorrecting(false)}
+                        >
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setCorrecting(true)}
+                        disabled={busy}
+                      >
+                        Correct email address
+                      </button>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+            {error && (
+              <p role="alert" className="form-error">
+                {error}
+              </p>
+            )}
+            {result.state !== "redeemed" && (
               <p>
-                Once your coach verifies the claim and confirms your gift,
-                you’ll receive everything you need to book your lesson.
+                <Link to="/">Return to Coach’D</Link>
               </p>
             )}
           </>
@@ -268,6 +439,7 @@ export default function GiftClaim() {
                       <input
                         id="gift-claim-email"
                         name="email"
+                        aria-describedby="gift-email-help"
                         type="email"
                         autoComplete="email"
                         required
@@ -275,6 +447,28 @@ export default function GiftClaim() {
                         defaultValue={identity?.email}
                       />
                     </label>
+                    <small id="gift-email-help">
+                      {mode === "transfer"
+                        ? "This is your contact email. The recipient or their guardian will use their own email to claim the gift."
+                        : mode === "guardian"
+                          ? "Use the email you sign in with as the guardian. The actor’s name goes in the next field."
+                          : "Use the email you want to use for Coach’D. If you already have an account, use its email when claiming, signing in, and booking."}
+                    </small>
+                    {mode === "transfer" && (
+                      <label htmlFor="gift-recipient-email">
+                        Recipient or guardian email (optional)
+                        <input
+                          id="gift-recipient-email"
+                          name="recipientEmail"
+                          type="email"
+                          maxLength={254}
+                        />
+                        <small>
+                          Share the private link yourself if studio email is
+                          unavailable.
+                        </small>
+                      </label>
+                    )}
                     {mode !== "self" && (
                       <label htmlFor="gift-claim-actor">
                         Actor’s name
@@ -412,7 +606,7 @@ export default function GiftClaim() {
                 {busy
                   ? "Opening…"
                   : invitation?.action === "verify"
-                    ? "Verify email"
+                    ? "Verify my email"
                     : invitation?.action === "login"
                       ? "Sign in"
                       : invitation

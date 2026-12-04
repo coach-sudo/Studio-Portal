@@ -1,6 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Config, Context } from "@netlify/functions";
 import { z } from "zod";
+import {
+  giftMailAvailable,
+  sendGiftCommunication,
+} from "./_shared/gift-communication";
 import { AppError, json } from "./_shared/http";
 import { provisionPortalAccount } from "./_shared/portal-access";
 import { serviceClient, userClient } from "./_shared/supabase";
@@ -32,7 +36,14 @@ const claim = z.discriminatedUnion("mode", [
     actor: name,
     consent: z.literal(true),
   }),
-  z.object({ mode: z.literal("transfer"), name, email, actor: name, message }),
+  z.object({
+    mode: z.literal("transfer"),
+    name,
+    email,
+    actor: name,
+    message,
+    recipientEmail: email.optional(),
+  }),
 ]);
 const creation = z.object({
   serviceId: uuid,
@@ -44,6 +55,7 @@ const creation = z.object({
   claimBy: date,
   transferable: z.boolean(),
   intendedActor: name.optional(),
+  recipientEmail: email.optional(),
   message,
   notes: message,
 });
@@ -110,7 +122,7 @@ function invalid() {
 
 function claimCookie(request: Request, value: string, age: number) {
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
-  return `${cookie}=${value}; Max-Age=${age}; Path=${path}/submit; HttpOnly; SameSite=Strict${secure}`;
+  return `${cookie}=${value}; Max-Age=${age}; Path=${path}/; HttpOnly; SameSite=Strict${secure}`;
 }
 
 function sessionHash(request: Request) {
@@ -128,6 +140,8 @@ const publicActions = new Set([
   "open_transfer",
   "submit",
   "verify",
+  "correct_email",
+  "resend_verification",
 ]);
 const detailActions = new Set([
   "detail",
@@ -183,6 +197,36 @@ export default async (request: Request, context: Context) => {
       actor = data.user?.id ?? null;
     }
     if (publicActions.has(action)) {
+      if (action === "correct_email" || action === "resend_verification") {
+        const session = sessionHash(request);
+        if (!session) return invalid();
+        if (action === "resend_verification")
+          return json({
+            delivery: await sendGiftCommunication(db, {
+              kind: "verification",
+              actor,
+              sessionHash: session,
+              resend: true,
+            }),
+          });
+        const address = z.object({ email }).parse(body).email;
+        const { data, error } = await db.rpc("gift_followup", {
+          p_action: "correct",
+          p: { sessionHash: session, email: address },
+          p_actor: actor,
+        });
+        if (error) throw error;
+        if (!data) return invalid();
+        return json({
+          ...data,
+          delivery: await sendGiftCommunication(db, {
+            kind: "verification",
+            actor,
+            sessionHash: session,
+            resend: true,
+          }),
+        });
+      }
       if (
         action === "open_code" ||
         action === "open_transfer" ||
@@ -198,6 +242,23 @@ export default async (request: Request, context: Context) => {
             : token.safeParse(source.data.secret).data;
         if (!value) return invalid();
         const session = secret();
+        if (action === "verify") {
+          const { data, error } = await db.rpc("gift_followup", {
+            p_action: "verify",
+            p: { sourceHash: hash(value) },
+            p_actor: actor,
+          });
+          if (error) throw error;
+          return data
+            ? json(data)
+            : json(
+                {
+                  message:
+                    "This verification link has expired or been replaced. Ask your coach for a fresh link.",
+                },
+                400,
+              );
+        }
         const { data, error } = await db.rpc("gift_claim_command", {
           p_action: action,
           p_value: { sourceHash: hash(value), sessionHash: hash(session) },
@@ -205,11 +266,9 @@ export default async (request: Request, context: Context) => {
         });
         if (error) throw error;
         if (!data) return invalid();
-        return action === "verify"
-          ? json(data)
-          : json(data, 200, {
-              "Set-Cookie": claimCookie(request, session, 1200),
-            });
+        return json(data, 200, {
+          "Set-Cookie": claimCookie(request, session, 1200),
+        });
       }
       const session = sessionHash(request);
       if (!session) return invalid();
@@ -226,8 +285,34 @@ export default async (request: Request, context: Context) => {
       });
       if (error) throw error;
       if (!data) return invalid();
+      const status =
+        details.mode === "transfer"
+          ? undefined
+          : await db.rpc("gift_followup", {
+              p_action: "claim_status",
+              p: { sessionHash: session },
+              p_actor: actor,
+            });
+      const delivery = status?.data?.verified
+        ? "verified"
+        : details.mode === "transfer"
+          ? transfer && details.recipientEmail && !data.replayed
+            ? await sendGiftCommunication(db, {
+                kind: "transfer",
+                actor,
+                sessionHash: session,
+                transferSecret: transfer,
+              })
+            : undefined
+          : await sendGiftCommunication(db, {
+              kind: "verification",
+              actor,
+              sessionHash: session,
+            });
       return json({
         ...data,
+        email: status?.data?.email,
+        delivery,
         transferLink:
           transfer && !data.replayed
             ? `${origin}/gift/claim#accept=${transfer}`
@@ -259,6 +344,55 @@ export default async (request: Request, context: Context) => {
       const { studentId } = z.object({ studentId: uuid }).parse(body);
       const { data, error } = await db.rpc("gift_credit_wallet", {
         p_student: studentId,
+        p_actor: actor,
+      });
+      if (error) throw error;
+      return json(data);
+    }
+    if (action === "send_certificate") {
+      const { id, code } = reference
+        .extend({ code: z.string().max(120) })
+        .parse(body);
+      const compact = normalizeGiftCode(code);
+      if (!compact) return invalid();
+      const review = await db.rpc("gift_followup", {
+        p_action: "review",
+        p: { id },
+        p_actor: actor,
+      });
+      if (review.error) throw review.error;
+      return json({
+        delivery: await sendGiftCommunication(db, {
+          kind: "certificate",
+          actor,
+          id,
+          privateCode: compact.match(/.{4}/g)?.join("-"),
+          resend: true,
+        }),
+      });
+    }
+    if (action === "send_verification" || action === "send_approval") {
+      const { id } = reference.parse(body);
+      const review = await db.rpc("gift_followup", {
+        p_action: "review",
+        p: { id },
+        p_actor: actor,
+      });
+      if (review.error) throw review.error;
+      return json({
+        delivery: await sendGiftCommunication(db, {
+          kind: action === "send_verification" ? "verification" : "approval",
+          actor,
+          id,
+          resend: true,
+        }),
+      });
+    }
+    if (action === "correct_claim_email") {
+      const { id, email: address } = reference.extend({ email }).parse(body);
+      const { data, error } = await db.rpc("gift_followup", {
+        p_action: "correct",
+        p: { id, email: address },
         p_actor: actor,
       });
       if (error) throw error;
@@ -317,6 +451,47 @@ export default async (request: Request, context: Context) => {
         link = `${origin}/gift/claim#${action === "transfer_link" ? "accept" : "verify"}=${invitation}`;
       }
     } else return json({ message: "Unknown gift action." }, 404);
+    if (action === "create" && values.recipientEmail && !values.intendedActor) {
+      return json(
+        { message: "Enter the name of the person receiving this certificate." },
+        422,
+      );
+    }
+    if (action === "create" && values.recipientEmail && privateCode) {
+      const { data, error } = await db.rpc("gift_followup", {
+        p_action: "create_named",
+        p: values,
+        p_actor: actor,
+      });
+      if (error) throw error;
+      const delivery = data.replayed
+        ? undefined
+        : await sendGiftCommunication(db, {
+            kind: "certificate",
+            actor,
+            id: data.id,
+            privateCode,
+          });
+      return json({
+        ...data,
+        delivery,
+        privateCode: data.replayed ? undefined : privateCode,
+      });
+    }
+    if (action === "approve") {
+      const { data, error } = await db.rpc("gift_followup", {
+        p_action: "approve",
+        p: values,
+        p_actor: actor,
+      });
+      if (error) throw error;
+      const delivery = await sendGiftCommunication(db, {
+        kind: "approval",
+        id: String(values.id),
+        actor,
+      });
+      return json({ ...data, delivery });
+    }
     const { data, error } = await db.rpc("gift_manage_command", {
       p_action: action,
       p_value: values,
@@ -365,6 +540,19 @@ export default async (request: Request, context: Context) => {
         link: `${origin}/gift/claim#login=${invitation.properties.hashed_token}`,
       });
     }
+    if (action === "detail") {
+      const review = await db.rpc("gift_followup", {
+        p_action: "review",
+        p: values,
+        p_actor: actor,
+      });
+      if (review.error) throw review.error;
+      return json({
+        ...data,
+        ...review.data,
+        emailAvailable: await giftMailAvailable(db, review.data.studioId),
+      });
+    }
     return json({
       ...data,
       privateCode: data.replayed ? undefined : privateCode,
@@ -381,6 +569,14 @@ export default async (request: Request, context: Context) => {
       typeof error === "object" && error && "message" in error
         ? String(error.message)
         : "";
+    if (message.includes("MAIL_COOLDOWN"))
+      return json(
+        {
+          message:
+            "A verification message is being prepared. Try again in two minutes.",
+        },
+        429,
+      );
     if (message.includes("FORBIDDEN"))
       return json(
         {

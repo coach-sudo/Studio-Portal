@@ -13,9 +13,9 @@ import { giftDeadline, giftRequest, type GiftSummary } from "./giftApi";
 
 const states: Record<string, string> = {
   issued: "Unclaimed",
-  transfer_pending: "Transfer pending",
-  claim_pending: "Awaiting review",
-  redeemed: "Redeemed",
+  transfer_pending: "Awaiting recipient acceptance",
+  claim_pending: "Claim submitted",
+  redeemed: "Approved · credits issued",
   revoked: "Revoked",
   deadline_passed: "Claim deadline passed",
 };
@@ -49,6 +49,11 @@ type Detail = GiftSummary & {
   transfer?: Contact;
   transferUntil?: string;
   verified: boolean;
+  eligibleStudents: string[];
+  approvedEmail?: string;
+  issuedEmail?: string;
+  emailAvailable: boolean;
+  mail?: Record<string, { status: string; at: string }>;
   notes?: string;
   intendedActor?: string;
   balance: { available: number; reserved: number };
@@ -73,8 +78,11 @@ export function GiftManagement({
   const [filter, setFilter] = useState({ search: "", status: "", page: 0 });
   const [record, setRecord] = useState<string>();
   const [create, setCreate] = useState(false);
+  const [issueRecipient, setIssueRecipient] = useState({ name: "", email: "" });
   const [code, setCode] = useState("");
   const [link, setLink] = useState("");
+  const [linkKind, setLinkKind] = useState("");
+  const [correcting, setCorrecting] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -96,12 +104,53 @@ export function GiftManagement({
       giftRequest<Detail>("detail", { id: record }, signal),
   });
   const gift = detail.data;
+  const contact = gift?.claim;
+  const matchingStudents = contact
+    ? students.filter(
+        (option) =>
+          gift?.eligibleStudents?.includes(option.id) ||
+          (contact.mode === "guardian"
+            ? option.isMinor &&
+              option.fullName.trim().toLowerCase() ===
+                contact.actor?.trim().toLowerCase() &&
+              option.guardianEmail?.toLowerCase() === contact.email
+            : !option.isMinor && option.email?.toLowerCase() === contact.email),
+      )
+    : [];
+  const selected =
+    student || (matchingStudents.length === 1 ? matchingStudents[0].id : "");
+  const ready = Boolean(gift?.eligibleStudents?.includes(selected));
+  const reviewLabel =
+    gift?.state === "claim_pending"
+      ? gift.verified
+        ? gift.eligibleStudents?.length
+          ? "Ready for review"
+          : "Needs account setup"
+        : gift.claim?.mode === "guardian"
+          ? "Awaiting guardian email verification"
+          : "Awaiting email verification"
+      : gift
+        ? states[gift.state]
+        : "";
+  const deliveryLabel = (value?: string) =>
+    value === "accepted"
+      ? "Submitted to email provider"
+      : value === "sending"
+        ? "Preparing email"
+        : value === "uncertain"
+          ? "Email submission could not be confirmed"
+          : value === "failed"
+            ? "Email could not be sent"
+            : "No automated email sent";
 
   if (isDemo) return null;
 
   function reset() {
     setCode("");
     setLink("");
+    setLinkKind("");
+    setCorrecting(false);
+    setIssueRecipient({ name: "", email: "" });
     setError("");
     setNotice("");
     setStudent("");
@@ -119,14 +168,19 @@ export function GiftManagement({
         id?: string;
         privateCode?: string;
         link?: string;
+        delivery?: string;
       }>(
         action,
         { id: record, ...values },
         undefined,
         action === "create" ? draftKey.current : undefined,
       );
-      setLink(response.link || "");
-      setCode(response.privateCode || "");
+      if (response.link || action !== "approve" || linkKind !== "onboarding") {
+        setLink(response.link || "");
+        setLinkKind(response.link ? action : "");
+      }
+      if (action === "correct_claim_email") setCorrecting(false);
+      if (action !== "send_certificate") setCode(response.privateCode || "");
       if (action === "create") {
         setCreate(false);
         setRecord(response.id);
@@ -134,8 +188,12 @@ export function GiftManagement({
       setConfirmAction(undefined);
       setNotice(
         action === "approve"
-          ? "Gift approved. Lesson credits were issued."
-          : "Gift updated.",
+          ? `Gift approved. Lesson credits were issued. ${deliveryLabel(response.delivery)}.`
+          : response.link
+            ? "Private link ready to share."
+            : response.delivery
+              ? deliveryLabel(response.delivery)
+              : "Gift updated.",
       );
       await Promise.all([
         client.invalidateQueries({ queryKey: ["gift-management", identity] }),
@@ -162,11 +220,18 @@ export function GiftManagement({
       retailMinor: Math.round(Number(form.retail) * 100),
       transferable: form.transferable === "on",
       intendedActor: form.intendedActor || undefined,
+      recipientEmail: form.recipientEmail || undefined,
     });
   }
 
   async function createLearner() {
-    if (!gift?.claim || pending.current) return;
+    if (
+      !gift?.claim ||
+      !gift.verified ||
+      matchingStudents.length ||
+      pending.current
+    )
+      return;
     pending.current = true;
     setBusy(true);
     setError("");
@@ -418,13 +483,72 @@ export function GiftManagement({
                 type="date"
               />
             </label>
+            <label htmlFor="gift-manage-recipient">
+              Existing learner (optional)
+              <select
+                id="gift-manage-recipient"
+                defaultValue=""
+                onChange={(event) => {
+                  const learner = students.find(
+                    (option) => option.id === event.target.value,
+                  );
+                  setIssueRecipient({
+                    name: learner?.fullName ?? "",
+                    email:
+                      (learner?.isMinor
+                        ? learner.guardianEmail
+                        : learner?.email) ?? "",
+                  });
+                }}
+              >
+                <option value="">
+                  Choose a learner or enter a recipient below
+                </option>
+                {students
+                  .filter((option) =>
+                    option.isMinor ? option.guardianEmail : option.email,
+                  )
+                  .map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.fullName}
+                    </option>
+                  ))}
+              </select>
+            </label>
             <label htmlFor="gift-manage-intendedActor">
               Intended actor (optional)
               <input
                 id="gift-manage-intendedActor"
                 name="intendedActor"
                 maxLength={120}
+                value={issueRecipient.name}
+                onChange={(event) =>
+                  setIssueRecipient({
+                    ...issueRecipient,
+                    name: event.target.value,
+                  })
+                }
               />
+            </label>
+            <label htmlFor="gift-manage-recipientEmail">
+              Send certificate to (optional)
+              <input
+                id="gift-manage-recipientEmail"
+                name="recipientEmail"
+                type="email"
+                maxLength={254}
+                value={issueRecipient.email}
+                onChange={(event) =>
+                  setIssueRecipient({
+                    ...issueRecipient,
+                    email: event.target.value,
+                  })
+                }
+              />
+              <small>
+                Enter the recipient’s email to send their certificate and
+                private code. Leave blank for a raffle or printed gift.
+              </small>
             </label>
             <label htmlFor="gift-manage-message">
               Personal message (optional)
@@ -477,7 +601,7 @@ export function GiftManagement({
           {gift && (
             <>
               <p>
-                {gift.certificateId} · {states[gift.state]} · {gift.category}
+                {gift.certificateId} · {reviewLabel} · {gift.category}
               </p>
               <p>
                 {gift.service} · {gift.quantity} × {gift.duration} minutes ·
@@ -492,6 +616,12 @@ export function GiftManagement({
                 collected
               </p>
               {gift.intendedActor && <p>Intended actor {gift.intendedActor}</p>}
+              {gift.issuedEmail && (
+                <p>
+                  Certificate email · {gift.issuedEmail} ·{" "}
+                  {deliveryLabel(gift.mail?.certificate?.status)}.
+                </p>
+              )}
               {gift.notes && <p>Private notes: {gift.notes}</p>}
               {gift.packageId && (
                 <p>
@@ -528,6 +658,12 @@ export function GiftManagement({
                       ? "Email verified"
                       : "Email verification pending"}
                   </p>
+                  <p>
+                    {deliveryLabel(gift.mail?.verification?.status)}.{" "}
+                    {gift.emailAvailable
+                      ? ""
+                      : "Share a private verification link directly when needed."}
+                  </p>
                   {gift.claim.actor && (
                     <p>Actor {gift.claim.actor} · Guardian consent recorded</p>
                   )}
@@ -540,12 +676,61 @@ export function GiftManagement({
               <fieldset className="raffle-form" disabled={busy}>
                 <legend>Gift actions</legend>
                 {gift.state === "claim_pending" && !gift.verified && (
-                  <button
-                    type="button"
-                    onClick={() => void act("verification_link")}
-                  >
-                    Create email verification link
-                  </button>
+                  <>
+                    <p>
+                      The recipient must open their verification link and
+                      confirm their email before you can approve the gift.
+                    </p>
+                    {gift.emailAvailable && (
+                      <button
+                        className="primary"
+                        type="button"
+                        onClick={() => void act("send_verification")}
+                      >
+                        {gift.mail?.verification?.status === "accepted"
+                          ? "Resend verification email"
+                          : "Send verification email"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void act("verification_link")}
+                    >
+                      Create private verification link
+                    </button>
+                    {correcting ? (
+                      <form
+                        className="raffle-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void act("correct_claim_email", {
+                            email: new FormData(event.currentTarget).get(
+                              "email",
+                            ),
+                          });
+                        }}
+                      >
+                        <label htmlFor="gift-coach-email">
+                          Corrected email
+                          <input
+                            id="gift-coach-email"
+                            name="email"
+                            type="email"
+                            maxLength={254}
+                            defaultValue={gift.claim?.email}
+                            required
+                          />
+                        </label>
+                        <button type="submit">
+                          Save and invalidate previous verification link
+                        </button>
+                      </form>
+                    ) : (
+                      <button type="button" onClick={() => setCorrecting(true)}>
+                        Correct recipient email
+                      </button>
+                    )}
+                  </>
                 )}
                 {gift.state === "claim_pending" && gift.verified && (
                   <>
@@ -553,7 +738,7 @@ export function GiftManagement({
                       Learner record
                       <select
                         id="gift-manage-learner"
-                        value={student}
+                        value={selected}
                         onChange={(event) => setStudent(event.target.value)}
                       >
                         <option value="">Choose the verified learner</option>
@@ -561,46 +746,72 @@ export function GiftManagement({
                           !students.some((option) => option.id === student) && (
                             <option value={student}>New linked learner</option>
                           )}
-                        {students
-                          .filter(
-                            (option) =>
-                              option.isMinor ===
-                              (gift.claim?.mode === "guardian"),
-                          )
-                          .map((option) => (
-                            <option value={option.id} key={option.id}>
-                              {option.fullName}
-                            </option>
-                          ))}
+                        {matchingStudents.map((option) => (
+                          <option value={option.id} key={option.id}>
+                            {option.fullName}
+                          </option>
+                        ))}
                       </select>
                     </label>
-                    {student && (
-                      <Link to={`/coach/students/${student}`}>
+                    {selected && (
+                      <Link to={`/coach/students/${selected}`}>
                         Review learner and guardian access
                       </Link>
                     )}
+                    <p>
+                      {ready
+                        ? `${gift.quantity} × ${gift.duration}-minute virtual ${gift.quantity === 1 ? "lesson will be added" : "lessons will be added"} to the selected learner’s account.`
+                        : "Set up or link learner access for the verified email before issuing the gift."}
+                    </p>
                     <button
+                      className="primary"
                       type="button"
-                      disabled={!student}
+                      disabled={!ready}
                       onClick={() =>
-                        void act("approve", { studentId: student })
+                        void act("approve", { studentId: selected })
                       }
                     >
-                      Approve and issue {gift.quantity}{" "}
-                      {gift.quantity === 1 ? "credit" : "credits"}
+                      Approve & issue gifted lessons
                     </button>
-                    <button
-                      type="button"
-                      disabled={!student}
-                      onClick={() =>
-                        void act("onboarding", { studentId: student })
-                      }
-                    >
-                      Prepare manual portal invitation
-                    </button>
-                    <button type="button" onClick={() => void createLearner()}>
-                      Create learner from verified claim
-                    </button>
+                    {selected && !ready && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void act("onboarding", { studentId: selected })
+                        }
+                      >
+                        Prepare private account invitation
+                      </button>
+                    )}
+                    {!matchingStudents.length && !selected && (
+                      <button
+                        type="button"
+                        onClick={() => void createLearner()}
+                      >
+                        Create learner from verified claim
+                      </button>
+                    )}
+                  </>
+                )}
+                {gift.state === "redeemed" && gift.approvedEmail && (
+                  <>
+                    <p>
+                      Approval email · {gift.approvedEmail} ·{" "}
+                      {deliveryLabel(gift.mail?.approval?.status)}.
+                    </p>
+                    {gift.emailAvailable && (
+                      <button
+                        type="button"
+                        onClick={() => void act("send_approval")}
+                      >
+                        Send or resend approval email
+                      </button>
+                    )}
+                    <GiftCopyLink
+                      multiline
+                      label="Copy approval and booking message"
+                      link={`Your gift is approved! You have ${gift.quantity} × ${gift.duration}-minute virtual ${gift.quantity === 1 ? "lesson" : "lessons"} ready to book. ${linkKind === "onboarding" && link ? `Activate Coach’D using this private link: ${link}` : `Sign in at ${window.location.origin}/login`} with ${gift.approvedEmail}. Open Your gifted lessons, choose an available appointment and confirm with your gift credit applied. The total for your gifted lesson is $0.00.`}
+                    />
                   </>
                 )}
                 {gift.state === "transfer_pending" && (
@@ -691,12 +902,35 @@ export function GiftManagement({
                     Creating a replacement invalidates the preceding gift
                     verification or transfer link.
                   </p>
+                  {linkKind === "verification_link" && gift.claim && (
+                    <GiftCopyLink
+                      multiline
+                      label="Copy verification message"
+                      link={`Hi ${gift.claim.name}! Please confirm ${gift.claim.email} so I can approve your gift. Open this private link and choose Verify my email: ${link}`}
+                    />
+                  )}
                   <GiftCopyLink
                     key={link}
                     link={link}
                     label="Copy private link"
                   />
                 </>
+              )}
+              {code && gift.issuedEmail && gift.emailAvailable && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void act("send_certificate", { code })}
+                >
+                  Send certificate again
+                </button>
+              )}
+              {code && gift.issuedEmail && (
+                <GiftCopyLink
+                  multiline
+                  label="Copy certificate message"
+                  link={`Your Coach’D gift: ${gift.title}. Claim it at ${window.location.origin}/gift/claim with this private redemption code: ${code}. You have ${gift.quantity} × ${gift.duration}-minute virtual ${gift.quantity === 1 ? "lesson" : "lessons"}, with $0.00 due for eligible bookings. Keep your code private.`}
+                />
               )}
               {code && (
                 <>
