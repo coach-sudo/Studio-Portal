@@ -1,4 +1,10 @@
-# Release A visual acceptance
+# Portal visual acceptance
+
+## PR #133 final production acceptance
+
+The owner approved the visual and functional experience at `87adeff8a840`, confirmed completed physical-device acceptance, and accepted production revision `042833e3c586` as the completed baseline. The confirmation for this revision does not specify device models or browsers. Chromium and WebKit runs are automated evidence. Earlier captures and route-level evidence below describe their respective candidates.
+
+The accepted tree passed the mandatory checks, including 64 deployed browser cases and 20 Calendar focus repetitions. The protected candidate verified exact-note dismissal, persisted Actor approval without publication, and displayed populated synthetic Finance on the complete production migration chain. Focused browser regressions covered session continuity, italic readback, responsive identity and Materials loading. Production health confirmed the merge revision, and read-only smoke checks covered route availability and historical deploy containment. [Deployed browser evidence](https://github.com/coach-sudo/Studio-Portal/actions/runs/47161143991) · [Release and operational record](REDESIGN_PROGRESS.md#accepted-studio-wide-baseline)
 
 ## A1 Lesson History
 
@@ -145,7 +151,7 @@ Coach dashboard composition follows the approved v3.1 desktop, tablet and phone 
 
 Local browser captures render the real application with isolated synthetic data. Any intercepted response is identified in the comparison. Hosted checks exercise protected staging and the existing synthetic identities. Device emulation and physical Android Chrome or iOS Safari are distinct evidence. Renew device review for the mobile toolbar and notification overlay, household selection and the reflowed Library and Actor entry. Earlier unchanged keyboard editor behavior keeps its prior acceptance, subject to regression checks.
 
-The integrated candidate remains subject to renewed owner visual acceptance and the open staged fixtures and device evidence. The two missing staging Finance functions are an environment limitation. The application continues to use the existing contracts, and this visual branch carries no schema change.
+At the time of this comparison, renewed acceptance and some staged evidence were pending. Shared staging lacked both Finance reporting functions. The final acceptance above records populated Finance on a separate synthetic database and the owner's later decision.
 
 ### Final responsive acceptance
 

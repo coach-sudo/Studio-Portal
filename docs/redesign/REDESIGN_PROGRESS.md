@@ -1,5 +1,7 @@
 # Redesign progress
 
+The portal-wide modernization is complete. The owner accepted production revision `042833e3c586` as the studio-wide baseline. See the [final release record](#accepted-studio-wide-baseline) for operational follow-ups and the [visual acceptance record](VISUAL_ACCEPTANCE.md#pr-133-final-production-acceptance) for evidence.
+
 | Work                                       | Status                                                                                                                                                                                        |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | A1 · Lesson History                        | [Scoped #118](https://github.com/coach-sudo/Studio-Portal/pull/118). Local matrix and required GitHub checks passed. The 10 broader failures match the original layout by test and assertion. |
@@ -177,6 +179,12 @@ The owner approved the visual and functional experience at `87adeff8a840` and co
 
 Production serves `042833e3c586` from locked Netlify deployment `6b11c01e4da0cb4b526c6937`. The previous privacy-safe deploy `6b10b95420298a04ff632c4e` is the application rollback target. Automatic builds are stopped and the Git-only production policy remains enforced. The production migration count, outbound settings and queued delivery counts matched before and after publication. The temporary acceptance previews and database were retired after verification.
 
-The exact accepted revision passed all required checks, including 64 deployed browser cases and 20 Calendar focus repetitions. Journey 08 passed a Stripe Checkout handoff using the restricted test key in the ephemeral CI runtime. The permanent staging credential remained masked. A fresh hosted Stripe handoff is an independent environment verification item because this release changes neither payment-provider code nor provider configuration. Confirm the sandbox credential's provenance before a fresh handoff.
+### Operational follow-ups
+
+- **Stripe sandbox.** Journey 08 passed a Stripe Checkout handoff using the restricted test key in ephemeral CI. The shared staging credential is masked. Confirm its sandbox provenance before a fresh hosted handoff. That verification was independent of PR #133 publication.
+- **Notification delivery.** Existing holds and batching preferences were preserved. The release readback recorded 47 queued emails, matching the pre-release count. That number is a release snapshot. Worker activation or release of held messages requires separate authorization.
+- **Shared staging drift.** The shared database retains an older credit ledger with `used_by_student_id` and `settles_entry_id`, different credit policies and triggers, and missing production prerequisites including `lessons.direct_checkout_id`. It also lacks `covered_student_id` and both Finance reporting functions. Leave that database available for recovery. Use a data-free environment for production-parity checks.
+
+### Reproducing synthetic migration parity
 
 For Finance parity, compare migration version lists and storage and credit ledger policies with production using read-only queries. Create a data-free branch, prove the target by its new project reference, then replay the exact migration directory from the accepted revision in a clean environment. Use a verified disposable target if the initial branch has schema drift despite matching migration records. Run the database and concurrency suites before exposing the branch through a protected preview. Seed synthetic Auth identities, Coach membership, learner and Household links, an upcoming lesson, a published note, private Actor drafts, a package ledger, a payment, a refund, and a partially paid overdue invoice. Scope browser and server keys to the disposable project. Keep provider credentials absent and workers disabled. Verify populated Finance and direct deny cases, then disconnect the preview and retire the branch. The PR #133 rehearsal passed 1,029 assertions against all 110 production migrations.
