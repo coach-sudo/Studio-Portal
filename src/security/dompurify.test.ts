@@ -82,12 +82,12 @@ describe("DOMPurify security regressions", () => {
       '<template><p><strong>Monologue</strong><img onerror="bad()"><script>bad()</script></p></template><p>Scene</p>',
       { WHOLE_DOCUMENT: true, RETURN_DOM: true },
     );
-    const template = (result as Element).querySelector("template");
+    const template = result?.querySelector("template");
     expect(template?.content.querySelector("strong")?.textContent).toBe(
       "Monologue",
     );
     expect(template?.content.querySelector("script,[onerror]")).toBeNull();
-    expect(result.textContent).toContain("Scene");
+    expect(result?.textContent).toContain("Scene");
   });
   it("scrubs a template expression assembled across shadow text nodes", () => {
     const host = document.createElement("div"),
