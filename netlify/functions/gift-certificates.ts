@@ -125,14 +125,19 @@ function claimCookie(request: Request, value: string, age: number) {
   return `${cookie}=${value}; Max-Age=${age}; Path=${path}/; HttpOnly; SameSite=Strict${secure}`;
 }
 
-function sessionHash(request: Request) {
+function claimSession(request: Request) {
   const value = request.headers
     .get("cookie")
     ?.split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(`${cookie}=`))
     ?.slice(cookie.length + 1);
-  return token.safeParse(value).success ? hash(value!) : undefined;
+  return token.safeParse(value).success ? value : undefined;
+}
+
+function sessionHash(request: Request) {
+  const value = claimSession(request);
+  return value ? hash(value) : undefined;
 }
 
 const publicActions = new Set([
@@ -198,8 +203,9 @@ export default async (request: Request, context: Context) => {
     }
     if (publicActions.has(action)) {
       if (action === "correct_email" || action === "resend_verification") {
-        const session = sessionHash(request);
-        if (!session) return invalid();
+        const value = claimSession(request);
+        if (!value) return invalid();
+        const session = hash(value);
         if (action === "resend_verification")
           return json({
             delivery: await sendGiftCommunication(db, {
@@ -217,15 +223,19 @@ export default async (request: Request, context: Context) => {
         });
         if (error) throw error;
         if (!data) return invalid();
-        return json({
-          ...data,
-          delivery: await sendGiftCommunication(db, {
-            kind: "verification",
-            actor,
-            sessionHash: session,
-            resend: true,
-          }),
-        });
+        return json(
+          {
+            ...data,
+            delivery: await sendGiftCommunication(db, {
+              kind: "verification",
+              actor,
+              sessionHash: session,
+              resend: true,
+            }),
+          },
+          200,
+          { "Set-Cookie": claimCookie(request, value, 1200) },
+        );
       }
       if (
         action === "open_code" ||

@@ -152,3 +152,71 @@ test("GIFT-01.1 verification waits for an explicit recipient action and shows co
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(page.viewportSize()!.width);
 });
+
+test("@mobile corrected email can request a new link after the cooldown", async ({
+  page,
+}) => {
+  await page.clock.install();
+  let resend = 0;
+  await page.route("**/api/v2/gift-certificates/*", async (route) => {
+    const action = new URL(route.request().url()).pathname.split("/").at(-1);
+    switch (action) {
+      case "open_code":
+        await route.fulfill({ json: fixture });
+        break;
+      case "submit":
+        await route.fulfill({
+          json: {
+            state: "claim_pending",
+            email: "old@example.test",
+            delivery: "accepted",
+          },
+        });
+        break;
+      case "correct_email":
+        expect(route.request().postDataJSON()).toEqual({
+          email: "correct@example.test",
+        });
+        await route.fulfill({
+          json: {
+            state: "claim_pending",
+            email: "correct@example.test",
+            delivery: "superseded",
+          },
+        });
+        break;
+      case "resend_verification":
+        resend++;
+        await route.fulfill({ json: { delivery: "accepted" } });
+        break;
+      default:
+        await route.abort();
+    }
+  });
+  await page.goto("/gift/claim");
+  await page.getByLabel("Private redemption code").fill("demo-gift-0001");
+  await page.getByRole("button", { name: "Find my gift" }).click();
+  await page.getByRole("radio", { name: "I’m keeping it for myself!" }).check();
+  await page.getByLabel("Your full name").fill("Example Actor");
+  await page.getByLabel("Your email").fill("old@example.test");
+  await page.getByLabel("I’m 18 or older.").check();
+  await page.getByRole("button", { name: "Submit claim" }).click();
+  await page.getByRole("button", { name: "Correct email address" }).click();
+  await page.getByLabel("Corrected email").fill("correct@example.test");
+  await page.getByRole("button", { name: "Save corrected email" }).click();
+  await expect(page.getByText("correct@example.test")).toBeVisible();
+  await expect(
+    page.getByText(/previous link is no longer valid/),
+  ).toBeVisible();
+  const button = page.getByRole("button", {
+    name: "Resend verification email",
+  });
+  await expect(button).toBeDisabled();
+  await page.clock.fastForward(121_000);
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(
+    page.getByRole("heading", { name: "Check your inbox" }),
+  ).toBeVisible();
+  expect(resend).toBe(1);
+});

@@ -49,7 +49,7 @@ export default function GiftClaim() {
   const [mode, setMode] = useState<Mode>();
   const [result, setResult] = useState<Result>();
   const [correcting, setCorrecting] = useState(false);
-  const [cooldown, setCooldown] = useState(false);
+  const [cooldown, setCooldown] = useState<number>();
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +64,10 @@ export default function GiftClaim() {
   }, [invitation]);
   useEffect(() => {
     if (!cooldown) return;
-    const timer = window.setTimeout(() => setCooldown(false), 120_000);
+    const timer = window.setTimeout(
+      () => setCooldown(undefined),
+      Math.max(0, cooldown - Date.now()),
+    );
     return () => window.clearTimeout(timer);
   }, [cooldown]);
   useEffect(() => {
@@ -169,7 +172,7 @@ export default function GiftClaim() {
           (typeof fields.email === "string" ? fields.email.trim() : undefined),
       });
       if (response.delivery === "accepted" || response.delivery === "sending")
-        setCooldown(true);
+        setCooldown(Date.now() + 120_000);
       setInvitation(undefined);
     });
   }
@@ -252,15 +255,18 @@ export default function GiftClaim() {
                     <p>
                       {result.delivery === "accepted"
                         ? "We submitted your verification email. Open it and verify your email so your coach can approve your gift. Check spam or junk if it doesn’t appear."
-                        : "Your coach needs to help you verify your email before approving your gift. If you received a private verification link, open it and choose Verify my email."}
+                        : result.delivery === "superseded"
+                          ? "Your email was corrected and the previous link is no longer valid. Request a new verification email for the corrected address."
+                          : "Your coach needs to help you verify your email before approving your gift. If you received a private verification link, open it and choose Verify my email."}
                     </p>
                     {(result.delivery === "accepted" ||
                       result.delivery === "sending" ||
                       result.delivery === "failed" ||
-                      result.delivery === "uncertain") && (
+                      result.delivery === "uncertain" ||
+                      result.delivery === "superseded") && (
                       <button
                         type="button"
-                        disabled={busy || cooldown}
+                        disabled={busy || Boolean(cooldown)}
                         onClick={() =>
                           void run(async () => {
                             const response = await giftRequest<Result>(
@@ -271,7 +277,7 @@ export default function GiftClaim() {
                               ...result,
                               delivery: response.delivery,
                             });
-                            setCooldown(true);
+                            setCooldown(Date.now() + 120_000);
                           })
                         }
                       >
@@ -280,7 +286,8 @@ export default function GiftClaim() {
                     )}
                     {cooldown && (
                       <small role="status">
-                        Please wait up to two minutes before resending.
+                        You can request another verification email in up to two
+                        minutes.
                       </small>
                     )}
                     {correcting ? (
@@ -297,6 +304,13 @@ export default function GiftClaim() {
                               { email },
                             );
                             setResult({ ...result, ...response });
+                            if (
+                              response.delivery === "superseded" ||
+                              response.delivery === "accepted" ||
+                              response.delivery === "sending"
+                            )
+                              setCooldown(Date.now() + 120_000);
+                            else setCooldown(undefined);
                             setCorrecting(false);
                           });
                         }}

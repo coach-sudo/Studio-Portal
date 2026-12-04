@@ -115,6 +115,11 @@ begin
           gift_mail=case when gift_mail ? 'verification' then
             jsonb_set(gift_mail,'{verification,status}','"superseded"') else gift_mail end
       where gift_certificates.id=g.id returning * into g;
+    if not is_coach then
+      update credit_internal.gift_claim_sessions
+        set expires_at=now()+interval '20 minutes'
+        where token_hash=session_row.token_hash;
+    end if;
     perform credit_internal.gift_audit(g,'email_corrected',p_actor);
     return jsonb_build_object('state','claim_pending','email',g.claim->>'email');
   end if;
