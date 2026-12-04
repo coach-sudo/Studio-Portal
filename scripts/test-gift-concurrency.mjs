@@ -111,6 +111,7 @@ try {
     delete from public.packages where student_id in ${fixtureStudents};
     delete from credit_internal.credit_command_receipts where student_id in ${fixtureStudents};
     delete from credit_internal.credit_coverage_jobs where student_id in ${fixtureStudents};
+    delete from public.student_credit_accounts where student_id in ${fixtureStudents};
     delete from public.audit_events where studio_id in ${fixtureStudios};
     delete from public.booking_services where studio_id in ${fixtureStudios};
     delete from public.studios where id in ${fixtureStudios};
