@@ -37,3 +37,10 @@ Page headers take titles and contextual actions. They do not choose portrait URL
 `WorkspaceToolbar` provides the shared top rail for Coach and learner roles. It accepts the studio name, search action, authorized context control and scoped actions. It has no portrait input. `PageHeader` presents the page's title and action without resolving an entity image. `Section` owns heading and region structure. Its opt-in flush treatment lets the Library put search and results on the workspace canvas while embedded resource pickers keep their current structure.
 
 `StudioToday` and `StudentPortalHome` own dashboard focal points and responsive reading order. `FamilyHub` owns the permission-scoped timeline and learner action rail. `FinanceCenter` owns its reporting ledger. `ContextPhoto` remains the rendering primitive for explicitly chosen learner and performer images. Account identity, resource selection, messaging, Activity Center, writing and publication continue to use their existing controls and data boundaries.
+
+## Accepted PR #133 interaction contracts
+
+- `AuthGate` checks role access on session initialization and sign-in. Token renewal preserves the current check, and a temporary lookup failure offers retry at the exact URL.
+- `StudioActorPages` keeps confirmation outside the scrolling preview and sends the selected revision through the existing review command. Approval and publication remain distinct.
+- `WritingArea.css` preserves visible emphasis in the editor and note readback with an italic font face and scoped style synthesis.
+- `StudentWorkspaceNotes` clears both note and lesson URL selections on dismissal. Shared overlays restore focus and scrolling, and editing keeps its existing draft protections.

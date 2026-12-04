@@ -4,7 +4,7 @@ The approved product decisions are a three-region Coach Today, useful Student an
 
 A1 keeps the entire lesson row as the existing link. On phones the two chips can wrap as a group beneath lesson context, followed by a visible Open label. This borrows the ordering from the v4 proposal while retaining the existing label and row target. The shared `Status` primitive and permission checks are reused.
 
-Open decisions include the final Actor publication and consent contract, Household aggregate ranking and payer scope, durable draft recovery, and final visual approval of the concept screens. The audit and [design authority](DESIGN_AUTHORITY.md) govern subsequent work.
+The later acceptance records supersede early proposals for Actor review and publication, Household access and payer scope, and durable draft recovery. The [design authority](DESIGN_AUTHORITY.md) governs subsequent work.
 
 ## Release B · Shared design foundations
 
@@ -44,3 +44,7 @@ The existing Actor preview retains its numbered section headings (including 01 B
 Use a quiet shared toolbar and give each workspace an independent reading order. The approved Coach plates inform the next lesson leading into the schedule and follow-up queue. Library places the catalog tools beside the records. Finance separates period collections from current balances. Family Hub keeps learner-specific work and payment actions outside of the assignment list. Connections use provider-specific rows and their existing drawers. The Actor entry introduces the current performer and separates editing, draft preview and public portfolio actions.
 
 Concept illustrations depicting extra dashboard metrics or decorative portraits remain superseded by the later owner decisions. Where there is no direct reference, preserve the applicable interaction contract and use the appropriate record or management composition. No expansion of learner account and billing capabilities belongs to this corrective preview.
+
+## Published baseline
+
+Use the accepted PR #133 composition for each workspace. Keep directories searchable and compact, individual records centered on the correct person or lesson, and Finance centered on summaries and ledger detail. Settings group related controls with their own status and actions. The shared toolbar stays compact and portraits come from the authorized subject's context. Preserve the hierarchy at narrow widths alongside role scope, exact-record links, private drafts, and separate Actor approval and publication. [Component contracts](COMPONENT_REGISTRY.md#accepted-pr-133-interaction-contracts)
