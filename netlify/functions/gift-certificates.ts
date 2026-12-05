@@ -230,7 +230,7 @@ export default async (request: Request, context: Context) => {
       const studio = await db.from("studios").select("name,settings").eq("id", access.studioId).single();
       if (studio.error) throw studio.error;
       const [local, domain] = access.contact.email.split("@");
-      const { bio: _bio, ...coach } = giftCoachProfile(studio.data.settings, studio.data.name);
+      const coach = giftCoachProfile(studio.data.settings, studio.data.name);
       return json({
         packageId: access.packageId,
         serviceSlug: access.serviceSlug,
@@ -238,7 +238,7 @@ export default async (request: Request, context: Context) => {
         forMinor: access.recipient.isMinor,
         learner: access.recipient.isMinor ? access.recipient.name.split(/\s+/)[0] : undefined,
         maskedEmail: `${local.slice(0, 1)}•••@${domain}`,
-        coach,
+        coach: { name: coach.name, title: coach.title, photo: coach.photo, website: coach.website, email: coach.email },
       }, 200, sessionSecret ? { "Set-Cookie": giftBookingCookie(sessionSecret) } : {});
     }
     if (action === "resend_booking") {

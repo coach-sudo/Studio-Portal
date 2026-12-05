@@ -576,25 +576,28 @@ export function StudioForm({
         </label>
         <details>
           <summary>Gift email coach introduction</summary>
-          <label>
+          <label htmlFor="gift-coach-bio">
             Short biography
             <textarea
+              id="gift-coach-bio"
               value={form.bookingPage.giftCoachIntro?.bio || ""}
               maxLength={650}
               onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, bio: e.target.value } } })}
             />
           </label>
-          <label>
+          <label htmlFor="gift-coach-headshot">
             Public headshot URL
             <input
+              id="gift-coach-headshot"
               type="url"
               value={form.bookingPage.giftCoachIntro?.headshotUrl || ""}
               onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, headshotUrl: e.target.value } } })}
             />
           </label>
-          <label>
+          <label htmlFor="gift-coach-website">
             Coach website
             <input
+              id="gift-coach-website"
               type="url"
               value={form.bookingPage.giftCoachIntro?.websiteUrl || ""}
               onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, websiteUrl: e.target.value } } })}
