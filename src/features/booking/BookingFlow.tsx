@@ -162,6 +162,7 @@ export function BookingFlow({
   const [name, setName] = useState(booker?.name || "");
   const [email, setEmail] = useState(booker?.email || "");
   const [phone, setPhone] = useState("");
+  const giftPhoneRequired = Boolean(personalGift && studio.bookingDefaults.requirePhone);
   const [forMinor, setForMinor] = useState(personalGift?.forMinor ?? booker?.forMinor ?? false);
   const [guardian, setGuardian] = useState(booker?.guardianName || "");
   const [guardianEmail, setGuardianEmail] = useState(
@@ -973,6 +974,21 @@ export function BookingFlow({
                 Your gift credit will be applied automatically.
               </p>
             )}
+            {giftPhoneRequired && (
+              <label htmlFor="gift-booking-phone">
+                {personalGift?.forMinor ? "Guardian phone number" : "Phone number"} (required)
+                <input
+                  id="gift-booking-phone"
+                  type="tel"
+                  autoComplete="tel"
+                  minLength={7}
+                  maxLength={30}
+                  required
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                />
+              </label>
+            )}
             {!personalGift && <div className="payment-list">
               {validPayments.map((item) => (
                 <button
@@ -1145,6 +1161,7 @@ export function BookingFlow({
                   disabled={
                     status === "saving" ||
                     !termsAccepted ||
+                    (giftPhoneRequired && phone.trim().length < 7) ||
                     Boolean(scheduleReview?.conflicts.length)
                   }
                   onClick={() => void confirm()}

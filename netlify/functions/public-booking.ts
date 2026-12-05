@@ -632,7 +632,7 @@ async function createBooking(request: Request, context: Context) {
       input.forMinor = giftRecipient.isMinor;
       input.guardianName = giftRecipient.isMinor ? giftRecipient.guardianName : undefined;
       input.guardianEmail = giftRecipient.isMinor ? giftRecipient.guardianEmail : undefined;
-      if (personalGift) input.guestPhone = undefined;
+      if (personalGift && !preferences.requirePhone) input.guestPhone = undefined;
     } else if (input.paymentPolicy === "credits") {
       const authenticated = userClient(request);
       const {

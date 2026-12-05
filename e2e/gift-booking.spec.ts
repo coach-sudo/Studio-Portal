@@ -32,6 +32,7 @@ const fixture = {
 test("@mobile personal booking opens without login and confirms a single zero-dollar lesson", async ({
   page,
 }) => {
+  const requirePhone = (page.viewportSize()?.width ?? 0) < 400;
   let exchanges = 0;
   let confirmations = 0;
   await page.route("**/api/v2/gift-certificates/*", async (route) => {
@@ -51,6 +52,7 @@ test("@mobile personal booking opens without login and confirms a single zero-do
           name: "Synthetic studio",
           timezone: "America/New_York",
           branding: {},
+          bookingDefaults: { requirePhone },
         },
         services: [service],
         offerings: [],
@@ -85,6 +87,9 @@ test("@mobile personal booking opens without login and confirms a single zero-do
       termsAccepted: true,
       forMinor: true,
     });
+    expect(route.request().postDataJSON().guestPhone).toBe(
+      requirePhone ? "2025550100" : undefined,
+    );
     await route.fulfill({
       json: {
         status: "confirmed",
@@ -122,7 +127,20 @@ test("@mobile personal booking opens without login and confirms a single zero-do
   await page
     .getByRole("checkbox", { name: /parent or legal guardian/ })
     .check();
-  await page.getByRole("button", { name: "Confirm my gifted lesson" }).click();
+  const confirm = page.getByRole("button", {
+    name: "Confirm my gifted lesson",
+  });
+  if (requirePhone) {
+    await expect(confirm).toBeDisabled();
+    await page
+      .getByRole("textbox", { name: /guardian phone number/ })
+      .fill("2025550100");
+  } else {
+    await expect(
+      page.getByRole("textbox", { name: /phone number/ }),
+    ).toHaveCount(0);
+  }
+  await confirm.click();
   await expect(
     page.getByRole("heading", { name: "You’re booked!" }),
   ).toBeVisible();
