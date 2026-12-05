@@ -5684,7 +5684,10 @@ export type Database = {
       get_material_assignment: { Args: { p_id: string }; Returns: Json }
       get_material_collection: { Args: { p_id: string }; Returns: Json }
       get_material_resource: { Args: { p_id: string }; Returns: Json }
-      gift_booking_access: { Args: { p: Json; p_action: string }; Returns: Json }
+      gift_booking_access: {
+        Args: { p: Json; p_action: string }
+        Returns: Json
+      }
       gift_booking_recipient: {
         Args: { p_actor: string; p_package: string; p_service: string }
         Returns: Json
