@@ -133,11 +133,11 @@ test("@mobile personal booking opens without login and confirms a single zero-do
   if (requirePhone) {
     await expect(confirm).toBeDisabled();
     await page
-      .getByRole("textbox", { name: /guardian phone number/ })
+      .getByRole("textbox", { name: /guardian phone number/i })
       .fill("2025550100");
   } else {
     await expect(
-      page.getByRole("textbox", { name: /phone number/ }),
+      page.getByRole("textbox", { name: /phone number/i }),
     ).toHaveCount(0);
   }
   await confirm.click();
