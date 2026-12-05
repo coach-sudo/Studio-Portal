@@ -517,6 +517,7 @@ export function StudioForm({
         studioTagline: form.studioTagline,
         coachName: form.coachName,
         coachTitle: form.coachTitle,
+        bookingPage: form.bookingPage,
         contactEmail: form.contactEmail,
         contactPhone: form.contactPhone,
         timezone: form.timezone,
@@ -573,6 +574,33 @@ export function StudioForm({
             onChange={(e) => setForm({ ...form, coachTitle: e.target.value })}
           />
         </label>
+        <details>
+          <summary>Gift email coach introduction</summary>
+          <label>
+            Short biography
+            <textarea
+              value={form.bookingPage.giftCoachIntro?.bio || ""}
+              maxLength={650}
+              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, bio: e.target.value } } })}
+            />
+          </label>
+          <label>
+            Public headshot URL
+            <input
+              type="url"
+              value={form.bookingPage.giftCoachIntro?.headshotUrl || ""}
+              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, headshotUrl: e.target.value } } })}
+            />
+          </label>
+          <label>
+            Coach website
+            <input
+              type="url"
+              value={form.bookingPage.giftCoachIntro?.websiteUrl || ""}
+              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, websiteUrl: e.target.value } } })}
+            />
+          </label>
+        </details>
         <label>
           Email
           <input

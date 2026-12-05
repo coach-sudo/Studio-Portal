@@ -41,6 +41,23 @@ export async function giftRequest<T>(
   return result;
 }
 
+export async function giftPublicRequest<T>(
+  action: "open_booking" | "booking_session" | "resend_booking",
+  data: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(`/api/v2/gift-certificates/${action}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal,
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || "Your gift could not be opened.");
+  return result;
+}
+
 export function giftDeadline(value: string) {
   return new Intl.DateTimeFormat("en-US", {
     dateStyle: "long",

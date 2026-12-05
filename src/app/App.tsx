@@ -75,6 +75,7 @@ const TermsPage = lazy(() =>
   })),
 );
 const GiftClaim = lazy(() => import("../features/gifts/GiftClaim"));
+const GiftBooking = lazy(() => import("../features/gifts/GiftBooking"));
 const PackageGift = lazy(() => import("../features/public/PackageGift"));
 const PackageLanding = lazy(() => import("../features/public/PackageLanding"));
 const CoachClassWorkspace = lazy(() =>
@@ -147,6 +148,7 @@ function AppRoutes() {
           }
         />
         <Route path="/gift/claim" element={<GiftClaim />} />
+        <Route path="/gift/book" element={<GiftBooking />} />
         <Route path="/gift/claim/:token" element={<PackageGift />} />
         <Route path="/gift/:definitionId" element={<PackageGift />} />
         <Route path="/package/:definitionId" element={<PackageLanding />} />

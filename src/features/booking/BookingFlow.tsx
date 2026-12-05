@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { giftPublicRequest } from "../gifts/giftApi";
+import type { PersonalGiftBooking } from "./PublicBooking";
 import { readApiClientError } from "../../data/apiClientError";
 import {
   buildAvailability,
@@ -77,6 +79,7 @@ export function BookingFlow({
   studio,
   booker,
   gift,
+  personalGift,
   continuation,
   initialReferralCode,
   initialDiscountCode,
@@ -88,6 +91,7 @@ export function BookingFlow({
   studio: PublicStudio;
   booker?: AuthenticatedBooker;
   gift?: { packageId: string; available: number };
+  personalGift?: PersonalGiftBooking;
   continuation?: BookingContinuation;
   initialReferralCode: string;
   initialDiscountCode: string;
@@ -100,7 +104,7 @@ export function BookingFlow({
       item.published,
   );
   const [step, setStep] = useState<Step>(
-    initialOffering || continuation ? "time" : "format",
+    initialOffering || continuation || personalGift ? "time" : "format",
   );
   const [location, setLocation] = useState<MeetingProvider>(
     service.defaultLocation,
@@ -158,7 +162,7 @@ export function BookingFlow({
   const [name, setName] = useState(booker?.name || "");
   const [email, setEmail] = useState(booker?.email || "");
   const [phone, setPhone] = useState("");
-  const [forMinor, setForMinor] = useState(booker?.forMinor || false);
+  const [forMinor, setForMinor] = useState(personalGift?.forMinor ?? booker?.forMinor ?? false);
   const [guardian, setGuardian] = useState(booker?.guardianName || "");
   const [guardianEmail, setGuardianEmail] = useState(
     booker?.guardianEmail || "",
@@ -172,6 +176,7 @@ export function BookingFlow({
   const [scheduleReview, setScheduleReview] = useState<ContinuationReview>();
   const [proposedLead, setProposedLead] = useState<number>();
   const bookingRequest = useRef<{ body: string; key: string }>(undefined);
+  const submitting = useRef(false);
   const [confirmed, setConfirmed] = useState<{
     reference: string;
     manageUrl?: string;
@@ -180,6 +185,9 @@ export function BookingFlow({
     portalRequested: boolean;
     paymentReviewUrl?: string;
     followUpRequired?: boolean;
+    bookingId?: string;
+    remaining?: number;
+    delivery?: string;
   }>();
   useEffect(() => {
     if (!validPayments.includes(payment)) setPayment(validPayments[0]);
@@ -312,7 +320,7 @@ export function BookingFlow({
   const steps: Step[] = ["format", "time", "details", "payment"];
 
   async function confirm(reviewOnly = false) {
-    if (!chosen || (proposedStarts.length > 0 && !selectedDates.length)) return;
+    if (submitting.current || !chosen || (proposedStarts.length > 0 && !selectedDates.length)) return;
     if (
       live &&
       continuation &&
@@ -320,6 +328,7 @@ export function BookingFlow({
       (!scheduleReview || scheduleReview.conflicts.length)
     )
       return;
+    submitting.current = true;
     setError("");
     setStatus("saving");
     const timezone = recurrenceTimezone;
@@ -356,11 +365,11 @@ export function BookingFlow({
         setStep("done");
         return;
       }
-      const session = isSupabaseConfigured
+      const session = isSupabaseConfigured && !personalGift
         ? await supabase?.auth.getSession()
         : undefined;
       const accessToken = session?.data.session?.access_token;
-      if ((payment === "credits" || continuation) && !accessToken) {
+      if ((payment === "credits" || continuation) && !accessToken && !personalGift) {
         window.location.assign(
           `/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`,
         );
@@ -375,12 +384,12 @@ export function BookingFlow({
         location,
         recurrence,
         paymentPolicy: payment,
-        guestName: name,
-        guestEmail: email,
+        guestName: personalGift ? "Gift recipient" : name,
+        guestEmail: personalGift ? "recipient@example.invalid" : email,
         guestPhone: phone || undefined,
         forMinor,
-        guardianName: guardian || undefined,
-        guardianEmail: guardianEmail || undefined,
+        guardianName: personalGift?.forMinor ? "Gift guardian" : guardian || undefined,
+        guardianEmail: personalGift?.forMinor ? "guardian@example.invalid" : guardianEmail || undefined,
         createPortalProfile,
         timezone,
         occurrenceCount: recurrence === "none" ? undefined : proposedCount,
@@ -408,6 +417,7 @@ export function BookingFlow({
             ? crypto.randomUUID()
             : bookingRequest.current!.key,
           ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          ...(personalGift ? { "X-Gift-Booking": "personal" } : {}),
         },
         body,
       });
@@ -426,6 +436,7 @@ export function BookingFlow({
       }
       window.sessionStorage.removeItem("studio-reward-code");
       if (result.checkoutUrl) {
+        if (gift) throw new Error("This booking could not be covered by your gift. Contact your coach for help.");
         window.location.assign(result.checkoutUrl);
         return;
       }
@@ -454,6 +465,9 @@ export function BookingFlow({
           ? `/portal/payments?${paymentReview}`
           : undefined,
         followUpRequired: result.followUpRequired,
+        bookingId: personalGift ? result.bookingId : undefined,
+        remaining: personalGift ? result.remaining : undefined,
+        delivery: personalGift ? result.delivery : undefined,
       });
       setStep("done");
     } catch (reason) {
@@ -463,6 +477,7 @@ export function BookingFlow({
           : "The booking could not be confirmed.",
       );
     } finally {
+      submitting.current = false;
       setStatus("idle");
     }
   }
@@ -477,15 +492,18 @@ export function BookingFlow({
         result={confirmed}
         message={studio.bookingDefaults.confirmationMessage}
         gift={Boolean(gift)}
-        bookingTimezone={recurrenceTimezone}
+        personalGift={personalGift}
+        bookingTimezone={personalGift ? bookingTimezone : recurrenceTimezone}
       />
     );
   return (
     <section className="booking-flow">
       <aside className="booking-summary">
-        <span className="eyebrow">Your selection</span>
+        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : "Your selection"}</span>
         <h1>{service.name}</h1>
-        <p>{service.description}</p>
+        {personalGift ? (
+          <p>Choose a time that works for you. No account or credit card required.</p>
+        ) : <p>{service.description}</p>}
         <dl>
           <div>
             <dt>Duration</dt>
@@ -499,7 +517,7 @@ export function BookingFlow({
                   ? formatMoney(0, service.currency)
                   : exactBookingPriceLabel(displayedPrice, service.currency)}
               </span>
-              {locationUpcharge > 0 && (
+              {!gift && locationUpcharge > 0 && (
                 <small>
                   {" "}
                   includes {formatMoney(
@@ -511,13 +529,19 @@ export function BookingFlow({
               )}
             </dd>
           </div>
+          {personalGift && (
+            <div>
+              <dt>Normal lesson price</dt>
+              <dd>{formatMoney(displayedPrice, service.currency)}</dd>
+            </div>
+          )}
           {gift && (
             <div>
               <dt>Gift credit applied</dt>
               <dd>
-                {formatMoney(service.priceMinor, service.currency)} ·{" "}
-                {Math.max(0, gift.available - 1)} credits available after
-                booking
+                {formatMoney(displayedPrice, service.currency)} ·{" "}
+                {personalGift ? `${gift.available} available now` :
+                  `${Math.max(0, gift.available - 1)} credits available after booking`}
               </dd>
             </div>
           )}
@@ -532,6 +556,7 @@ export function BookingFlow({
                 {formatDate(chosen.startsAt, {
                   hour: "numeric",
                   minute: "2-digit",
+                  ...(personalGift ? { timeZoneName: "short" } : {}),
                 })}
               </dd>
             </div>
@@ -550,7 +575,7 @@ export function BookingFlow({
         )}
       </aside>
       <div className="booking-step">
-        <ol className="stepper" aria-label="Booking progress">
+        {!personalGift && <ol className="stepper" aria-label="Booking progress">
           {steps.map((item, index) => (
             <li
               key={item}
@@ -566,7 +591,7 @@ export function BookingFlow({
               {item}
             </li>
           ))}
-        </ol>
+        </ol>}
         {step === "format" && (
           <div className="step-panel">
             <span className="eyebrow">Session setup</span>
@@ -792,7 +817,7 @@ export function BookingFlow({
                 >
                   Keep my existing schedule
                 </Link>
-              ) : (
+              ) : !personalGift && (
                 <button onClick={() => setStep("format")}>Back</button>
               )}
               <button
@@ -800,7 +825,7 @@ export function BookingFlow({
                 disabled={
                   !slot || (proposedStarts.length > 0 && !selectedDates.length)
                 }
-                onClick={() => setStep("details")}
+                onClick={() => setStep(personalGift ? "payment" : "details")}
               >
                 Continue <ChevronRight />
               </button>
@@ -935,13 +960,20 @@ export function BookingFlow({
         )}
         {step === "payment" && (
           <div className="step-panel">
-            <span className="eyebrow">Payment &amp; policy</span>
+            <span className="eyebrow">{personalGift ? "Gift booking" : "Payment & policy"}</span>
             <h2>
-              {continuation
+              {personalGift ? "Review your gifted lesson" : continuation
                 ? "Review lessons and payments"
                 : "Choose how to confirm"}
             </h2>
-            <div className="payment-list">
+            {personalGift && (
+              <p className="portal-notice">
+                {personalGift.learner && <>Booking for {personalGift.learner}. </>}
+                Verified {personalGift.forMinor ? "guardian " : ""}email {personalGift.maskedEmail}.
+                Your gift credit will be applied automatically.
+              </p>
+            )}
+            {!personalGift && <div className="payment-list">
               {validPayments.map((item) => (
                 <button
                   key={item}
@@ -962,7 +994,7 @@ export function BookingFlow({
                   <span>{payment === item ? <Check /> : ""}</span>
                 </button>
               ))}
-            </div>
+            </div>}
             {skippedStarts.length > 0 && !scheduleReview && (
               <div className="policy-box">
                 <strong>
@@ -1091,7 +1123,7 @@ export function BookingFlow({
               <button
                 onClick={() => {
                   setScheduleReview(undefined);
-                  setStep("details");
+                  setStep(personalGift ? "time" : "details");
                 }}
               >
                 Back
@@ -1119,7 +1151,7 @@ export function BookingFlow({
                 >
                   {status === "saving"
                     ? "Reserving your time…"
-                    : "Confirm booking"}
+                    : personalGift ? "Confirm my gifted lesson" : "Confirm booking"}
                 </button>
               )}
             </div>
@@ -1313,6 +1345,7 @@ function Confirmation({
   result,
   message,
   gift,
+  personalGift,
   bookingTimezone,
 }: {
   service: BookingService;
@@ -1326,11 +1359,33 @@ function Confirmation({
     portalRequested: boolean;
     paymentReviewUrl?: string;
     followUpRequired?: boolean;
+    bookingId?: string;
+    remaining?: number;
+    delivery?: string;
   };
   message?: string;
   gift: boolean;
+  personalGift?: PersonalGiftBooking;
   bookingTimezone: string;
 }) {
+  const [delivery, setDelivery] = useState(result.delivery);
+  const [retrying, setRetrying] = useState(false);
+
+  async function retryDelivery() {
+    if (!result.bookingId || retrying) return;
+    setRetrying(true);
+    try {
+      const response = await giftPublicRequest<{ delivery: string }>("resend_booking", {
+        bookingId: result.bookingId,
+      });
+      setDelivery(response.delivery);
+    } catch {
+      setDelivery("failed");
+    } finally {
+      setRetrying(false);
+    }
+  }
+
   return (
     <div className="booking-confirmation">
       <span className="confirmation-mark">
@@ -1339,15 +1394,24 @@ function Confirmation({
       <span className="eyebrow">
         {result.demo ? "Demo booking confirmed" : "Booking confirmed"}
       </span>
-      <h1>You’re on the calendar, {name.split(" ")[0] || "there"}.</h1>
+      <h1>{personalGift ? "You’re booked!" : `You’re on the calendar, ${name.split(" ")[0] || "there"}.`}</h1>
       <p>
         {result.demo
           ? "This session now appears throughout the interactive coach and student demo. No card was charged and no email was sent."
-          : gift
+          : personalGift
+            ? "Your gift covered this lesson. $0.00 due. Use Coach’D to find your upcoming lesson, notes and resources once you have access."
+            : gift
             ? "Your gift credit covered this virtual lesson. $0.00 due. Open your portal schedule for access details and manage your booking below."
             : message ||
               "We sent your confirmation and secure management link. Google Meet details will appear as soon as the calendar invitation is ready."}
       </p>
+      {personalGift && (
+        <p role="status">
+          {delivery === "accepted"
+            ? `Check ${personalGift.maskedEmail} for confirmation and portal access instructions.`
+            : "Your lesson is confirmed. Email confirmation is still pending. You can retry in a few minutes or ask your coach for help."}
+        </p>
+      )}
       {result.portalRequested && (
         <p className="portal-notice">
           {forMinor
@@ -1382,6 +1446,10 @@ function Confirmation({
             {service.durationMinutes} minutes · Virtual · Gift credit applied
           </span>
         )}
+        {personalGift && <span>{personalGift.coach.name}</span>}
+        {personalGift && result.remaining !== undefined && (
+          <span>{result.remaining} gifted {result.remaining === 1 ? "lesson" : "lessons"} available</span>
+        )}
         <span>Reference {result.reference}</span>
       </article>
       <div>
@@ -1394,6 +1462,16 @@ function Confirmation({
           <Link className="booking-primary" to={result.paymentReviewUrl}>
             Review automatic payments
           </Link>
+        )}
+        {personalGift && (
+          <>
+            {delivery !== "accepted" && result.bookingId && (
+              <button type="button" disabled={retrying} onClick={() => void retryDelivery()}>
+                {retrying ? "Checking delivery…" : "Retry confirmation email"}
+              </button>
+            )}
+            {(result.remaining ?? 0) > 0 && <a href="/gift/book">Book another gifted lesson</a>}
+          </>
         )}
         {gift ? (
           <Link to="/portal">Open Coach’D portal</Link>

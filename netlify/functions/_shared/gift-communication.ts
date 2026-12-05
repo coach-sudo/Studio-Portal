@@ -1,6 +1,8 @@
 import { calendarOAuthStudio } from "./calendar-oauth";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { giftBookingHash } from "./gift-booking-access";
+import { giftCoachProfile, type GiftCoachProfile } from "./gift-coach-profile";
 import { renderStudioEmail } from "./email-presentation";
 import { gmailGrantStatus, gmailOAuthConfig } from "./gmail-oauth";
 import { googleAccessToken, sendGmail } from "./google";
@@ -64,11 +66,12 @@ export async function giftMailAvailable(db: SupabaseClient, studio: string) {
 export function giftMessageContent(
   kind: Kind,
   gift: GiftMessage,
-  origin: string,
+  _origin: string,
   action: { label: string; url: string },
   coachName: string,
   studioName: string,
   privateCode?: string,
+  coach?: GiftCoachProfile,
 ) {
   const quantity = `${gift.quantity} × ${gift.duration}-minute virtual acting ${gift.quantity === 1 ? "lesson" : "lessons"}`;
   const deadline = new Intl.DateTimeFormat("en-US", {
@@ -85,14 +88,13 @@ export function giftMessageContent(
     transfer: "Someone has gifted you acting lessons!",
     certificate: "Your Coach’D gift certificate",
   }[kind];
-  const account = `Use ${gift.contact.email} to sign in and book so Coach’D can find your gift.`;
   const guardian =
     gift.contact.mode === "guardian"
-      ? ` Book on behalf of ${gift.contact.actor || "your learner"} using your guardian account.`
+      ? ` Book on behalf of ${gift.contact.actor || "your learner"}.`
       : "";
   const message = {
-    verification: `Confirm your email so your coach can review your claim. You’ll hear from us when your gift is ready to book.\n\n${account}`,
-    approval: `${action.label === "Activate your account" ? "Activate your account first, then sign in and choose your gifted lesson." : "Sign in and choose your gifted lesson."}${guardian} Choose an available appointment and confirm with your gift credit applied. Your total for the gifted lesson is $0.00.\n\n${account}${gift.quantity > 1 ? " You can book each lesson separately." : ""}`,
+    verification: `Confirm your email so your coach can review your claim. You’ll hear from your coach when your gift is ready to book.`,
+    approval: `Your gift has been approved. I’m looking forward to working together!${guardian} Choose an available time and confirm your lesson. Your gift is applied automatically and your total is $0.00. No account or credit card is required.\n\nThis personal booking link is connected to ${gift.contact.email}. Keep the link private.${gift.quantity > 1 ? " You can book each lesson separately." : ""} After the first lesson is booked, you’ll get instructions for accessing your schedule, notes and resources in Coach’D. If you already have a Coach’D account, you can also book there.`,
     certificate: `Your private redemption code is ${privateCode}. Open the Coach’D claim page and enter the code to see your gift. Keep it private. Use ${gift.contact.email} when claiming. Claim by ${deadline}, Eastern Time.`,
     transfer: `Accept the gift to see the terms and start your claim. A guardian can accept for a minor. Your coach will review the claim after your email is verified.${gift.contact.message ? `\n\nMessage from the gifter: ${gift.contact.message}` : ""}`,
   }[kind];
@@ -104,10 +106,8 @@ export function giftMessageContent(
       message,
       summary: `${gift.title}\n${quantity}\n${new Intl.NumberFormat("en-US", { style: "currency", currency: gift.currency }).format(gift.retailMinor / 100)} retail value\n$0.00 due for eligible gifted lessons`,
       primaryAction: action,
-      secondaryAction: {
-        label: "Contact Coach’D",
-        url: "https://www.d-a-j.com/",
-      },
+      coachIntro: kind === "verification" ? undefined : coach,
+      contactEmail: coach?.email,
       coachName,
       studioName,
     }),
@@ -172,59 +172,31 @@ export async function sendGiftCommunication(
       .eq("id", gift.studioId)
       .single();
     if (studio.error) throw studio.error;
-    const settings = studio.data.settings as { coachName?: string } | null;
-    const book = `/book/${encodeURIComponent(gift.serviceSlug)}?gift=${gift.packageId}`;
-    let action =
-      input.kind === "verification"
-        ? {
-            label: "Verify my email",
-            url: `${origin}/gift/claim#verify=${token}`,
-          }
-        : input.kind === "transfer"
-          ? {
-              label: "Accept your gift",
-              url: `${origin}/gift/claim#accept=${token}`,
-            }
-          : input.kind === "certificate"
-            ? { label: "Claim your gift", url: `${origin}/gift/claim` }
-            : {
-                label: "Book your gifted lesson",
-                url: `${origin}/login?returnTo=${encodeURIComponent(book)}`,
-              };
-    if (input.kind === "approval" && gift.studentId) {
-      const account = await db
-        .from("portal_accounts")
-        .select("user_id,must_change_password")
-        .eq("student_id", gift.studentId)
-        .eq("email", gift.contact.email)
-        .eq(
-          "account_type",
-          gift.contact.mode === "guardian" ? "guardian" : "student",
-        )
-        .is("linked_contact_id", null)
-        .maybeSingle();
-      if (account.error) throw account.error;
-      if (account.data?.must_change_password) {
-        const { data, error } = await db.auth.admin.generateLink({
-          type: "magiclink",
-          email: gift.contact.email,
-        });
-        if (error || !data.properties.hashed_token)
-          throw new Error("Invitation unavailable");
-        action = {
-          label: "Activate your account",
-          url: `${origin}/gift/claim#login=${data.properties.hashed_token}&booking=${encodeURIComponent(book)}`,
-        };
-      }
+    const coach = giftCoachProfile(studio.data.settings, studio.data.name);
+    if (kind === "approval") {
+      const access = await db.rpc("gift_booking_access", {
+        p_action: "issue",
+        p: { id, attempt, linkHash: giftBookingHash(token) },
+      });
+      if (access.error || !access.data?.issued) throw new Error("Booking link unavailable");
     }
+    const action =
+      kind === "verification"
+        ? { label: "Verify my email", url: `${origin}/gift/claim#verify=${token}` }
+        : kind === "transfer"
+          ? { label: "Accept your gift", url: `${origin}/gift/claim#accept=${token}` }
+          : kind === "certificate"
+            ? { label: "Claim your gift", url: `${origin}/gift/claim` }
+            : { label: "Book my gifted lesson", url: `${origin}/gift/book#book=${token}` };
     const content = giftMessageContent(
       input.kind,
       gift,
       origin,
       action,
-      settings?.coachName || "Darius",
+      coach.name,
       studio.data.name,
       input.privateCode,
+      coach,
     );
     const google = await googleAccessToken(AbortSignal.timeout(5000), {
       gmailDeliveryStudio: gift.studioId,

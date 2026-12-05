@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { sendGiftBookingConfirmation } from "./gift-booking-communication";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   giftMessageContent,
@@ -45,14 +46,14 @@ function dbFixture() {
     data:
       params.p_action === "start_delivery"
         ? { ...certificate, send: true }
-        : {},
+        : params.p_action === "issue" ? { issued: true } : {},
     error: null,
   }));
   const from = vi.fn(() => ({
     select: () => ({
       eq: () => ({
         single: async () => ({
-          data: { name: "Coach’D", settings: {} },
+          data: { name: "Coach’D", settings: { coachName: "Darius", contactEmail: "coach@d-a-j.com" } },
           error: null,
         }),
       }),
@@ -134,7 +135,7 @@ it("preserves the separate approval outcome when email submission is uncertain",
       id: certificate.id,
     }),
   ).toBe("uncertain");
-  expect(rpc.mock.calls[1][1]).toMatchObject({
+  expect(rpc.mock.calls[2][1]).toMatchObject({
     p_action: "finish_delivery",
     p: { status: "uncertain" },
   });
@@ -151,8 +152,8 @@ it("uses account-specific guardian guidance and excludes an unrelated claim dead
     gift,
     "https://gift.example.test",
     {
-      label: "Activate your account",
-      url: "https://gift.example.test/gift/claim#login=synthetic",
+      label: "Book my gifted lesson",
+      url: "https://gift.example.test/gift/book#book=synthetic",
     },
     "Darius",
     "Coach’D",
@@ -160,4 +161,66 @@ it("uses account-specific guardian guidance and excludes an unrelated claim dead
   expect(message.text).toContain("Book on behalf of Child Actor");
   expect(message.text).toContain("You can book each lesson separately.");
   expect(message.text).not.toContain("March 5");
+  expect(message.text).toContain("No account or credit card is required");
+  expect(message.text).not.toContain("guardian account");
+});
+
+it("sends a booking-scoped fragment and verifies the coach introduction renders without images", async () => {
+  const { db, rpc } = dbFixture();
+  expect(await sendGiftCommunication(db, {
+    kind: "approval", actor: "coach", id: certificate.id,
+  })).toBe("accepted");
+  const payload = mocks.send.mock.calls[0][1];
+  const link = payload.body.match(/gift\/book#book=([A-Za-z0-9_-]{43})/)?.[1];
+  expect(link).toBeDefined();
+  expect(JSON.stringify(rpc.mock.calls)).not.toContain(link);
+  expect(rpc.mock.calls[1][1]).toMatchObject({
+    p_action: "issue", p: { linkHash: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  });
+  expect(payload.body).toContain("Meet your acting coach");
+  expect(payload.body).toContain("Darius A. Journigan");
+  expect(payload.body).toContain("https://www.d-a-j.com/");
+  expect(payload.body).not.toContain("#login=");
+  expect(payload.html_body).toContain('alt="Darius A. Journigan headshot"');
+  expect(payload.html_body).toContain("169109_739295.png");
+});
+
+it("sends the verified guardian booking and activation instructions only after a confirmed gift booking", async () => {
+  const confirmed = {
+    ...certificate,
+    contact: { email: "guardian@example.test", name: "Test Guardian", mode: "guardian" },
+    recipient: { id: "learner", name: "Test Learner", isMinor: true, available: 3 },
+    recipientId: "guardian-id",
+    startsAt: "2027-01-15T15:00:00.000Z",
+    timezone: "America/New_York",
+    reference: "SYNTHETIC",
+  };
+  const rpc = vi.fn()
+    .mockResolvedValueOnce({ data: null })
+    .mockResolvedValueOnce({ data: { ...confirmed, send: true } })
+    .mockResolvedValueOnce({ data: {} })
+    .mockResolvedValueOnce({ data: { status: "accepted" } });
+  const generateLink = vi.fn().mockResolvedValue({ data: {
+    properties: { hashed_token: "synthetic-activation" },
+  } });
+  const studio = { name: "Coach’D", settings: { contactEmail: "coach@d-a-j.com" } };
+  const query = {
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), is: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: { must_change_password: true } }),
+    single: vi.fn().mockResolvedValue({ data: studio }),
+  };
+  const db = { rpc, from: () => query, auth: { admin: { generateLink } } } as unknown as SupabaseClient;
+  expect(await sendGiftBookingConfirmation(db, "session-hash", "booking-id")).toBe("unavailable");
+  expect(generateLink).not.toHaveBeenCalled();
+  expect(mocks.send).not.toHaveBeenCalled();
+  expect(await sendGiftBookingConfirmation(db, "session-hash", "booking-id")).toBe("accepted");
+  expect(generateLink).toHaveBeenCalledWith({ type: "magiclink", email: "guardian@example.test" });
+  expect(mocks.send).toHaveBeenCalledWith("synthetic", expect.objectContaining({
+    recipient: "guardian@example.test",
+    body: expect.stringContaining("Test Learner"),
+  }));
+  expect(mocks.send.mock.calls[0][1].body).toContain("gift/claim#login=synthetic-activation");
+  expect(mocks.send.mock.calls[0][1].body).toContain("$0.00 due");
+  expect(await sendGiftBookingConfirmation(db, "session-hash", "booking-id", true)).toBe("accepted");
+  expect(mocks.send).toHaveBeenCalledTimes(1);
 });
