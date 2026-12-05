@@ -44,7 +44,7 @@ it("uses the compact uppercase manifest v2 normalization", () => {
   );
 });
 
-it("passes only hashes to the database and scopes the session cookie to submission", async () => {
+it("passes only hashes to the database and scopes the session cookie to the gift API", async () => {
   const fixture = { title: "Synthetic one-session gift", quantity: 1 };
   rpc
     .mockResolvedValueOnce({ data: true, error: null })
@@ -52,7 +52,7 @@ it("passes only hashes to the database and scopes the session cookie to submissi
   const result = await send("open_code", { secret: "demo-gift-0001" });
   const session = result.headers.get("Set-Cookie")!;
   expect(session).toMatch(
-    /Max-Age=1200; Path=\/api\/v2\/gift-certificates\/submit; HttpOnly; SameSite=Strict; Secure/,
+    /Max-Age=1200; Path=\/api\/v2\/gift-certificates\/; HttpOnly; SameSite=Strict; Secure/,
   );
   expect(await result.json()).toEqual(fixture);
   expect(result.headers.get("Cache-Control")).toBe("no-store");

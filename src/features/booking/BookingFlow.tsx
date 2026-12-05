@@ -476,6 +476,8 @@ export function BookingFlow({
         forMinor={forMinor}
         result={confirmed}
         message={studio.bookingDefaults.confirmationMessage}
+        gift={Boolean(gift)}
+        bookingTimezone={recurrenceTimezone}
       />
     );
   return (
@@ -509,6 +511,16 @@ export function BookingFlow({
               )}
             </dd>
           </div>
+          {gift && (
+            <div>
+              <dt>Gift credit applied</dt>
+              <dd>
+                {formatMoney(service.priceMinor, service.currency)} ·{" "}
+                {Math.max(0, gift.available - 1)} credits available after
+                booking
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Where</dt>
             <dd>{locationLabel(location)}</dd>
@@ -1300,6 +1312,8 @@ function Confirmation({
   forMinor,
   result,
   message,
+  gift,
+  bookingTimezone,
 }: {
   service: BookingService;
   slot: string;
@@ -1314,6 +1328,8 @@ function Confirmation({
     followUpRequired?: boolean;
   };
   message?: string;
+  gift: boolean;
+  bookingTimezone: string;
 }) {
   return (
     <div className="booking-confirmation">
@@ -1327,8 +1343,10 @@ function Confirmation({
       <p>
         {result.demo
           ? "This session now appears throughout the interactive coach and student demo. No card was charged and no email was sent."
-          : message ||
-            "We sent your confirmation and secure management link. Google Meet details will appear as soon as the calendar invitation is ready."}
+          : gift
+            ? "Your gift credit covered this virtual lesson. $0.00 due. Open your portal schedule for access details and manage your booking below."
+            : message ||
+              "We sent your confirmation and secure management link. Google Meet details will appear as soon as the calendar invitation is ready."}
       </p>
       {result.portalRequested && (
         <p className="portal-notice">
@@ -1350,7 +1368,20 @@ function Confirmation({
       )}
       <article>
         <strong>{service.name}</strong>
-        <span>{formatDate(slot, { hour: "numeric", minute: "2-digit" })}</span>
+        <span>
+          {formatDate(slot, {
+            hour: "numeric",
+            minute: "2-digit",
+            ...(gift
+              ? { timeZone: bookingTimezone, timeZoneName: "short" }
+              : {}),
+          })}
+        </span>
+        {gift && (
+          <span>
+            {service.durationMinutes} minutes · Virtual · Gift credit applied
+          </span>
+        )}
         <span>Reference {result.reference}</span>
       </article>
       <div>
@@ -1364,7 +1395,11 @@ function Confirmation({
             Review automatic payments
           </Link>
         )}
-        <Link to="/book">Book another session</Link>
+        {gift ? (
+          <Link to="/portal">Open Coach’D portal</Link>
+        ) : (
+          <Link to="/book">Book another session</Link>
+        )}
       </div>
     </div>
   );

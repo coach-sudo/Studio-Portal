@@ -1,6 +1,6 @@
 import "../../styles/public.css";
 import { useEffect, useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { PasswordInput } from "./PasswordInput";
 
@@ -10,6 +10,12 @@ export function ChangeTemporaryPassword({
   recovery?: boolean;
 }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const giftReturn = params.get("giftReturn");
+  const giftBooking =
+    giftReturn && /^\/book\/[a-z0-9-]+\?gift=[0-9a-f-]{36}$/i.test(giftReturn)
+      ? giftReturn
+      : undefined;
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
@@ -92,7 +98,12 @@ export function ChangeTemporaryPassword({
         setStatus("error");
         return;
       }
-      navigate(access.destination, { replace: true });
+      navigate(
+        access.destination === "/portal" && giftBooking
+          ? giftBooking
+          : access.destination,
+        { replace: true },
+      );
     } catch {
       setStatus("error");
     }

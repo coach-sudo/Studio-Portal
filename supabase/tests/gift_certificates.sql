@@ -139,5 +139,52 @@ select is((select array_agg(quantity order by certificate_id) from credit_intern
   where studio_id=pg_temp.id(10) and certificate_id like 'HPAC-%' and state='issued' and package_id is null),
   array[1,4],'Exact manifest quantities remain unclaimed with no issued credits');
 
+select ok(not has_function_privilege('authenticated','public.gift_followup(text,jsonb,uuid)','EXECUTE'),
+  'Gift communication remains service-only');
+create temp table followup_gift as select (public.gift_followup('create_named',
+  jsonb_build_object('certificateId','E2E-DIRECT-MAIL','codeHash',repeat('a',64),'serviceId',pg_temp.id(30),
+    'title','Direct gift','occasion','E2E','category','Complimentary gift','quantity',1,'retailMinor',6000,
+    'claimBy',(now() at time zone 'America/New_York')::date+7,'transferable',true,
+    'intendedActor','E2E actor','recipientEmail','e2e-gift-actor@example.test'),pg_temp.id(1))->>'id')::uuid cert;
+select is(public.gift_followup('start_delivery',jsonb_build_object('id',(select cert from followup_gift),
+  'kind','certificate','attempt','direct-1','tokenHash',repeat('a',64)),pg_temp.id(1))#>>'{contact,email}',
+  'e2e-gift-actor@example.test','Named certificate is sent only to its stored recipient');
+select is(public.gift_followup('start_delivery',jsonb_build_object('id',(select cert from followup_gift),
+  'kind','certificate','attempt','direct-2','tokenHash',repeat('a',64)),pg_temp.id(1))->>'send',null,
+  'An automatic issuance retry cannot send a second certificate');
+select lives_ok($$select public.gift_followup('finish_delivery',jsonb_build_object('id',(select cert from followup_gift),
+  'kind','certificate','attempt','direct-1','status','accepted'),pg_temp.id(1))$$,'Only the matching attempt completes delivery');
+select is(public.gift_claim_command('open_code',jsonb_build_object('sourceHash',repeat('a',64),
+  'sessionHash','named-session'),null)->>'quantity','1','Issued recipient can open the unaltered gift code');
+select is(pg_temp.submit('named-session','{"mode":"self","name":"E2E actor","email":"typo@example.test","adult":true}')->>'state',
+  'claim_pending','An unsigned claimant can submit without issuing credits');
+select is(public.gift_followup('start_delivery','{"sessionHash":"named-session","kind":"verification","attempt":"try-1","tokenHash":"synthetic-old"}',null)->>'send',
+  'true','First verification reserves the private delivery attempt');
+select lives_ok($$select public.gift_followup('finish_delivery','{"sessionHash":"named-session","kind":"verification",
+  "attempt":"try-1","status":"accepted"}',null)$$,'A provider acceptance can be recorded separately from approval');
+select is(public.gift_followup('correct','{"sessionHash":"named-session","email":"e2e-gift-actor@example.test"}',null)->>'email',
+  'e2e-gift-actor@example.test','The submitted browser can correct an unverified claim');
+select is(public.gift_followup('verify','{"sourceHash":"synthetic-old"}',null),null::jsonb,
+  'Correcting the address invalidates the superseded link');
+select is(public.gift_followup('start_delivery','{"sessionHash":"named-session","kind":"verification","attempt":"try-2",
+  "tokenHash":"synthetic-cooldown","resend":true}',null)->>'retryAfter','120','Corrections cannot reset the delivery cooldown');
+select lives_ok($$select pg_temp.coach('verification_link',(select cert from followup_gift),
+  '{"tokenHash":"synthetic-correct"}')$$,'Manual fallback is independent of the provider cooldown');
+select is(public.gift_followup('verify','{"sourceHash":"synthetic-correct"}',null)->>'state','verified',
+  'Explicit verification opens a scoped status receipt');
+select is(public.gift_followup('approve',jsonb_build_object('id',(select cert from followup_gift),'studentId',pg_temp.id(20)),pg_temp.id(1))->>'state',
+  'redeemed','Follow-up approval commits credits using the established ledger function');
+select is(public.gift_followup('verify','{"sourceHash":"synthetic-correct"}',null)->>'state','redeemed',
+  'A used link only shows the current receipt without repeating verification');
+select is(public.gift_followup('start_delivery',jsonb_build_object('id',(select cert from followup_gift),
+  'kind','approval','attempt','approval-1'),pg_temp.id(1))#>>'{contact,email}',
+  'e2e-gift-actor@example.test','Approval sends only to the verified recipient');
+select is(public.gift_followup('start_delivery',jsonb_build_object('id',(select cert from followup_gift),
+  'kind','approval','attempt','approval-2'),pg_temp.id(1))->>'send',null,
+  'An approval retry does not create another delivery attempt');
+select is((select count(*) from public.package_credit_entries e
+  where e.package_id=(select package_id from credit_internal.gift_certificates where id=(select cert from followup_gift))),
+  1::bigint,'Delivery attempts do not issue additional credits');
+
 select * from finish();
 rollback;

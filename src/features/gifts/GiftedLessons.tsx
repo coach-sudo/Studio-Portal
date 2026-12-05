@@ -9,6 +9,7 @@ type GiftBalance = GiftSummary & {
   serviceSlug: string;
   available: number;
   reserved: number;
+  consumed: number;
   bookable: boolean;
 };
 
@@ -23,13 +24,14 @@ export function GiftedLessons({ studentId }: { studentId?: string }) {
   const gifts = data?.filter((gift) => gift.available > 0 || gift.reserved > 0);
   if (!gifts?.length) return null;
   return (
-    <Section title="Your gifted lessons">
+    <Section title="Your gifted lessons are ready!">
       <div className="table-list">
         {gifts.map((gift) => (
           <article key={gift.packageId}>
             <div>
               <strong>
-                {gift.available} available · {gift.reserved} reserved
+                {gift.available} available · {gift.reserved} reserved ·{" "}
+                {gift.consumed} used
               </strong>
               <p>
                 Private virtual acting lessons · {gift.duration} minutes each

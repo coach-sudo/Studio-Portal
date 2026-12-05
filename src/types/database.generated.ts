@@ -5696,6 +5696,10 @@ export type Database = {
         Args: { p_actor: string; p_student: string }
         Returns: Json
       }
+      gift_followup: {
+        Args: { p: Json; p_action: string; p_actor: string }
+        Returns: Json
+      }
       gift_manage_command: {
         Args: { p_action: string; p_actor: string; p_value: Json }
         Returns: Json
