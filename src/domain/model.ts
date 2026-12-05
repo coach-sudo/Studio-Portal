@@ -733,6 +733,7 @@ export interface StudioSettings {
   };
   bookingCopy: { eyebrow: string; headline: string; intro: string };
   bookingPage: {
+    giftCoachIntro?: { bio?: string; headshotUrl?: string; websiteUrl?: string };
     footerWebsiteUrl: string;
     footerWebsiteLabel: string;
     showCoachName: boolean;

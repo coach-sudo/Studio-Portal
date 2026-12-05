@@ -186,5 +186,49 @@ select is((select count(*) from public.package_credit_entries e
   where e.package_id=(select package_id from credit_internal.gift_certificates where id=(select cert from followup_gift))),
   1::bigint,'Delivery attempts do not issue additional credits');
 
+-- Personal links represent only booking authority over the already-issued lot.
+select ok(not has_function_privilege('anon','public.gift_booking_access(text,jsonb)','EXECUTE'),
+  'Anonymous callers have no direct access to booking credentials');
+select ok(not has_table_privilege('authenticated','credit_internal.gift_booking_access','SELECT'),
+  'Authenticated callers cannot inspect personal link hashes');
+select is(public.gift_booking_access('manual_issue',jsonb_build_object('id',(select cert from followup_gift),
+  'actor',pg_temp.id(4),'linkHash',repeat('b',64))),null::jsonb,'Another studio cannot issue a replacement link');
+select is(public.gift_booking_access('issue',jsonb_build_object('id',(select cert from followup_gift),
+  'attempt','approval-1','linkHash',repeat('b',64)))->>'issued','true','The committed approval authorizes one link');
+select is(public.gift_booking_access('exchange',jsonb_build_object('linkHash',repeat('b',64),
+  'sessionHash',repeat('c',64)))#>>'{recipient,id}',pg_temp.id(20)::text,'Explicit exchange uses the verified learner');
+select is(public.gift_booking_access('exchange',jsonb_build_object('linkHash',repeat('b',64),
+  'sessionHash',repeat('d',64))),null::jsonb,'A second browser cannot replay a consumed link');
+select is(public.gift_booking_access('exchange',jsonb_build_object('linkHash',repeat('b',64),
+  'sessionHash',repeat('d',64),'existingSessionHash',repeat('c',64)))->>'keepSession','true','A recipient can reopen the email in the same browser');
+select is(public.gift_booking_access('session',jsonb_build_object('sessionHash',repeat('c',64)))->>'serviceId',
+  pg_temp.id(30)::text,'Personal access is scoped to the exact eligible service');
+
+insert into public.bookings(id,studio_id,student_id,service_id,reference,guest_name,guest_email,
+  starts_at,ends_at,timezone,location,status,payment_policy,total_minor,policy_snapshot,manage_token_hash)
+values(pg_temp.id(61),pg_temp.id(10),pg_temp.id(20),pg_temp.id(30),'E2E-PERSONAL-GIFT','E2E actor',
+  'e2e-gift-actor@example.test',date_trunc('day',now())+interval '6 days',
+  date_trunc('day',now())+interval '6 days 1 hour','America/New_York','google_meet','held','credits',0,
+  jsonb_build_object('giftPackageId',(select package_id from credit_internal.gift_certificates where id=(select cert from followup_gift)),
+    'giftBookingGrant',encode(sha256(repeat('c',64)::bytea),'hex')),'e2e-personal-token');
+select is(public.gift_booking_access('mail_start',jsonb_build_object('sessionHash',repeat('c',64),
+  'bookingId',pg_temp.id(61),'attempt',pg_temp.id(90))),null::jsonb,'Portal access mail cannot be prepared before booking');
+select is(public.confirm_booking(pg_temp.id(61),null,0,null)->>'bookingId',pg_temp.id(61)::text,
+  'Personal booking is confirmed through the canonical booking command');
+select is(public.confirm_booking(pg_temp.id(61),null,0,null)->>'duplicate','true','Canonical confirmation is replay-safe');
+select is(public.gift_booking_access('session',jsonb_build_object('sessionHash',repeat('c',64)))#>>'{recipient,available}',
+  '0','The scoped booking reserves exactly one canonical credit');
+select is(public.gift_booking_access('mail_start',jsonb_build_object('sessionHash',repeat('c',64),
+  'bookingId',pg_temp.id(61),'attempt',pg_temp.id(90)))#>>'{contact,email}','e2e-gift-actor@example.test',
+  'Confirmed booking delivers only to the verified recipient');
+select is(public.gift_booking_access('mail_start',jsonb_build_object('sessionHash',repeat('c',64),
+  'bookingId',pg_temp.id(61),'attempt',pg_temp.id(91),'resend',true))->>'status','sending','Concurrent mail retries are fenced');
+select lives_ok($$select public.gift_booking_access('mail_finish',jsonb_build_object('sessionHash',repeat('c',64),
+  'bookingId',pg_temp.id(61),'attempt',pg_temp.id(90),'status','accepted'))$$,'Delivery acceptance is independent of booking');
+select is(public.gift_booking_access('mail_start',jsonb_build_object('sessionHash',repeat('c',64),
+  'bookingId',pg_temp.id(61),'attempt',pg_temp.id(91),'resend',true))->>'status','accepted','Accepted mail does not resend');
+update credit_internal.gift_booking_access set session_until=now()-interval '1 second' where session_hash=repeat('c',64);
+select is(public.gift_booking_access('session',jsonb_build_object('sessionHash',repeat('c',64))),null::jsonb,
+  'An expired booking session cannot authorize another lesson');
 select * from finish();
 rollback;

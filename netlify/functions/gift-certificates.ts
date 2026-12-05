@@ -5,6 +5,12 @@ import {
   giftMailAvailable,
   sendGiftCommunication,
 } from "./_shared/gift-communication";
+import {
+  giftBookingCookie, giftBookingHash, giftBookingSession, newGiftBookingToken,
+  resolvePersonalGift, type PersonalGift,
+} from "./_shared/gift-booking-access";
+import { sendGiftBookingConfirmation } from "./_shared/gift-booking-communication";
+import { giftCoachProfile } from "./_shared/gift-coach-profile";
 import { AppError, json } from "./_shared/http";
 import { provisionPortalAccount } from "./_shared/portal-access";
 import { serviceClient, userClient } from "./_shared/supabase";
@@ -142,6 +148,9 @@ function sessionHash(request: Request) {
 
 const publicActions = new Set([
   "open_code",
+  "open_booking",
+  "booking_session",
+  "resend_booking",
   "open_transfer",
   "submit",
   "verify",
@@ -195,6 +204,48 @@ export default async (request: Request, context: Context) => {
       body = JSON.parse(raw);
     } catch {
       return json({ message: "This request could not be read." }, 400);
+    }
+    if (action === "open_booking" || action === "booking_session") {
+      let access: PersonalGift | null = null;
+      let sessionSecret: string | undefined;
+      if (action === "open_booking") {
+        const parsed = z.object({ secret: token, session: token }).parse(body);
+        const result = await db.rpc("gift_booking_access", {
+          p_action: "exchange",
+          p: {
+            linkHash: giftBookingHash(parsed.secret),
+            sessionHash: giftBookingHash(parsed.session),
+            existingSessionHash: giftBookingSession(request),
+          },
+        });
+        if (result.error) throw result.error;
+        access = result.data as unknown as PersonalGift | null;
+        if (access && !access.keepSession) sessionSecret = parsed.session;
+      } else {
+        const session = giftBookingSession(request);
+        if (session) access = await resolvePersonalGift(db, session);
+      }
+      if (!access)
+        return json({ message: "This personal booking link is unavailable. Ask your coach for a fresh link." }, 403);
+      const studio = await db.from("studios").select("name,settings").eq("id", access.studioId).single();
+      if (studio.error) throw studio.error;
+      const [local, domain] = access.contact.email.split("@");
+      const coach = giftCoachProfile(studio.data.settings, studio.data.name);
+      return json({
+        packageId: access.packageId,
+        serviceSlug: access.serviceSlug,
+        available: access.recipient.available,
+        forMinor: access.recipient.isMinor,
+        learner: access.recipient.isMinor ? access.recipient.name.split(/\s+/)[0] : undefined,
+        maskedEmail: `${local.slice(0, 1)}•••@${domain}`,
+        coach: { name: coach.name, title: coach.title, photo: coach.photo, website: coach.website, email: coach.email },
+      }, 200, sessionSecret ? { "Set-Cookie": giftBookingCookie(sessionSecret) } : {});
+    }
+    if (action === "resend_booking") {
+      const session = giftBookingSession(request);
+      if (!session) return json({ message: "Ask your coach for a fresh booking link." }, 403);
+      const { bookingId } = z.object({ bookingId: uuid }).parse(body);
+      return json({ delivery: await sendGiftBookingConfirmation(db, session, bookingId, true) });
     }
     let actor: string | null = null;
     if (request.headers.get("authorization")) {
@@ -381,6 +432,16 @@ export default async (request: Request, context: Context) => {
         }),
       });
     }
+    if (action === "personal_booking_link") {
+      const { id } = reference.parse(body);
+      const bookingToken = newGiftBookingToken();
+      const { data, error } = await db.rpc("gift_booking_access", {
+        p_action: "manual_issue", p: { id, actor, linkHash: giftBookingHash(bookingToken) },
+      });
+      if (error) throw error;
+      if (!data) throw AppError.forbidden();
+      return json({ link: `${origin}/gift/book#book=${bookingToken}` });
+    }
     if (action === "send_verification" || action === "send_approval") {
       const { id } = reference.parse(body);
       const review = await db.rpc("gift_followup", {
@@ -539,16 +600,7 @@ export default async (request: Request, context: Context) => {
         )
           throw new Error("REVIEW_REQUIRED");
       }
-      const { data: invitation, error: inviteError } =
-        await db.auth.admin.generateLink({
-          type: "magiclink",
-          email: data.email,
-        });
-      if (inviteError || !invitation.properties.hashed_token)
-        throw inviteError || new Error("Invite unavailable");
-      return json({
-        link: `${origin}/gift/claim#login=${invitation.properties.hashed_token}`,
-      });
+      return json({ prepared: true });
     }
     if (action === "detail") {
       const review = await db.rpc("gift_followup", {

@@ -175,10 +175,8 @@ export function GiftManagement({
         undefined,
         action === "create" ? draftKey.current : undefined,
       );
-      if (response.link || action !== "approve" || linkKind !== "onboarding") {
-        setLink(response.link || "");
-        setLinkKind(response.link ? action : "");
-      }
+      setLink(response.link || "");
+      setLinkKind(response.link ? action : "");
       if (action === "correct_claim_email") setCorrecting(false);
       if (action !== "send_certificate") setCode(response.privateCode || "");
       if (action === "create") {
@@ -189,7 +187,9 @@ export function GiftManagement({
       setNotice(
         action === "approve"
           ? `Gift approved. Lesson credits were issued. ${deliveryLabel(response.delivery)}.`
-          : response.link
+          : action === "onboarding"
+            ? "Verified booking identity prepared. You can approve the gift now."
+            : response.link
             ? "Private link ready to share."
             : response.delivery
               ? deliveryLabel(response.delivery)
@@ -254,7 +254,7 @@ export function GiftManagement({
       });
       setStudent(result.resource.id);
       setNotice(
-        "Learner created. Open the record or prepare its private portal invitation.",
+        "Learner created. Open the record or prepare the verified booking identity.",
       );
       await invalidateStudioDomains(client, ["students"]);
     } catch (reason) {
@@ -780,7 +780,7 @@ export function GiftManagement({
                           void act("onboarding", { studentId: selected })
                         }
                       >
-                        Prepare private account invitation
+                        Prepare verified booking identity
                       </button>
                     )}
                     {!matchingStudents.length && !selected && (
@@ -807,11 +807,16 @@ export function GiftManagement({
                         Send or resend approval email
                       </button>
                     )}
-                    <GiftCopyLink
-                      multiline
-                      label="Copy approval and booking message"
-                      link={`Your gift is approved! You have ${gift.quantity} × ${gift.duration}-minute virtual ${gift.quantity === 1 ? "lesson" : "lessons"} ready to book. ${linkKind === "onboarding" && link ? `Activate Coach’D using this private link: ${link}` : `Sign in at ${window.location.origin}/login`} with ${gift.approvedEmail}. Open Your gifted lessons, choose an available appointment and confirm with your gift credit applied. The total for your gifted lesson is $0.00.`}
-                    />
+                    <button type="button" onClick={() => void act("personal_booking_link")}>
+                      Create a private booking link
+                    </button>
+                    {linkKind === "personal_booking_link" && link && (
+                      <GiftCopyLink
+                        multiline
+                        label="Copy approval and booking message"
+                        link={`Your gift is ready to book! Choose a time for your gifted lesson using this personal link: ${link}\nYour gift covers the full cost. No account or credit card is required. Keep this link private and ask your coach for a new one if it expires.`}
+                      />
+                    )}
                   </>
                 )}
                 {gift.state === "transfer_pending" && (

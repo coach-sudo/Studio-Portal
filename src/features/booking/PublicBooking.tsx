@@ -21,11 +21,22 @@ import {
   type PublicStudio,
 } from "./PublicBooking.shared";
 
-export function PublicBooking() {
-  const { slug, token } = useParams();
+export type PersonalGiftBooking = {
+  packageId: string;
+  serviceSlug: string;
+  available: number;
+  maskedEmail: string;
+  learner?: string;
+  forMinor: boolean;
+  coach: { name: string; title: string; photo?: string; website?: string; email?: string };
+};
+
+export function PublicBooking({ personalGift }: { personalGift?: PersonalGiftBooking } = {}) {
+  const { slug: routeSlug, token } = useParams();
+  const slug = personalGift?.serviceSlug || routeSlug;
   const [searchParams] = useSearchParams();
-  const giftPackageId = searchParams.get("gift") || undefined;
-  const sourceSeriesId = searchParams.get("continueSeries");
+  const giftPackageId = personalGift?.packageId || searchParams.get("gift") || undefined;
+  const sourceSeriesId = personalGift ? null : searchParams.get("continueSeries");
   const continuationStudentId = searchParams.get("student");
   const continuationStart = searchParams.get("start");
   const continuationCadence = searchParams.get("cadence");
@@ -96,7 +107,7 @@ export function PublicBooking() {
     let active = true;
     const load = async () => {
       setBooker(undefined);
-      if (!supabase) return;
+      if (!supabase || personalGift) return;
       const {
         data: { session },
       } = await supabase.auth.getSession();
@@ -152,12 +163,12 @@ export function PublicBooking() {
     return () => {
       active = false;
     };
-  }, [continuationStudentId, sourceSeriesId]);
+  }, [continuationStudentId, sourceSeriesId, personalGift]);
   useEffect(() => {
     let active = true;
     const controller = new AbortController(),
       timeout = window.setTimeout(() => controller.abort(), 12000);
-    const sessionRequest = supabase
+    const sessionRequest = supabase && !personalGift
       ? supabase.auth.getSession()
       : Promise.resolve({ data: { session: null } } as any);
     sessionRequest
@@ -221,7 +232,7 @@ export function PublicBooking() {
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [personalGift]);
   useEffect(() => {
     applyStudioBranding(studio.branding);
   }, [studio.branding]);
@@ -241,7 +252,7 @@ export function PublicBooking() {
     error?: string;
   }>();
   useEffect(() => {
-    if (!giftPackageId || !serviceForGift) return;
+    if (!giftPackageId || !serviceForGift || personalGift) return;
     const serviceId = serviceForGift.id;
     const controller = new AbortController();
     void giftRequest<{
@@ -280,7 +291,7 @@ export function PublicBooking() {
           });
       });
     return () => controller.abort();
-  }, [giftPackageId, serviceForGift]);
+  }, [giftPackageId, serviceForGift, personalGift]);
   const activeGift =
     giftBooking?.packageId === giftPackageId &&
     giftBooking?.serviceId === serviceForGift?.id
@@ -303,12 +314,22 @@ export function PublicBooking() {
   const selected = services.find((service) => service.slug === slug);
   return (
     <main className="booking-public">
-      <BookingHeader
-        back={Boolean(selected)}
-        studio={studio}
-        booker={booker}
-        loading={catalogLoading}
-      />
+      {personalGift ? (
+        <header className="gift-booking-coach">
+          {personalGift.coach.photo && (
+            <img src={personalGift.coach.photo} alt={`${personalGift.coach.name} headshot`} width={56} height={64} />
+          )}
+          <div>
+            <strong>{personalGift.coach.name}</strong>
+            <span>{personalGift.coach.title}</span>
+            {personalGift.coach.website && (
+              <a href={personalGift.coach.website} target="_blank" rel="noreferrer">Meet your acting coach</a>
+            )}
+          </div>
+        </header>
+      ) : (
+        <BookingHeader back={Boolean(selected)} studio={studio} booker={booker} loading={catalogLoading} />
+      )}
       {!liveCatalog && isDemoMode && (
         <div className="demo-banner">
           <TriangleAlert />
@@ -350,7 +371,7 @@ export function PublicBooking() {
       )}
       {!catalogLoading &&
       giftPackageId &&
-      (!activeGift?.booker || !activeGift.available || !selected) ? (
+      (!selected || (personalGift ? !personalGift.available : !activeGift?.booker || !activeGift.available)) ? (
         <section className="catalog-error" aria-live="polite">
           <h1>Book a gifted lesson</h1>
           {activeGift?.error ? (
@@ -365,7 +386,7 @@ export function PublicBooking() {
             </>
           ) : !selected ? (
             <p>This gift’s service is unavailable. Contact your coach.</p>
-          ) : activeGift ? (
+          ) : activeGift || personalGift ? (
             <p>All credits in this gift are currently reserved or used.</p>
           ) : (
             <p>Checking your gifted credits…</p>
@@ -406,10 +427,11 @@ export function PublicBooking() {
           studio={studio}
           booker={giftPackageId ? activeGift?.booker : booker}
           gift={
-            giftPackageId && activeGift?.available
+            personalGift ?? (giftPackageId && activeGift?.available
               ? { packageId: giftPackageId, available: activeGift.available }
-              : undefined
+              : undefined)
           }
+          personalGift={personalGift}
           continuation={giftPackageId ? undefined : continuation}
           initialReferralCode={referralCode}
           initialDiscountCode={rewardDiscountCode}

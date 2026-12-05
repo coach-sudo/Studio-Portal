@@ -12,6 +12,8 @@ import {
   zonedDateTimeToUtc,
 } from "./_shared/timezone";
 import { ensureBookingPortalAccess } from "./_shared/portal-access";
+import { giftBookingSession, resolvePersonalGift } from "./_shared/gift-booking-access";
+import { sendGiftBookingConfirmation } from "./_shared/gift-booking-communication";
 import { queueBookingEmails } from "./_shared/booking-email";
 import { cancelConfirmedBooking } from "./_shared/booking-cancellation";
 import {
@@ -312,8 +314,39 @@ async function createBooking(request: Request, context: Context) {
     raw = await request.json(),
     input = publicBookingSchema.parse(raw),
     db = serviceClient(),
-    idempotencyKey = `public-booking:${idempotency}`,
     requestHash = hash(JSON.stringify(raw));
+  const personal = request.headers.get("x-gift-booking") === "personal";
+  const sessionHash = personal ? giftBookingSession(request) : undefined;
+  const personalGift = sessionHash ? await resolvePersonalGift(db, sessionHash) : null;
+  if (personal && (request.headers.get("origin") !== new URL(request.url).origin ||
+      !personalGift || personalGift.packageId !== input.giftPackageId ||
+      personalGift.serviceId !== input.serviceId)) {
+    throw new Error("FORBIDDEN: Ask your coach for a fresh personal booking link.");
+  }
+  const giftActor = input.giftPackageId && !personal
+    ? (await userClient(request).auth.getUser()).data.user?.id : undefined;
+  if (input.giftPackageId && !personalGift && !giftActor) throw new Error("FORBIDDEN");
+  const giftRecipient = personalGift?.recipient ?? (input.giftPackageId && giftActor
+    ? await db.rpc("gift_booking_recipient", {
+        p_package: input.giftPackageId, p_service: input.serviceId, p_actor: giftActor,
+      }).then(({ data, error }) => { if (error) throw error; return data; })
+    : null);
+  if (input.giftPackageId && !giftRecipient) throw new Error("FORBIDDEN");
+  const idempotencyKey = input.giftPackageId
+    ? `public-booking:gift:${hash(`${sessionHash || giftActor}:${input.giftPackageId}:${idempotency}`)}`
+    : `public-booking:${idempotency}`;
+  async function recoverPersonalBooking() {
+    if (!sessionHash || !personalGift) return undefined;
+    const { data } = await db.from("bookings").select("id,reference")
+      .eq("studio_id", personalGift.studioId).eq("student_id", personalGift.recipient.id)
+      .eq("service_id", personalGift.serviceId).eq("starts_at", input.startsAt)
+      .eq("status", "confirmed").eq("policy_snapshot->>giftPackageId", personalGift.packageId)
+      .eq("policy_snapshot->>giftBookingGrant", hash(sessionHash)).limit(1).maybeSingle();
+    return data ? {
+      bookingId: data.id, reference: data.reference, status: "confirmed",
+      remaining: personalGift.recipient.available,
+    } : undefined;
+  }
   if (!input.reviewOnly) {
     const { data: existing } = await db
       .from("idempotency_keys")
@@ -326,8 +359,12 @@ async function createBooking(request: Request, context: Context) {
           "VALIDATION_FAILED: Idempotency key was reused with different booking details.",
         );
       if (existing.response) return existing.response;
+      const recovered = await recoverPersonalBooking();
+      if (recovered) return recovered;
       throw new Error("BOOKING_PROCESSING");
     }
+    const recovered = await recoverPersonalBooking();
+    if (recovered) return recovered;
     const { error: claimError } = await db.from("idempotency_keys").insert({
       key: idempotencyKey,
       command: "public_booking",
@@ -337,10 +374,14 @@ async function createBooking(request: Request, context: Context) {
     if (claimError) {
       const { data: claimed } = await db
         .from("idempotency_keys")
-        .select("response")
+        .select("request_hash,response")
         .eq("key", idempotencyKey)
         .maybeSingle();
+      if (claimed && claimed.request_hash !== requestHash)
+        throw new Error("VALIDATION_FAILED: Idempotency key was reused with different booking details.");
       if (claimed?.response) return claimed.response;
+      const recovered = await recoverPersonalBooking();
+      if (recovered) return recovered;
       throw new Error("BOOKING_PROCESSING");
     }
   }
@@ -365,6 +406,7 @@ async function createBooking(request: Request, context: Context) {
         .eq("studio_id", studioId)
         .eq("published", true)
         .single();
+    if (personalGift && personalGift.studioId !== studioId) throw new Error("FORBIDDEN");
     if (serviceError || !service)
       throw new Error("VALIDATION_FAILED: Service is unavailable.");
     if (input.referralCode) {
@@ -581,22 +623,16 @@ async function createBooking(request: Request, context: Context) {
       )
         throw new Error("SLOT_UNAVAILABLE");
     }
-    if (input.giftPackageId) {
-      if (!authenticatedActor) throw new Error("FORBIDDEN");
-      const { data: recipient, error } = await db.rpc("gift_booking_recipient", {
-        p_package: input.giftPackageId, p_service: service.id, p_actor: authenticatedActor,
-      });
-      if (error) throw error;
-      if (!recipient) throw new Error("FORBIDDEN");
-      if (recipient.available < 1) throw new Error("CREDIT_UNAVAILABLE");
-      authenticatedStudent = recipient;
-      // The verified learner supplies booking identity. A client cannot switch the
-      // booking to a different student or write alternate contact information.
-      input.guestName = recipient.name;
-      input.guestEmail = recipient.email;
-      input.forMinor = recipient.isMinor;
-      input.guardianName = recipient.isMinor ? recipient.guardianName : undefined;
-      input.guardianEmail = recipient.isMinor ? recipient.guardianEmail : undefined;
+    if (giftRecipient) {
+      if (giftRecipient.available < 1) throw new Error("CREDIT_UNAVAILABLE");
+      authenticatedStudent = giftRecipient;
+      // Resolve identity and contact details from the authorized learner, not the form.
+      input.guestName = giftRecipient.name;
+      input.guestEmail = giftRecipient.email;
+      input.forMinor = giftRecipient.isMinor;
+      input.guardianName = giftRecipient.isMinor ? giftRecipient.guardianName : undefined;
+      input.guardianEmail = giftRecipient.isMinor ? giftRecipient.guardianEmail : undefined;
+      if (personalGift && !preferences.requirePhone) input.guestPhone = undefined;
     } else if (input.paymentPolicy === "credits") {
       const authenticated = userClient(request);
       const {
@@ -991,6 +1027,7 @@ async function createBooking(request: Request, context: Context) {
           ...service.policy,
           policyVersion: service.policy_version,
           giftPackageId: input.giftPackageId,
+          ...(sessionHash ? { giftBookingGrant: hash(sessionHash) } : {}),
         },
         pricing_snapshot: {
           basePriceMinor: Number(pricingRule?.price_minor ?? service.price_minor),
@@ -1067,6 +1104,21 @@ async function createBooking(request: Request, context: Context) {
       createdSeriesId = undefined;
       createdHoldIds = [];
       claimedDiscountId = undefined;
+      if (sessionHash && personalGift) {
+        // Persist confirmation before any provider call, so an email retry can
+        // never recreate the booking or reserve another credit.
+        const result = {
+          bookingId: booking.id,
+          reference: booking.reference,
+          status: "confirmed",
+        };
+        await finish(result);
+        const [delivery, gift] = await Promise.all([
+          sendGiftBookingConfirmation(db, sessionHash, booking.id),
+          resolvePersonalGift(db, sessionHash).catch(() => null),
+        ]);
+        return finish({ ...result, remaining: gift?.recipient.available, delivery });
+      }
       const result = await finish({
         bookingId: booking.id,
         reference: booking.reference,

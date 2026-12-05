@@ -9,7 +9,12 @@ const { rpc, getUser } = vi.hoisted(() => ({
 }));
 
 vi.mock("./supabase", () => ({
-  serviceClient: () => ({ rpc }),
+  serviceClient: () => ({
+    rpc,
+    from: () => ({ select: () => ({ eq: () => ({ single: async () => ({
+      data: { name: "Synthetic studio", settings: { contactEmail: "coach@d-a-j.com" } },
+    }) }) }) }),
+  }),
   userClient: () => ({ auth: { getUser } }),
 }));
 
@@ -95,4 +100,26 @@ it("applies the existing rate limit before looking up a code", async () => {
     429,
   );
   expect(rpc).toHaveBeenCalledTimes(1);
+});
+
+it("exchanges a personal link for a secure cookie and exposes only minimal booking context", async () => {
+  const link = "a".repeat(43);
+  const session = "b".repeat(43);
+  const contact = { name: "Example guardian", email: "guardian@example.test" };
+  rpc.mockResolvedValueOnce({ data: true }).mockResolvedValueOnce({ data: {
+    packageId: "gift-package", serviceSlug: "eligible-lesson", studioId: "studio",
+    recipientId: "internal-guardian", contact,
+    recipient: { id: "internal-learner", name: "Example Learner", available: 4, isMinor: true },
+  } });
+  const result = await send("open_booking", { secret: link, session });
+  expect(result.status).toBe(200);
+  expect(result.headers.get("Set-Cookie")).toContain("HttpOnly; Secure; SameSite=Strict");
+  expect(result.headers.get("Cache-Control")).toBe("no-store");
+  expect(await result.json()).toMatchObject({
+    packageId: "gift-package", serviceSlug: "eligible-lesson",
+    available: 4, maskedEmail: "g•••@example.test", learner: "Example",
+  });
+  expect(JSON.stringify(rpc.mock.calls)).not.toContain(link);
+  expect(JSON.stringify(rpc.mock.calls)).not.toContain(session);
+  expect(getUser).not.toHaveBeenCalled();
 });
