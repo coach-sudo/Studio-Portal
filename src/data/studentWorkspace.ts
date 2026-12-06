@@ -98,6 +98,22 @@ export async function loadFinancialOverview(
   );
 }
 
+const availableCreditSchema = z.object({
+  available: z.number().int().nonnegative(),
+});
+
+export async function loadStudentAvailableCredit(
+  studentId: string,
+  signal: AbortSignal,
+) {
+  if (!supabase) throw new Error("Database unavailable.");
+  const { data, error } = await supabase
+    .rpc("student_credit_summary", { p_student: studentId })
+    .abortSignal(signal);
+  if (error) throw error;
+  return availableCreditSchema.parse(data).available;
+}
+
 export async function loadWorkspaceResource(
   studentId: string,
   resourceId: string,

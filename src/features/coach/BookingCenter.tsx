@@ -19,7 +19,13 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { WorkspaceReturn } from "../../components/WorkspaceReturn";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import {
   Drawer,
   EmptyState,
@@ -89,6 +95,7 @@ function calendarBookings(lesson: Lesson, data: StudioSnapshot): Booking[] {
 
 export function BookingCenter() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state: navigationState } = useLocation();
   const openedAppointmentRequest = useRef("");
   const appointmentOpener = useRef<{
     lesson: string;
@@ -115,8 +122,8 @@ export function BookingCenter() {
     setDialog({ type: "manual" });
     const next = new URLSearchParams(searchParams);
     next.delete("create");
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
+    setSearchParams(next, { replace: true, state: navigationState });
+  }, [navigationState, searchParams, setSearchParams]);
   const { data, isLoading, isDemo } = useStudioRoute(
     "coach",
     undefined,
@@ -216,12 +223,15 @@ export function BookingCenter() {
       element: opener,
       opened: false,
     };
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      next.set("lesson", lesson.id);
-      next.delete("booking");
-      return next;
-    });
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("lesson", lesson.id);
+        next.delete("booking");
+        return next;
+      },
+      { state: navigationState },
+    );
     // The URL effect opens the drawer after navigation commits. Opening local
     // state first lets a fresh snapshot with the old URL immediately close it
     // and consume its focus-return intent before the real drawer opens.
@@ -237,7 +247,7 @@ export function BookingCenter() {
         next.delete("lesson");
         return next;
       },
-      { replace: true },
+      { replace: true, state: navigationState },
     );
   }
 
@@ -371,7 +381,7 @@ export function BookingCenter() {
         next.set("lesson", receipt.lessonId);
         return next;
       },
-      { replace: true },
+      { replace: true, state: navigationState },
     );
   }
 
@@ -435,6 +445,7 @@ export function BookingCenter() {
 
   return (
     <div className="page booking-center">
+      <WorkspaceReturn from={/^\/coach\/students\//} label="Back to student" />
       <PageHeader
         title="Scheduling"
         action={

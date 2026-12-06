@@ -183,11 +183,12 @@ const domainQueryOptions = (
   studentId: string | undefined,
   domain: StudioDomain,
   enabled = true,
+  scoped = queryLayerV2Enabled,
 ) => ({
   queryKey: studioDomainQueryKey(role, studentId, domain),
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     loadStudioSnapshot(role, studentId, [domain], signal),
-  enabled: enabled && isSupabaseConfigured && queryLayerV2Enabled,
+  enabled: enabled && isSupabaseConfigured && scoped,
   staleTime: domain === "identity" ? 3 * 60_000 : 30_000,
   gcTime: 30 * 60_000,
   placeholderData: studentId ? undefined : keepPreviousData,
@@ -267,6 +268,7 @@ export async function invalidateStudioDomains(
     // refresh as V2 domain queries rather than waiting for the polling timer.
     queryClient.invalidateQueries({ queryKey: ["studio-legacy"] }),
     queryClient.invalidateQueries({ queryKey: ["student-workspace-summary"] }),
+    queryClient.invalidateQueries({ queryKey: ["student-workspace-credit"] }),
     queryClient.invalidateQueries({ queryKey: ["student-financial-summary"] }),
     queryClient.invalidateQueries({ queryKey: ["studio-financial-dashboard"] }),
     ...(selected.has("finance")
@@ -381,6 +383,7 @@ export const useStudioRoute = (
   role: Role = "coach",
   studentId?: string,
   requestedDomains: readonly StudioDomain[] = studioDomains,
+  { scoped = queryLayerV2Enabled } = {},
 ) => {
   const store = useStudioStore();
   const domains = [...new Set(requestedDomains)];
@@ -388,9 +391,9 @@ export const useStudioRoute = (
   const domainQueries = useQueries({
     queries: groups.map((group) =>
       group.length === 1
-        ? domainQueryOptions(role, studentId, group[0])
+        ? domainQueryOptions(role, studentId, group[0], true, scoped)
         : {
-            ...domainQueryOptions(role, studentId, group[0]),
+            ...domainQueryOptions(role, studentId, group[0], true, scoped),
             queryKey: [
               "studio-domain",
               role,
@@ -406,7 +409,7 @@ export const useStudioRoute = (
     queryKey: legacyStudioQueryKey(role, studentId),
     queryFn: ({ signal }) =>
       loadStudioSnapshot(role, studentId, studioDomains, signal),
-    enabled: isSupabaseConfigured && !queryLayerV2Enabled,
+    enabled: isSupabaseConfigured && !scoped,
     staleTime: 0,
     gcTime: 5 * 60_000,
     refetchOnMount: "always",
@@ -435,7 +438,7 @@ export const useStudioRoute = (
       isDemo: false,
       error: new Error("Production database configuration is unavailable."),
     };
-  if (!queryLayerV2Enabled) return { ...legacyQuery, isDemo: false };
+  if (!scoped) return { ...legacyQuery, isDemo: false };
 
   const snapshots = domainQueries.flatMap((query) =>
     query.data ? [query.data] : [],

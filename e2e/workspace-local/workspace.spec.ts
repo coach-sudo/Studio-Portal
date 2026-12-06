@@ -64,7 +64,7 @@ test("coach search, exact lesson, return, refresh and URL filters", async ({
   await expect(
     page.getByRole("heading", { name: "Maya Kim", exact: true }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Lessons", exact: true }).click();
+  await page.getByRole("link", { name: "Training", exact: true }).click();
   await page.locator('a[href*="lessons/lesson-maya"]').first().click();
   await expect(page).toHaveURL(/lessons\/lesson-maya/);
   await page.getByRole("button", { name: /Back/ }).last().click();

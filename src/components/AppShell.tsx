@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { useStudioRoute } from "../hooks/useStudio";
+import { queryLayerV2Enabled, useStudioRoute } from "../hooks/useStudio";
 import { applyStudioBranding } from "../lib/branding";
 import { Dialog } from "./Primitives";
 import { ActivityCenter } from "./ActivityCenter";
@@ -21,11 +21,15 @@ import { SessionAction } from "./SessionAction";
 import "./IdentityActions.css";
 
 export function AppShell() {
-  const { data, isDemo } = useStudioRoute("coach", undefined, ["identity"]);
+  const { pathname } = useLocation();
+  const { data, isDemo } = useStudioRoute("coach", undefined, ["identity"], {
+    scoped:
+      queryLayerV2Enabled ||
+      /^\/coach\/(?:students\/[^/]+|households)(?:\/|$)/.test(pathname),
+  });
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
-  const { pathname } = useLocation();
   const today = pathname === "/coach/today";
   useEffect(() => {
     const open = (event: KeyboardEvent) => {

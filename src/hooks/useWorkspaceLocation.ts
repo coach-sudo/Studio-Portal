@@ -142,7 +142,7 @@ export function WorkspaceLocationProvider({
   const update: UpdateParams = (change, replace = false) => {
     const next = change(new URLSearchParams(pending.current.params));
     pending.current.params = next;
-    setParams(next, { replace });
+    setParams(next, { replace, state: location.state });
   };
   return createElement(
     WorkspaceDrafts.Provider,
@@ -191,15 +191,16 @@ export function useWorkspaceNavigation(fallback = "/coach/students") {
   const location = useLocation(),
     navigate = useNavigate();
   const guards = useContext(WorkspaceDrafts);
-  const returnState = () => ({
+  const returnState = (returnFocus?: string) => ({
     returnTo: location.pathname + location.search + location.hash,
     returnKey: location.key,
     returnScroll: window.scrollY,
+    returnFocus,
     returnState: location.state,
   });
-  const open = (to: string) => {
+  const open = (to: string, returnFocus?: string) => {
     if (guards && !guards.confirm()) return false;
-    navigate(to, { state: returnState() });
+    navigate(to, { state: returnState(returnFocus) });
     return true;
   };
   const back = () => {
@@ -208,13 +209,39 @@ export function useWorkspaceNavigation(fallback = "/coach/students") {
       returnTo?: unknown;
       returnState?: Record<string, unknown>;
       returnScroll?: number;
+      returnFocus?: string;
     } | null;
     navigate(safeReturnPath(state?.returnTo, fallback), {
       replace: true,
-      state: { ...state?.returnState, restoredScroll: state?.returnScroll },
+      state: {
+        ...state?.returnState,
+        restoredScroll: state?.returnScroll,
+        restoredFocus: state?.returnFocus,
+      },
     });
   };
   return { open, back, returnState };
+}
+
+/** Restore focus once the originating link or button is mounted again. */
+export function useWorkspaceReturnFocus() {
+  const location = useLocation();
+  const restored = (location.state as { restoredFocus?: unknown } | null)
+    ?.restoredFocus;
+  const focusedKey = useRef<string | undefined>(undefined);
+  return useCallback(
+    (element: HTMLElement | null) => {
+      if (
+        element &&
+        element.id === restored &&
+        focusedKey.current !== location.key
+      ) {
+        focusedKey.current = location.key;
+        element.focus({ preventScroll: true });
+      }
+    },
+    [location.key, restored],
+  );
 }
 
 export function useUrlNumber(key: string, fallback: number, maximum = 10000) {

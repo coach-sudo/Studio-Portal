@@ -828,11 +828,20 @@ function Inbox({
       <WorkspaceReturn
         from={
           role === "coach"
-            ? /^\/coach\/(bookings|students\/)/
+            ? /^\/coach\/(?:bookings|students\/[^/]+\/lessons)(?:[/?#]|$)/
             : /^\/portal\/lessons\//
         }
         label="Back to lesson"
       />
+      {role === "coach" && (
+        <WorkspaceReturn
+          from={
+            /^\/coach\/students\/[^/?#]+(?:[?#]|$|\/(?!lessons(?:[/?#]|$)))/
+          }
+          label="Back to student"
+        />
+      )}
+
       <PageHeader
         title="Inbox"
         action={

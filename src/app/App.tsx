@@ -64,6 +64,11 @@ const BookingCenter = lazy(() =>
     default: module.BookingCenter,
   })),
 );
+const HouseholdWorkspace = lazy(() =>
+  import("../features/coach/HouseholdWorkspace").then((module) => ({
+    default: module.HouseholdWorkspace,
+  })),
+);
 const StudentWorkspace = lazy(() =>
   import("../features/coach/StudentWorkspace").then((module) => ({
     default: module.StudentWorkspace,
@@ -185,6 +190,10 @@ function AppRoutes() {
           <Route path="studio" element={<StudioHub />} />
           <Route path="records/:kind/:recordId" element={<RecordRoute />} />
           <Route path="bookings" element={<BookingCenter />} />
+          <Route
+            path="households/:contactId?"
+            element={<HouseholdWorkspace />}
+          />
           <Route path="students/:studentId/*" element={<StudentWorkspace />} />
           <Route path="inbox" element={<CoachInbox />} />
           <Route path="campaigns" element={<Campaigns />} />

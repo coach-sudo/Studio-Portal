@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { loadWorkspaceSummary } from "../../data/studentWorkspace";
+import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import type { Lesson } from "../../domain/model";
 import { useStudioRoute } from "../../hooks/useStudio";
 
@@ -28,3 +31,27 @@ export const belongsToStudent = (
   );
 
 export type Data = NonNullable<ReturnType<typeof useStudioRoute>["data"]>;
+
+export function useStudentWorkspaceSummary(
+  studentId: string | undefined,
+  isDemo: boolean,
+) {
+  const identity = usePrivateIdentity();
+  return useQuery({
+    queryKey: ["student-workspace-summary", identity, studentId],
+    enabled: !isDemo && Boolean(identity && studentId),
+    queryFn: ({ signal }) => loadWorkspaceSummary(studentId!, signal),
+    refetchInterval: 30_000,
+  });
+}
+
+export function nextDemoLesson(data: Data, studentId: string) {
+  return data.lessons
+    .filter(
+      (item) =>
+        item.status === "scheduled" &&
+        Date.parse(item.startsAt) >= Date.now() &&
+        belongsToStudent(data, item, studentId),
+    )
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0];
+}

@@ -316,3 +316,216 @@
     padding-inline: var(--space-1);
   }
 }
+.workspace-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--wash);
+  color: var(--muted);
+}
+
+.student-record-page .student-record-identity h1 {
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+}
+
+.workspace-context,
+.workspace-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.workspace-context {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-context li,
+.workspace-context a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-context a,
+.workspace-subnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 40px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.workspace-context a {
+  display: inline-block;
+  align-content: center;
+  background: var(--wash);
+}
+
+.workspace-subnav {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-1);
+}
+
+.workspace-subnav a.active,
+.workspace-subnav a[aria-current="page"] {
+  background: var(--wash);
+  font-weight: 700;
+}
+
+.workspace-subnav a:hover,
+.workspace-context a:hover {
+  text-decoration: underline;
+}
+
+.workspace-information {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+}
+
+.workspace-information-group {
+  min-width: 0;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.workspace-information-group > header,
+.household-learner > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-information-group h2 {
+  font-size: 1.05rem;
+  margin: 0;
+}
+
+.workspace-information-group header > button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  flex: none;
+}
+
+.workspace-information-group dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.workspace-information-group dl .full,
+.workspace-information-group:last-child {
+  grid-column: 1 / -1;
+}
+
+.workspace-information-group dt,
+.household-contact-details small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.workspace-information-group dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workspace-information-form label.workspace-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-information-form label.workspace-checkbox input {
+  width: auto;
+  min-height: auto;
+}
+
+.workspace-information-form textarea {
+  min-height: 9rem;
+}
+
+.household-directory-page .roster-search {
+  max-width: 34rem;
+}
+
+.household-result-list {
+  margin-top: var(--space-3);
+}
+
+.household-result > div,
+.household-contact-details > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.household-result > svg {
+  width: 18px;
+}
+
+.household-learners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.household-learner {
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.household-learner h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.household-contact-details {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--wash);
+  border-radius: var(--radius-control);
+  margin-block: var(--space-3);
+}
+
+.household-contact-details a,
+.household-learner h3 a,
+.household-lesson a {
+  display: inline-block;
+  align-content: center;
+  min-height: 44px;
+}
+
+.household-lesson {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+
+.household-lesson svg {
+  width: 18px;
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .workspace-information,
+  .household-learners {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-context a,
+  .workspace-subnav a {
+    min-height: 44px;
+  }
+}

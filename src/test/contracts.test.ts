@@ -322,8 +322,8 @@ describe("database contracts", () => {
   });
 
   it("shows only future scheduled lessons as the student overview next lesson", () => {
-    const overview = studentWorkspace.slice(
-      studentWorkspace.indexOf("function Overview("),
+    const overview = readSources(
+      "src/features/coach/StudentWorkspace.shared.ts",
     );
     expect(overview).toMatch(
       /item\.status\s*===\s*"scheduled"[\s\S]{0,250}(?:new Date\(item\.startsAt\)\.getTime\(\)|Date\.parse\(item\.startsAt\))[\s\S]{0,100}(?:Date\.now\(\)|now)/,
