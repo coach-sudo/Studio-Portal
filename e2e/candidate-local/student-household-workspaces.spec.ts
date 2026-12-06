@@ -20,6 +20,7 @@ test("coach workspace preserves exact student, edits and household return contex
     studentWorkspaces: true,
     student: "Jordan Morgan",
     guardian: "Casey Morgan",
+    coach: "Review Coach",
   });
 
   await page.goto(student);
@@ -28,6 +29,9 @@ test("coach workspace preserves exact student, edits and household return contex
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Next lesson/ }).first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "What matters now" }),
   ).toBeVisible();
   await fits(page);
   await page.screenshot({
@@ -109,6 +113,33 @@ test("coach workspace preserves exact student, edits and household return contex
     training.getByRole("link", { name: "Coach notes" }),
   ).toHaveAttribute("aria-current", "page");
 
+  await training.getByRole("link", { name: "Materials", exact: true }).click();
+  await expect(page).toHaveURL(/\/materials$/);
+  await training.getByRole("link", { name: "Actor Page", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Actor page", exact: true }),
+  ).toBeVisible();
+  const primary = page.getByRole("navigation", {
+    name: "Jordan Morgan sections",
+  });
+  await primary.getByRole("link", { name: "Account", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Household contacts" }),
+  ).toBeVisible();
+  await primary.getByRole("link", { name: "Billing", exact: true }).click();
+  await expect(
+    page.getByText("Student pricing", { exact: true }),
+  ).toBeVisible();
+  await fits(page);
+
+  await page.goto(`${roster}/70000000-0000-4000-8000-000000000016`);
+  await expect(
+    page.getByRole("heading", { name: "Taylor Chen" }),
+  ).toBeVisible();
+  await expect(
+    page.locator(".workspace-context a[href*='/households/']"),
+  ).toHaveCount(0);
+
   await page.goto(roster);
   await page.getByRole("link", { name: "Households", exact: true }).click();
   await page
@@ -130,7 +161,7 @@ test("coach workspace preserves exact student, edits and household return contex
   await page.screenshot({
     path: info.outputPath("connected-household.png"),
     animations: "disabled",
-    fullPage: true,
+    fullPage: page.viewportSize()!.width > 700,
   });
   expect(
     (

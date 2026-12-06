@@ -146,6 +146,15 @@ export async function installFixture(
       email: "avery@example.test",
       user_id: null,
     },
+    {
+      ...student,
+      id: "70000000-0000-4000-8000-000000000016",
+      full_name: "Taylor Chen",
+      preferred_name: "Taylor",
+      email: "taylor@example.test",
+      user_id: null,
+      is_minor: false,
+    },
   ];
   const additionalContacts = [
     {
