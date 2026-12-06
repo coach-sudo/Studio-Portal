@@ -393,6 +393,8 @@ export async function installFixture(
       });
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
       const rpc = url.pathname.split("/").pop();
+      if (rpc === "coach_student_private_fields")
+        return reply(route, { notes: {}, rateReasons: {} });
       if (rpc === "portal_student_contexts") {
         const requested = req.postDataJSON()?.p_student;
         const permitted =
