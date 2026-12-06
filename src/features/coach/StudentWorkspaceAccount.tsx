@@ -1045,9 +1045,12 @@ export function Account({
                         />
                       </label>
                     ))}
-                    <label>
+                    <label
+                      htmlFor={`student-rate-reason-${student.id}-${service.id}`}
+                    >
                       Private pricing reason
                       <textarea
+                        id={`student-rate-reason-${student.id}-${service.id}`}
                         name="privateReason"
                         rows={3}
                         defaultValue={rule?.reason ?? ""}
