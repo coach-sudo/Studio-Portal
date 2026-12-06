@@ -27,7 +27,7 @@ export function StudentContextLinks({
   isDemo: boolean;
   summary: ReturnType<typeof useStudentWorkspaceSummary>["data"];
 }) {
-  const { state } = useLocation();
+  const { pathname, state } = useLocation();
   const workspace = useWorkspaceNavigation();
   const restoreFocus = useWorkspaceReturnFocus();
   const base = `/coach/students/${student.id}`;
@@ -87,6 +87,8 @@ export function StudentContextLinks({
     .filter((item) => item.dueMinor > 0)
     .map((item) => formatMoney(item.dueMinor, item.currency));
   const needsReview = Boolean(summary?.finance.reviewRequired);
+  const nextLessonTime =
+    lesson && formatStudioDateTime(lesson.startsAt, data.settings.timezone);
   if (
     !householdLinks.length &&
     !lesson &&
@@ -118,12 +120,15 @@ export function StudentContextLinks({
       )}
       {lesson && (
         <li>
-          <Link to={`${base}/lessons/${lesson.id}`} state={state}>
-            Next lesson{" "}
-            <strong>
-              {formatStudioDateTime(lesson.startsAt, data.settings.timezone)}
-            </strong>
-          </Link>
+          {pathname.replace(/\/$/, "") === base ? (
+            <span className="workspace-context-item">
+              Next lesson <strong>{nextLessonTime}</strong>
+            </span>
+          ) : (
+            <Link to={`${base}/lessons/${lesson.id}`} state={state}>
+              Next lesson <strong>{nextLessonTime}</strong>
+            </Link>
+          )}
         </li>
       )}
       {due.length > 0 && (

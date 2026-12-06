@@ -235,12 +235,8 @@
   }
 
   .student-record-page > .record-tabs {
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-  }
-
-  .student-record-page > .record-tabs::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   .student-record-page > .record-tabs > a {
@@ -348,6 +344,7 @@
 }
 
 .workspace-context a,
+.workspace-context-item,
 .workspace-subnav a {
   display: inline-flex;
   align-items: center;
@@ -359,7 +356,7 @@
   text-decoration: none;
 }
 
-.workspace-context a {
+.workspace-context :is(a, .workspace-context-item) {
   display: inline-block;
   align-content: center;
   background: var(--wash);
@@ -525,6 +522,7 @@
   }
 
   .workspace-context a,
+  .workspace-context-item,
   .workspace-subnav a {
     min-height: 44px;
   }
