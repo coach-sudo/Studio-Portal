@@ -9,7 +9,7 @@ import { portalContextLink } from "../../domain/coachingContext";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleDollarSign, FileText } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import "../../components/IdentityActions.css";
 import {
@@ -175,6 +175,9 @@ export function Payments({
     data.packageBillingOptions,
   ]);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const oneTimeCheckout = useRef<
+    { signature: string; key: string } | undefined
+  >(undefined);
   const [notice, setNotice] = useState("");
   const [packageBusy, setPackageBusy] = useState("");
   const [purchaseDefinition, setPurchaseDefinition] =
@@ -199,10 +202,24 @@ export function Payments({
       setNotice("Demo mode does not open a real checkout.");
       return;
     }
+    const signature = JSON.stringify([
+      student.id,
+      id,
+      lesson?.id,
+      purchaseDefinition?.priceMinor,
+      purchaseDefinition?.currency,
+    ]);
+    if (
+      renewalMode === "one_time" &&
+      oneTimeCheckout.current?.signature !== signature
+    )
+      oneTimeCheckout.current = { signature, key: crypto.randomUUID() };
     setCheckoutBusy(true);
     setNotice("");
     try {
       const result = await studioCommand("finance", {
+        idempotencyKey:
+          renewalMode === "one_time" ? oneTimeCheckout.current?.key : undefined,
         command: "checkout_definition",
         expectedVersion: 0,
         payload: {

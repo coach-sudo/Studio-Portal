@@ -5253,6 +5253,10 @@ export type Database = {
         Returns: undefined
       }
       cleanup_transient_studio_data: { Args: never; Returns: Json }
+      coach_student_private_fields: {
+        Args: { include_notes: boolean; include_rate_reasons: boolean }
+        Returns: Json
+      }
       command_actor_page: {
         Args: {
           p_command: string

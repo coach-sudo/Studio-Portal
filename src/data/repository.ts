@@ -369,6 +369,23 @@ export async function loadStudioSnapshot(
     discountCodes,
   ].find((result) => result.error);
   if (failed?.error) throw failed.error;
+  // Read private fields after their versioned rows. A concurrent write may
+  // require a version refresh, but must not supply older text with a newer row.
+  const privateFieldsResult = await selectedQuery(
+    role === "coach" && wants("students", "finance"),
+    () =>
+      database.rpc("coach_student_private_fields", {
+        include_notes: wants("students"),
+        include_rate_reasons: wants("finance"),
+      }),
+    signal,
+    null,
+  );
+  if (privateFieldsResult.error) throw privateFieldsResult.error;
+  const privateFields = privateFieldsResult.data as {
+    notes?: Record<string, string>;
+    rateReasons?: Record<string, string>;
+  } | null;
   const member = membership.data;
   const authUserId = aggregate?.currentUserId
     ? String(aggregate.currentUserId)
@@ -504,7 +521,7 @@ export async function loadStudioSnapshot(
       driveFolderUrl: r.drive_folder_url,
       timezone: r.timezone,
       timezoneConfirmed: Boolean(r.timezone_confirmed),
-      privateNotes: r.internal_notes,
+      privateNotes: privateFields?.notes?.[r.id],
       defaultRateMinor: r.default_rate_minor,
       specialPricingEnabled: Boolean(r.special_pricing_enabled),
       portalPreferences: r.portal_preferences,
@@ -740,7 +757,7 @@ export async function loadStudioSnapshot(
       serviceId: r.service_id,
       priceMinor: Number(r.price_minor),
       locationPriceAdjustments: r.location_price_adjustments ?? {},
-      reason: r.reason,
+      reason: privateFields?.rateReasons?.[r.id] ?? "",
       startsAt: r.starts_at,
       endsAt: r.ends_at,
       active: r.active,

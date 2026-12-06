@@ -661,15 +661,27 @@ export async function handleStudentsCommands(
         .single(),
     ]);
     if (!student || !bookingService) throw new Error("FORBIDDEN");
-    const { data: existing } = await service
+    const { data: existing, error: existingError } = await service
       .from("student_pricing_rules")
       .select("*")
       .eq("student_id", studentId)
       .eq("service_id", serviceId)
       .eq("active", true)
       .order("updated_at", { ascending: false })
+      .order("id")
       .limit(1)
       .maybeSingle();
+    if (existingError) throw existingError;
+    if (
+      (existing?.version ?? 0) !== input.expectedVersion ||
+      (input.entityId && existing?.id !== input.entityId)
+    )
+      throw new Error(`VERSION_CONFLICT:${input.expectedVersion}`);
+    const reason = input.payload.reason;
+    if (reason !== undefined && typeof reason !== "string")
+      throw new Error(
+        "VALIDATION_FAILED: The private pricing reason must be text.",
+      );
     const row = {
       studio_id: studioId,
       student_id: studentId,
@@ -680,7 +692,6 @@ export async function handleStudentsCommands(
           ? null
           : Math.max(0, Math.round(Number(input.payload.depositMinor))),
       location_price_adjustments: input.payload.locationPriceAdjustments || {},
-      reason: String(input.payload.reason || "Student-specific pricing"),
       starts_at: existing?.starts_at || new Date().toISOString(),
       active: true,
       updated_at: new Date().toISOString(),
@@ -688,12 +699,21 @@ export async function handleStudentsCommands(
     const query = existing
       ? service
           .from("student_pricing_rules")
-          .update({ ...row, version: Number(existing.version) + 1 })
+          .update({
+            ...row,
+            ...(reason !== undefined ? { reason } : {}),
+            version: existing.version + 1,
+          })
           .eq("id", existing.id)
           .eq("version", existing.version)
-      : service.from("student_pricing_rules").insert(row);
-    const { data, error } = await query.select().single();
+      : service
+          .from("student_pricing_rules")
+          .insert({ ...row, reason: reason ?? "" });
+    const { data, error } = await query.select().maybeSingle();
+    if (!existing && error?.code === "23505")
+      throw new Error(`VERSION_CONFLICT:${input.expectedVersion}`);
     if (error) throw error;
+    if (!data) throw new Error(`VERSION_CONFLICT:${input.expectedVersion}`);
     return json({
       resource: data,
       auditEventId: await audit(

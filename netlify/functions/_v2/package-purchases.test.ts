@@ -28,7 +28,13 @@ function fixture(
     values: Record<string, unknown>;
   }> = [];
   const filters: Array<[string, string, unknown]> = [];
+  const persistedPackages = new Map<string, Record<string, unknown>>();
   const rows: Record<string, Record<string, unknown>> = {
+    packages: {
+      id: "existing-package",
+      student_id: "student",
+      stripe_price_id: "price-original",
+    },
     students: {
       id: "student",
       studio_id: "studio",
@@ -103,12 +109,18 @@ function fixture(
     }),
     from(table: string) {
       let inserted: Record<string, unknown> | undefined;
+      let packageKey: string | undefined;
       const query = {
         select() {
           return query;
         },
         eq(column: string, value: unknown) {
           filters.push([table, column, value]);
+          if (table === "packages" && column === "id")
+            packageKey = String(value);
+          return query;
+        },
+        is() {
           return query;
         },
         lte(column: string, value: unknown) {
@@ -130,19 +142,31 @@ function fixture(
           writes.push({ table, action: "insert", values });
           return query;
         },
+        upsert(values: Record<string, unknown>) {
+          const key = String(values.id);
+          if (!persistedPackages.has(key)) {
+            inserted = values;
+            persistedPackages.set(key, values);
+            writes.push({ table, action: "insert", values });
+          }
+          return query;
+        },
         delete() {
           writes.push({ table, action: "delete", values: {} });
           return query;
         },
         async single() {
           return {
-            data: inserted ? { id: "purchase", ...inserted } : rows[table],
+            data: inserted
+              ? { id: "purchase", ...inserted }
+              : ((packageKey ? persistedPackages.get(packageKey) : undefined) ??
+                rows[table]),
             error: null,
           };
         },
         async maybeSingle() {
           return {
-            data: rows[table],
+            data: table === "packages" ? (inserted ?? null) : rows[table],
             error:
               pricingError && table === "student_pricing_rules"
                 ? new Error("Pricing unavailable")
@@ -171,6 +195,7 @@ function fixture(
         idempotencyKey: "purchase-key",
         expectedVersion: 0,
         payload: {
+          packageId: "existing-package",
           packageDefinitionId: "definition",
           definitionId: "definition",
           studentId: "student",
@@ -234,13 +259,15 @@ describe("new package purchases and assignments", () => {
       ]);
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ unit_amount: amount }),
-        { idempotencyKey: "purchase-key:price" },
+        {
+          idempotencyKey: expect.stringMatching(/^package:[a-f0-9]{64}:price$/),
+        },
       );
       expect(mocks.checkout).toHaveBeenCalledWith(
         expect.objectContaining({
           line_items: [{ price: "price-quoted", quantity: 1 }],
         }),
-        { idempotencyKey: "purchase-key" },
+        { idempotencyKey: expect.stringMatching(/^package:[a-f0-9]{64}$/) },
       );
       expect(filters).toContainEqual([
         "booking_services",
@@ -273,6 +300,28 @@ describe("new package purchases and assignments", () => {
         ).toBe(false);
     },
   );
+  it("reuses the one-time package and identical Stripe request after a lost response", async () => {
+    const { command, writes } = fixture();
+    mocks.checkout.mockRejectedValueOnce(new Error("Checkout response lost"));
+    await expect(command()).rejects.toThrow("Checkout response lost");
+    expect((await command())?.status).toBe(200);
+    expect(mocks.checkout).toHaveBeenCalledTimes(2);
+    expect(mocks.checkout.mock.calls[1]).toEqual(mocks.checkout.mock.calls[0]);
+    expect(writes).toEqual([
+      expect.objectContaining({ table: "packages", action: "insert" }),
+    ]);
+  });
+  it("requires payer authority for the existing-package Checkout command", async () => {
+    const denied = fixture(true, false, true, false);
+    await expect(denied.command("finance", "checkout")).rejects.toThrow(
+      "FORBIDDEN",
+    );
+    expect(mocks.checkout).not.toHaveBeenCalled();
+
+    const allowed = fixture();
+    expect((await allowed.command("finance", "checkout"))?.status).toBe(200);
+    expect(mocks.checkout).toHaveBeenCalledOnce();
+  });
   it("uses the same effective quote when a coach assigns a new package", async () => {
     const { command, writes, requireCoach, rpc } = fixture();
     await command("packages", "assign");

@@ -745,7 +745,11 @@ export function Account({
   const [profileBusy, setProfileBusy] = useState(false);
   const toggle = (field: "portalEnabled" | "actorPageEligible") =>
     onSave({ [field]: !student[field] });
-  const saveRate = async (serviceId: string, form: HTMLFormElement) => {
+  const saveRate = async (
+    serviceId: string,
+    rule: Data["studentPricingRules"][number] | undefined,
+    form: HTMLFormElement,
+  ) => {
     const values = new FormData(form),
       service = data.bookingServices.find((item) => item.id === serviceId);
     if (!service) return;
@@ -757,6 +761,9 @@ export function Account({
         Math.round(Number(values.get(`location-${location}`) || 0) * 100),
       ]),
     );
+    const reason = String(values.get("privateReason") ?? "");
+    const reasonChange =
+      reason === (rule?.reason ?? "") ? {} : { reason: reason.trim() };
     setSavingRate(serviceId);
     setRateNotice("");
     try {
@@ -771,6 +778,7 @@ export function Account({
               priceMinor,
               depositMinor,
               locationPriceAdjustments,
+              ...reasonChange,
               version: existing.version + 1,
               updatedAt: now(),
             });
@@ -783,7 +791,7 @@ export function Account({
               priceMinor,
               depositMinor,
               locationPriceAdjustments,
-              reason: "Student-specific pricing",
+              reason: reasonChange.reason ?? "",
               startsAt: now(),
               active: true,
               version: 1,
@@ -793,14 +801,15 @@ export function Account({
       else {
         await studioCommand("pricing", {
           command: "upsert_student_rate",
-          expectedVersion: 0,
+          entityId: rule?.id,
+          expectedVersion: rule?.version ?? 0,
           payload: {
             studentId: student.id,
             serviceId,
             priceMinor,
             depositMinor,
             locationPriceAdjustments,
-            reason: "Student-specific pricing",
+            ...reasonChange,
           },
           reason: "Coach saved student-specific pricing",
         });
@@ -962,12 +971,18 @@ export function Account({
           )}
           <div className="special-pricing-list">
             {data.bookingServices.map((service) => {
-              const rule = data.studentPricingRules.find(
-                (item) =>
-                  item.studentId === student.id &&
-                  item.serviceId === service.id &&
-                  item.active,
-              );
+              const [rule] = data.studentPricingRules
+                .filter(
+                  (item) =>
+                    item.studentId === student.id &&
+                    item.serviceId === service.id &&
+                    item.active,
+                )
+                .sort(
+                  (left, right) =>
+                    right.updatedAt.localeCompare(left.updatedAt) ||
+                    left.id.localeCompare(right.id),
+                );
               return (
                 <details key={service.id}>
                   <summary>
@@ -982,9 +997,10 @@ export function Account({
                     <span>{rule ? "Customized" : "Use studio price"}</span>
                   </summary>
                   <form
+                    key={`${student.id}:${rule?.id ?? "new"}:${rule?.version ?? 0}`}
                     onSubmit={(event) => {
                       event.preventDefault();
-                      void saveRate(service.id, event.currentTarget);
+                      void saveRate(service.id, rule, event.currentTarget);
                     }}
                     className="pricing-rule-form"
                   >
@@ -1029,6 +1045,17 @@ export function Account({
                         />
                       </label>
                     ))}
+                    <label
+                      htmlFor={`student-rate-reason-${student.id}-${service.id}`}
+                    >
+                      Private pricing reason
+                      <textarea
+                        id={`student-rate-reason-${student.id}-${service.id}`}
+                        name="privateReason"
+                        rows={3}
+                        defaultValue={rule?.reason ?? ""}
+                      />
+                    </label>
                     <button
                       className="primary-button"
                       disabled={Boolean(savingRate)}
