@@ -30,7 +30,6 @@ async function queueInvoiceEmail(
   service: ReturnType<typeof serviceClient>,
   invoice: Invoice,
   recipients: string[],
-  key: string,
   correlationId: string,
 ) {
   const ids: string[] = [];
@@ -46,7 +45,7 @@ async function queueInvoiceEmail(
       send_at: new Date().toISOString(),
       event_key: "invoice.issued",
       delivery_mode: "transactional",
-      dedupe_key: `${key}:${recipient}`,
+      dedupe_key: `invoice-delivery:${invoice.id}:${invoice.version}:${recipient.trim().toLowerCase()}`,
       recipient_intent: "invoice_issued",
       entity_snapshot: {
         invoiceId: invoice.id,
@@ -237,7 +236,7 @@ export async function handleInvoiceCommands(
     if (saved.status === "draft")
       return json({ resource: saved, delivery: { status: "draft" } });
     const emailHold = invoiceEmailHold(billing);
-    if (value.emailOnIssue === false || emailHold)
+    if (value.emailOnIssue !== true || emailHold)
       return json({
         resource: saved,
         delivery: {
@@ -264,13 +263,15 @@ export async function handleInvoiceCommands(
         service,
         saved,
         [saved.recipient.email],
-        `invoice-issued:${saved.id}`,
         ctx.id,
       );
       startInvoiceDelivery(ctx, ids);
       return json({
         resource: saved,
-        delivery: { status: "queued", recipients: [saved.recipient.email] },
+        delivery: {
+          status: ids.length ? "queued" : "already_approved",
+          recipients: [saved.recipient.email],
+        },
       });
     } catch {
       // Saving succeeded. A delivery failure must not make the coach create a duplicate invoice.
@@ -528,13 +529,7 @@ export async function handleInvoiceCommands(
         throw new Error("VERSION_CONFLICT: Review the invoice again.");
       addressed = corrected.data as Invoice;
     }
-    const ids = await queueInvoiceEmail(
-      service,
-      addressed,
-      recipients,
-      `invoice-send:${input.idempotencyKey}`,
-      ctx.id,
-    );
+    const ids = await queueInvoiceEmail(service, addressed, recipients, ctx.id);
     await audit(
       studioId,
       "invoice",
@@ -544,7 +539,12 @@ export async function handleInvoiceCommands(
       { recipients, recipient: addressed.recipient },
     );
     startInvoiceDelivery(ctx, ids);
-    return json({ resource: { recipients, status: "approved" } });
+    return json({
+      resource: {
+        recipients,
+        status: ids.length ? "approved" : "already_approved",
+      },
+    });
   }
   throw new Error("UNKNOWN_COMMAND");
 }

@@ -85,6 +85,7 @@ function fixture(status = "open") {
       payload: {
         student_id: studentId,
         status,
+        emailOnIssue: true,
         issue_date: "2026-10-13",
         due_date: "2026-10-27",
         introduction: "Details",
@@ -466,7 +467,10 @@ describe("invoices bill and email the responsible payer", () => {
     );
     expect(mocks.insert.mock.calls[0][0]).toMatchObject({
       recipient: "payer@example.test",
-      body: expect.stringContaining("Hello Paying Parent,"),
+      body: expect.stringContaining(
+        "https://studio.test/portal/payments?invoice=invoice-id&student=" +
+          studentId,
+      ),
       entity_snapshot: expect.objectContaining({ invoiceVersion: 4 }),
     });
   });
@@ -667,6 +671,48 @@ describe("invoices bill and email the responsible payer", () => {
       mocks.insert.mock.calls[1][0].dedupe_key,
     );
   });
+  it("issues without sending when email was not explicitly authorized", async () => {
+    const ctx = fixture();
+    delete ctx.input.payload.emailOnIssue;
+    const response = await handleInvoiceCommands(ctx);
+    expect(await response!.json()).toMatchObject({
+      resource: { status: "open" },
+      delivery: { status: "not_sent" },
+    });
+    expect(mocks.insert).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("queues one message when separate approvals target the same revision and payer", async () => {
+    const first = fixture();
+    first.input.command = "send";
+    first.input.entityId = legacyInvoice.id;
+    first.input.expectedVersion = legacyInvoice.version;
+    first.input.payload = { recipients: ["payer@example.test"] };
+    const second = fixture();
+    second.input = { ...first.input, idempotencyKey: "another-request" };
+    await handleInvoiceCommands(first);
+    mocks.insert.mockReturnValueOnce({
+      select: () => ({
+        single: async () => ({
+          error: {
+            code: "23505",
+            message: "outbox_messages_dedupe_idx",
+          },
+        }),
+      }),
+    });
+    const repeated = await handleInvoiceCommands(second);
+    expect(await repeated!.json()).toMatchObject({
+      resource: { status: "already_approved" },
+    });
+    expect(mocks.insert.mock.calls.map(([row]) => row.dedupe_key)).toEqual([
+      "invoice-delivery:invoice-id:4:payer@example.test",
+      "invoice-delivery:invoice-id:4:payer@example.test",
+    ]);
+    expect(mocks.dispatch).toHaveBeenCalledTimes(1);
+  });
+
   it("reports a saved invoice separately from a queue failure", async () => {
     mocks.insert.mockReturnValue({
       select: () => ({

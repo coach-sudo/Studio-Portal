@@ -125,6 +125,37 @@ test.describe("Unified invoice acceptance", () => {
         },
       );
       expect(deniedWrite.status()).toBe(403);
+      if (
+        process.env.E2E_EPHEMERAL === "true" &&
+        new URL(coach.page.url()).origin === "http://127.0.0.1:8888"
+      ) {
+        const review = coach.page.getByRole("dialog", {
+          name: "Review invoice email",
+        });
+        const openReview = coach.page.getByRole("button", {
+          name: "Review and send",
+          exact: true,
+        });
+        const approve = review.getByRole("button", {
+          name: "Approve and send",
+          exact: true,
+        });
+        await openReview.click();
+        await expect(review.getByRole("listitem")).toHaveCount(1);
+        await approve.click();
+        await expect(review).toBeHidden();
+        await expect(
+          coach.page.getByText("Invoice approved and queued for sending."),
+        ).toBeVisible();
+        await openReview.click();
+        await approve.click();
+        await expect(review).toBeHidden();
+        await expect(
+          coach.page.getByText(
+            /Email already approved for this invoice version/,
+          ),
+        ).toBeVisible();
+      }
       await student.page.setViewportSize({ width: 390, height: 844 });
       await expectNoHorizontalOverflow(student.page);
       await student.page.screenshot({
