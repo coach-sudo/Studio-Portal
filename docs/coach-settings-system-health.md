@@ -49,6 +49,12 @@ Recovery revalidates studio ownership and coach membership, locks the issue and 
 
 Copy diagnostics includes the stable issue ID, allowlisted source and recovery references, error category, evidence times, release identity and concrete next step. It excludes tokens, raw provider payloads, email content, recipient addresses and student financial details.
 
+## Interrupted package renewals
+
+When booking maintenance records `renewal_needs_review`, open the matching package recommendation and identify the subscription, renewal attempt key and claim time from the restricted application records. Check Stripe for the matching invoice item, invoice and payment, then compare the signed webhook receipt and local settlement. A connection failure or missing local invoice checkpoint can leave the existing attempt in flight. A definite missing-resource rejection on the first invoice-item request puts the subscription in `past_due` for review.
+
+Keep an unresolved attempt claimed until its provider outcome is known. Reconcile a confirmed existing invoice through the approved operator process. If Stripe evidence establishes that the attempt created no provider effects, obtain approval for a scoped restoration of the matching subscription and claim. Preserve the attempt identity and existing idempotency keys, check the subscription was still eligible at restoration, and verify one invoice and one settlement at most through the next eligible natural cycle. There is no unattended replay for an ambiguous package renewal.
+
 ## Verification
 
 Focused tests cover connection state, freshness, unavailable evidence, bounded run behavior, authorization rejection, issue identity, safe retries, the Gmail submission fence, and sanitized diagnostics. The PostgreSQL suite passed 32 assertions on an isolated Wave 4 migration baseline. The upgrade expectations preserve historical outbox records with an unset submission fence. See [coach_system_health.sql](../supabase/tests/coach_system_health.sql).

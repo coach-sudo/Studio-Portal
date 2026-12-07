@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runBookingMaintenance } from "./booking-maintenance";
 import { safeWorkerError } from "./worker-telemetry";
+import Stripe from "stripe";
 const maintenance = () =>
   runBookingMaintenance({
     stage() {},
@@ -21,6 +22,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("./supabase", () => ({ serviceClient: mocks.service }));
 vi.mock("stripe", () => ({
   default: class {
+    static errors = {
+      StripeInvalidRequestError: class StripeInvalidRequestError extends Error {
+        code = "resource_missing";
+        statusCode = 400;
+      },
+    };
     invoiceItems = { create: mocks.item };
     invoices = { create: mocks.invoice };
     webhooks = { constructEvent: mocks.event };
@@ -299,6 +306,28 @@ it("retains the matching renewal claim when a provider result is uncertain", asy
       values: expect.objectContaining({
         reason_code: "package_auto_renewal_failed",
         evidence: ["Worker operation failed."],
+      }),
+    }),
+  );
+});
+
+it("ends an unsubmitted renewal when the first Stripe request definitively rejects the missing customer", async () => {
+  const { writes } = database();
+  mocks.item.mockRejectedValueOnce(
+    new Stripe.errors.StripeInvalidRequestError(),
+  );
+  const response = await maintenance();
+  expect(await response.json()).toMatchObject({
+    packageAutoRenewals: 0,
+    packageRenewalsNeedingReview: 1,
+  });
+  expect(mocks.invoice).not.toHaveBeenCalled();
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      table: "package_subscriptions",
+      values: expect.objectContaining({
+        status: "past_due",
+        renewal_in_flight: false,
       }),
     }),
   );

@@ -285,7 +285,8 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
         await releaseUnstartedRenewals(renewalIndex);
         assertWorkerEnabled("booking-maintenance");
       }
-      let providerStarted = false;
+      let providerStarted = false,
+        invoiceItemConfirmed = false;
       try {
         const { data: purchased, error: purchasedError } = await db
           .from("packages")
@@ -314,6 +315,7 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
             idempotencyKey: `package-renewal:${renewal.id}:${attemptKey}:item`,
           },
         );
+        invoiceItemConfirmed = true;
         const invoice = await stripe.invoices.create(
           {
             customer: renewal.stripe_customer_id,
@@ -344,9 +346,16 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
       } catch (renewalError) {
         packageRenewalsNeedingReview++;
         const safe = telemetry.failure(renewalError, "renewal_needs_review");
+        const firstRequestRejected =
+          !invoiceItemConfirmed &&
+          renewalError instanceof Stripe.errors.StripeInvalidRequestError &&
+          (renewalError.statusCode === 400 ||
+            renewalError.statusCode === 404) &&
+          renewalError.code === "resource_missing";
+        const requiresReconciliation = providerStarted && !firstRequestRejected;
         // Stripe or a webhook may already be processing this attempt. Retain
         // its claim for reconciliation instead of opening a second submission.
-        if (!providerStarted) {
+        if (!requiresReconciliation) {
           await checkedQuery(
             db
               .from("package_subscriptions")
