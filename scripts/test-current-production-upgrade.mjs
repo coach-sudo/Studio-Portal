@@ -259,9 +259,9 @@ if (files.includes(outboxMigration)) {
     insert into public.studios(id,name,slug) values('${studio}','Synthetic cutover studio','e2e-mail01b-transition');
     insert into public.memberships(studio_id,user_id,role,display_name) values('${studio}','${actor}','coach','Synthetic coach');
     insert into public.students(id,studio_id,full_name) values('${kept}','${studio}','Synthetic kept student'),('${original}','${studio}','Synthetic duplicate student');
-    insert into public.outbox_messages(id,studio_id,student_id,channel,recipient,subject,status,delivery_mode) values
-      ('${historical}','${studio}','${original}','email','historical@example.test','Preserve historic content','queued','held'),
-      ('${inflight}','${studio}',null,'email','manual@example.test','Already claimed at cutover','queued','manual');
+    insert into public.outbox_messages(id,studio_id,student_id,channel,recipient,subject,body,status,delivery_mode) values
+      ('${historical}','${studio}','${original}','email','historical@example.test','Preserve historic content','Synthetic historical body','queued','held'),
+      ('${inflight}','${studio}',null,'email','manual@example.test','Already claimed at cutover','Synthetic in-flight body','queued','manual');
   `);
   const oldClaim = (...ids) =>
     "begin;set local role service_role;select id from public.claim_intentional_email('manual',5,array[" +
@@ -291,8 +291,8 @@ if (files.includes(outboxMigration)) {
     insert into public.delivery_attempts(outbox_message_id,provider,provider_reference,succeeded)
       values('${inflight}','mock','one-previous-app-receipt',true);
     update public.outbox_messages set status='sent' where id='${inflight}' and status='sending';
-    insert into public.outbox_messages(id,studio_id,channel,recipient,status,delivery_mode)
-      values('${pending}','${studio}','email','manual@example.test','queued','manual');
+    insert into public.outbox_messages(id,studio_id,channel,recipient,body,status,delivery_mode)
+      values('${pending}','${studio}','email','manual@example.test','Synthetic pending body','queued','manual');
   `);
   assert.equal(
     query(
