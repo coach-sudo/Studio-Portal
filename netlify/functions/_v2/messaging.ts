@@ -1,16 +1,28 @@
 import {
-  workerEnabled,
   disabledWorkerResponse,
+  emailDeliveryEnabled,
 } from "../_shared/worker-controls";
-import { json } from "../_shared/http";
+import { z } from "zod";
+import { AppError, json } from "../_shared/http";
 import { dispatchOutbox } from "../_shared/outbox-dispatch";
 import { serviceClient } from "../_shared/supabase";
 import type { V2CommandContext } from "./types";
 import {
   checkOutboxEligibility,
+  manualEmailRecipientAllowed,
   suppressOutbox,
 } from "../_shared/outbox-eligibility";
+import type { RecipientIntent } from "../../../src/domain/notificationRecipients";
 import type { Tables } from "../../../src/types/database.generated";
+
+const manualTemplateIntents = {
+  reminder: "lesson_reminder",
+  schedule: "schedule_change",
+  work: "lesson_content",
+  lesson_payment: "payment_due",
+  package: "package_low",
+  access: "account_access",
+} as const satisfies Record<string, RecipientIntent>;
 
 export async function handleMessagingCommands(
   ctx: V2CommandContext,
@@ -314,14 +326,16 @@ export async function handleMessagingCommands(
 
   if (domain === "outbox" && input.command === "retry_failed") {
     const authorizedStudio = await requireCoach();
-    if (!workerEnabled("automations"))
+    if (!emailDeliveryEnabled("automated"))
       return disabledWorkerResponse("automations");
     const service = serviceClient();
     const failed = await service
       .from("outbox_messages")
       .select("*")
       .eq("studio_id", authorizedStudio)
-      .eq("status", "failed");
+      .eq("status", "failed")
+      .eq("delivery_mode", "automated")
+      .is("delivery_provider_started_at", null);
     if (failed.error) throw failed.error;
     for (const message of failed.data ?? []) {
       const eligible = await checkOutboxEligibility(
@@ -346,6 +360,8 @@ export async function handleMessagingCommands(
       })
       .eq("studio_id", studioId)
       .eq("status", "failed")
+      .eq("delivery_mode", "automated")
+      .is("delivery_provider_started_at", null)
       .select("id");
     if (error) throw error;
     return json({
@@ -368,8 +384,11 @@ export async function handleMessagingCommands(
     ["manual_send", "resend", "cancel_manual"].includes(input.command)
   ) {
     const studioId = await requireCoach();
-    if (input.command !== "cancel_manual" && !workerEnabled("automations"))
-      return disabledWorkerResponse("automations");
+    if (input.command !== "cancel_manual" && !emailDeliveryEnabled("manual"))
+      throw new AppError("PROVIDER_UNAVAILABLE", {
+        status: 503,
+        message: "Manual email delivery is paused.",
+      });
     const service = serviceClient();
     if (input.command === "cancel_manual") {
       const { data: before, error: beforeError } = await service
@@ -378,7 +397,7 @@ export async function handleMessagingCommands(
         .eq("id", input.entityId)
         .eq("studio_id", studioId)
         .eq("status", "queued")
-        .like("event_key", "manual.%")
+        .eq("delivery_mode", "manual")
         .single();
       if (beforeError || !before)
         throw new Error(
@@ -420,7 +439,6 @@ export async function handleMessagingCommands(
     let subject = String(input.payload.subject || "").trim();
     let body = String(input.payload.body || "").trim();
     let studentId = String(input.payload.studentId || "") || null;
-    let lessonId = String(input.payload.lessonId || "") || null;
     let sourceMessage: Tables<"outbox_messages"> | undefined;
     if (input.command === "resend") {
       const { data: source, error: sourceError } = await service
@@ -433,17 +451,23 @@ export async function handleMessagingCommands(
         throw new Error(
           "VALIDATION_FAILED: The original email could not be found.",
         );
-      if (source.notification_batch_id && source.status !== "sent")
+      if (source.status !== "sent" || source.version !== input.expectedVersion)
         throw new Error(
-          "VALIDATION_FAILED: Review the batch outcome before resending this email.",
+          "VALIDATION_FAILED: Only a previously sent email with a confirmed outcome can be sent again.",
         );
       if (source.campaign_id)
         throw new Error(
           "VALIDATION_FAILED: Campaign email must be sent from Campaigns so unsubscribes are respected.",
         );
+      if (source.event_key !== "manual.email")
+        throw new Error(
+          "VALIDATION_FAILED: Compose a new email or use the original workflow for this notice.",
+        );
       const eligibility = await checkOutboxEligibility(
         service,
         source as Tables<"outbox_messages">,
+        Date.now(),
+        { requireApproval: true },
       );
       if (!eligibility.allowed)
         throw new Error(
@@ -453,20 +477,50 @@ export async function handleMessagingCommands(
       subject = source.subject;
       body = source.body;
       studentId = source.student_id;
-      lessonId = source.lesson_id;
       sourceMessage = source;
     }
-    if (!recipient.includes("@") || subject.length < 2 || body.length < 2)
+    if (
+      !z.email().safeParse(recipient).success ||
+      /[\r\n]/.test(subject) ||
+      subject.length < 2 ||
+      body.length < 2
+    )
       throw new Error(
         "VALIDATION_FAILED: Add a recipient, subject, and message.",
       );
+    const template = String(input.payload.template ?? "custom");
+    const intent =
+      (sourceMessage?.recipient_intent as RecipientIntent | undefined) ??
+      (Object.hasOwn(manualTemplateIntents, template)
+        ? manualTemplateIntents[template as keyof typeof manualTemplateIntents]
+        : undefined);
+    if (intent && !studentId)
+      throw new AppError("VALIDATION_FAILED", {
+        status: 422,
+        message: "Choose a student for this email template.",
+      });
+    if (
+      studentId &&
+      (!z.uuid().safeParse(studentId).success ||
+        !(await manualEmailRecipientAllowed(
+          service,
+          studioId,
+          studentId,
+          recipient,
+          intent,
+        )))
+    )
+      throw new AppError("VALIDATION_FAILED", {
+        status: 422,
+        message: "Choose a current, authorized email address for this student.",
+      });
     const sendAt = new Date(Date.now() + 8_000).toISOString();
+    const dedupeKey = "manual:" + input.idempotencyKey;
     const { data, error } = await service
       .from("outbox_messages")
       .insert({
         studio_id: studioId,
         student_id: studentId,
-        lesson_id: lessonId,
         channel: "email",
         recipient,
         subject,
@@ -474,7 +528,6 @@ export async function handleMessagingCommands(
         ...(sourceMessage
           ? {
               booking_id: sourceMessage.booking_id,
-              recipient_intent: sourceMessage.recipient_intent,
               automation_rule_id: sourceMessage.automation_rule_id,
               entity_snapshot: sourceMessage.entity_snapshot,
               html_body: sourceMessage.html_body,
@@ -483,16 +536,50 @@ export async function handleMessagingCommands(
         status: "queued",
         send_at: sendAt,
         next_attempt_at: sendAt,
-        event_key: sourceMessage?.event_key || "manual.email",
-        dedupe_key: `manual:${input.idempotencyKey}`,
+        event_key: "manual.email",
+        delivery_mode: "manual",
+        dedupe_key: dedupeKey,
+        recipient_intent: intent,
         priority: 100,
       })
       .select()
       .single();
-    if (error) throw error;
+    if (error) {
+      if (
+        error.code !== "23505" ||
+        !error.message.includes("outbox_messages_dedupe_idx")
+      )
+        throw error;
+      const replay = await service
+        .from("outbox_messages")
+        .select("*")
+        .eq("studio_id", studioId)
+        .eq("dedupe_key", dedupeKey)
+        .eq("delivery_mode", "manual")
+        .maybeSingle();
+      if (replay.error) throw replay.error;
+      const existing = replay.data;
+      if (
+        !existing ||
+        existing.recipient !== recipient ||
+        existing.student_id !== studentId ||
+        existing.subject !== subject ||
+        existing.body !== body ||
+        existing.recipient_intent !== (intent ?? null)
+      )
+        throw new AppError("VERSION_CONFLICT", {
+          status: 409,
+          message: "This send request was already used for another email.",
+        });
+      return json({
+        resource: existing,
+        undoUntil: existing.send_at,
+        replayed: true,
+      });
+    }
     context.waitUntil(
       new Promise((resolve) => setTimeout(resolve, 8_250)).then(() =>
-        dispatchOutbox({ ids: [data.id] }),
+        dispatchOutbox({ ids: [data.id], mode: "manual" }),
       ),
     );
     return json(
@@ -521,7 +608,7 @@ export async function handleMessagingCommands(
 
   if (domain === "outbox" && input.command === "approve") {
     await requireCoach();
-    if (!workerEnabled("automations"))
+    if (!emailDeliveryEnabled("automated"))
       return disabledWorkerResponse("automations");
     const { data, error } = await db.rpc("command_approve_outbox", {
       message_id: input.entityId,

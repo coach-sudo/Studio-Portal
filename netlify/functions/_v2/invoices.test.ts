@@ -499,7 +499,10 @@ describe("invoices bill and email the responsible payer", () => {
     expect(mocks.insert.mock.calls[0][0].recipient).not.toBe(
       "student@example.test",
     );
-    expect(mocks.dispatch).toHaveBeenCalledWith({ ids: ["invoice-email"] });
+    expect(mocks.dispatch).toHaveBeenCalledWith({
+      ids: ["invoice-email"],
+      mode: "transactional",
+    });
   });
   it("saves payer-addressed drafts without queuing mail", async () => {
     const body = await (await handleInvoiceCommands(fixture("draft")))!.json();

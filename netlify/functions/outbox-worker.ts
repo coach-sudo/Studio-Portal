@@ -1,6 +1,8 @@
 import {
   workerEnabled,
   disabledWorkerResponse,
+  disabledWorkerResult,
+  emailDeliveryEnabled,
 } from "./_shared/worker-controls";
 import type { Config } from "@netlify/functions";
 import { dispatchNotificationBatches } from "./_shared/dispatch-notification-batches";
@@ -8,8 +10,21 @@ import { dispatchOutbox } from "./_shared/outbox-dispatch";
 import { evaluateStudioAutomations } from "./_shared/automation-engine";
 import { serviceClient } from "./_shared/supabase";
 export default async () => {
+  // Claim only the explicitly authorized lanes, before running general automation.
+  const manual = emailDeliveryEnabled("manual")
+    ? await dispatchOutbox({ mode: "manual" })
+    : null;
+  const transactional = emailDeliveryEnabled("transactional")
+    ? await dispatchOutbox({ mode: "transactional" })
+    : null;
   if (!workerEnabled("automations"))
-    return disabledWorkerResponse("automations");
+    return manual || transactional
+      ? Response.json({
+          ...disabledWorkerResult("automations"),
+          manual,
+          transactional,
+        })
+      : disabledWorkerResponse("automations");
   const db = serviceClient(),
     studios = await db.from("studios").select("id");
   if (studios.error) throw studios.error;
@@ -37,8 +52,11 @@ export default async () => {
   }
   return Response.json({
     ok: true,
+    manual,
+    transactional,
     ...(await dispatchOutbox({ batchSize: 5 })),
-    ...(Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") === "true"
+    ...(emailDeliveryEnabled("automated") &&
+    Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") === "true"
       ? await dispatchNotificationBatches(db)
       : {}),
   });

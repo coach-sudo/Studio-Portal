@@ -17,9 +17,9 @@ vi.mock("./google", () => ({
   GmailRateLimited: class GmailRateLimited extends Error {},
 }));
 vi.mock("./worker-controls", () => ({
-  workerEnabled: mocks.worker,
-  WorkerDisabledError: class WorkerDisabledError extends Error {},
-  assertWorkerEnabled: () => {
+  emailDeliveryEnabled: mocks.worker,
+  EmailDeliveryHeldError: class EmailDeliveryHeldError extends Error {},
+  assertEmailDeliveryEnabled: () => {
     if (!mocks.worker()) throw new Error("held");
   },
 }));

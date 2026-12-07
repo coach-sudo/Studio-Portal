@@ -764,8 +764,18 @@ function GmailConnectionControls({
               : "Unavailable"}
           </dd>
         </div>
+        <div>
+          <dt>Manual email</dt>
+          <dd>
+            {connection?.manualDeliveryHeld === undefined
+              ? "Unavailable"
+              : connection.manualDeliveryHeld
+                ? "Paused"
+                : "Enabled"}
+          </dd>
+        </div>
       </dl>
-      {connection?.deliveryHeld && (
+      {connection?.canReauthorize && (
         <p>
           Gmail can be checked while delivery is held. Reauthorizing keeps the
           hold in place.
@@ -777,7 +787,7 @@ function GmailConnectionControls({
           administrator to check the Gmail callback configuration.
         </p>
       )}
-      {connection?.availableHere && !connection.deliveryHeld && (
+      {connection?.availableHere && !connection.canReauthorize && (
         <p>
           Ask the deployment administrator to hold delivery before reconnecting
           Gmail.

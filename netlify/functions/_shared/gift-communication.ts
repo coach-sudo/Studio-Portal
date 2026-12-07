@@ -1,3 +1,4 @@
+import { emailEmergencyHold } from "./worker-controls";
 import { calendarOAuthStudio } from "./calendar-oauth";
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -41,8 +42,10 @@ type GiftMessage = {
 
 export function giftMailEnabled() {
   return (
+    !emailEmergencyHold() &&
     globalThis.Netlify?.env.get("GIFT_TRANSACTIONAL_EMAIL_ENABLED") ===
-      "true" && globalThis.Netlify?.env.get("E2E_EPHEMERAL") !== "true"
+      "true" &&
+    globalThis.Netlify?.env.get("E2E_EPHEMERAL") !== "true"
   );
 }
 

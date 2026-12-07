@@ -16,7 +16,11 @@ import {
 import { gmailConnection } from "./gmail-oauth";
 import { calendarOAuthConfig } from "./calendar-oauth";
 import { releaseMetadata } from "./release";
-import { workerEnabled } from "./worker-controls";
+import {
+  anyOutboxDeliveryEnabled,
+  emailDeliveryEnabled,
+  workerEnabled,
+} from "./worker-controls";
 
 type Problem = Partial<Omit<HealthIssue, "category">> & {
   key: string;
@@ -280,6 +284,8 @@ export function deriveObservation(
     observation.detail = observed
       ? "Gmail recently accepted a message. Recipient delivery is not observable here."
       : "There is no recent Gmail acceptance on record.";
+    if (owner && workers.email && !emailDeliveryEnabled("automated"))
+      observation.detail += " Automated email is paused.";
     if (owner && !workers.email) {
       observation.state = "unavailable";
       observation.detail =
@@ -350,7 +356,8 @@ export function deriveObservation(
           lastGoogleCheck?.result !== "authorization"
         : service === "email" &&
           problem.scope === "transactional" &&
-          (!owner || (workers.email && options.gmail === true)));
+          (!owner ||
+            (emailDeliveryEnabled("automated") && options.gmail === true)));
     return { ...problem, severity, retryable };
   });
   if (evidence && credentialed === false) observation.state = "not_configured";
@@ -432,7 +439,7 @@ export async function runStudioHealth(
   ]);
   const workers = {
     calendar: workerEnabled("calendar"),
-    email: workerEnabled("automations"),
+    email: anyOutboxDeliveryEnabled(),
     jobs: workerEnabled("booking-maintenance"),
     intake: workerEnabled("provider-intake"),
   };

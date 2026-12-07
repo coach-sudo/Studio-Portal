@@ -1,3 +1,4 @@
+import { emailEmergencyHold, EmailDeliveryHeldError } from "./worker-controls";
 import { calendarOAuthConfig, calendarOAuthStudio } from "./calendar-oauth";
 import { activeCalendarRoles } from "./calendar-roles";
 import {
@@ -281,6 +282,7 @@ export async function sendGmail(
     html_body?: string | null;
   },
 ) {
+  if (emailEmergencyHold()) throw new EmailDeliveryHeldError();
   const clean = (value: string) =>
     value
       .replace(/\u00e2\u20ac\u201d/g, "—")
@@ -330,7 +332,9 @@ export async function sendGmail(
   );
   if (!response.ok)
     throw new Error(`Gmail delivery failed: ${JSON.stringify(payload)}`);
-  return payload;
+  if (!payload.id?.trim())
+    throw new Error("Gmail acceptance could not be confirmed.");
+  return { ...payload, id: payload.id };
 }
 export async function googleFreeBusy(
   token: string,

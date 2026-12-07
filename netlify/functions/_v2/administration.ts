@@ -66,6 +66,8 @@ export async function handleAdministrationCommands(
       })
       .eq("studio_id", studioId)
       .eq("status", "failed")
+      .eq("delivery_mode", "automated")
+      .is("delivery_provider_started_at", null)
       .select("id");
     if (emailResult.error) throw emailResult.error;
     const result = {
