@@ -125,6 +125,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # A runner service can already own the default Postgres port.
+          # Keep the API URL and Docker identity used by fixture safety checks.
+          db_port="$(node --input-type=module <<'JS'
+          import { createServer } from "node:net";
+          const server = createServer();
+          server.listen(0, "0.0.0.0", () => {
+            console.log(server.address().port);
+            server.close();
+          });
+          JS
+          )"
+          sed -i "/^\[db\]$/,/^\[/s/^port = [0-9][0-9]*$/port = $db_port/" supabase/config.toml
           npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
           npx supabase db reset --local --no-seed
           npx supabase db lint --local --schema public,credit_internal,lesson_ops --fail-on error

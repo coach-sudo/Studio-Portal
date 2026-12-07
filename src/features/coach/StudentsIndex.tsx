@@ -3,6 +3,7 @@ import {
   useUrlNumber,
   useUrlChoice,
   useWorkspaceNavigation,
+  useWorkspaceReturnFocus,
 } from "../../hooks/useWorkspaceLocation";
 import { ArrowRight, Plus, Search, Upload, Users } from "lucide-react";
 import {
@@ -13,7 +14,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
@@ -80,6 +81,7 @@ export function StudentsIndex({
   const fileInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useUrlValue("q");
   const workspace = useWorkspaceNavigation();
+  const restoreFocus = useWorkspaceReturnFocus();
   const [sort, setSort] = useUrlChoice(
     "sort",
     ["name", "newest"] as const,
@@ -326,6 +328,12 @@ export function StudentsIndex({
           </button>
         }
       />
+      <nav className="workspace-subnav" aria-label="Studio directory">
+        <NavLink to="/coach/students" end>
+          Students
+        </NavLink>
+        <NavLink to="/coach/households">Households</NavLink>
+      </nav>
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
@@ -399,7 +407,14 @@ export function StudentsIndex({
             <button
               key={student.id}
               className="student-roster-row"
-              onClick={() => workspace.open(`/coach/students/${student.id}`)}
+              id={`roster-${student.id}`}
+              ref={restoreFocus}
+              onClick={() =>
+                workspace.open(
+                  `/coach/students/${student.id}`,
+                  `roster-${student.id}`,
+                )
+              }
             >
               <span className="roster-learner">
                 <strong>{student.fullName}</strong>

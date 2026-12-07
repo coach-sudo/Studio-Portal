@@ -102,7 +102,7 @@ describe("connected workspace", () => {
     await user.click(
       await screen.findByRole("button", { name: /Maya Kim.*Open/ }),
     );
-    await user.click(await screen.findByRole("link", { name: "Lessons" }));
+    await user.click(await screen.findByRole("link", { name: "Training" }));
     const main = screen.getByRole("main");
     const back = within(main).getAllByRole("button", { name: /Back/ })[0];
     await user.click(back);

@@ -107,9 +107,13 @@
   padding-inline: 0;
 }
 
+.student-record-page {
+  width: min(100%, var(--page-coach));
+}
+
 .student-record-page > .student-record-header {
-  padding: 0 0 var(--space-3);
-  border-bottom: 1px solid var(--line);
+  padding: 0;
+  border: 0;
   border-radius: 0;
   background: transparent;
   box-shadow: none;
@@ -128,8 +132,12 @@
   overflow-wrap: anywhere;
 }
 
-.student-record-identity > .status {
+.student-record-identity > .status,
+.household-learner > header > .status {
   flex: none;
+  font-size: 0.8125rem;
+  font-weight: var(--weight-medium);
+  letter-spacing: 0;
 }
 
 .student-account-layout {
@@ -235,12 +243,8 @@
   }
 
   .student-record-page > .record-tabs {
-    flex-wrap: nowrap;
-    scrollbar-width: none;
-  }
-
-  .student-record-page > .record-tabs::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    overflow: visible;
   }
 
   .student-record-page > .record-tabs > a {
@@ -314,5 +318,420 @@
   .roster-directory .roster-search input {
     min-width: 0;
     padding-inline: var(--space-1);
+  }
+}
+
+.student-record-header .back-button {
+  width: fit-content;
+  min-height: var(--control-sm);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+}
+
+.student-record-header .back-button:hover {
+  color: var(--ink);
+  background: var(--app-surface-soft);
+}
+
+.workspace-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--app-surface-soft);
+  color: var(--muted);
+}
+
+.student-record-page .student-record-identity h1 {
+  margin: 0;
+  font: var(--weight-medium) clamp(1.875rem, 3vw, 2.375rem) / 1.12
+    var(--font-heading);
+  letter-spacing: -0.035em;
+}
+
+.student-record-page .student-record-identity p {
+  margin-top: var(--space-1);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.student-record-header
+  :is(.back-button, .workspace-avatar, .record-actions)
+  svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.student-record-header .workspace-avatar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.student-record-header .record-actions {
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+
+.student-record-header .record-actions > :is(button, a),
+.student-record-header .record-add-menu > summary {
+  min-height: var(--control-md);
+  border-radius: var(--radius-sm);
+  padding-inline: var(--space-3);
+  font-size: 0.875rem;
+  font-weight: var(--weight-medium);
+}
+
+.student-record-header .record-actions > :is(button, a:not(.primary)),
+.student-record-header .record-add-menu > summary {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--app-border-strong);
+}
+
+.student-record-header .record-actions > :is(button, a:not(.primary)):hover,
+.student-record-header .record-add-menu > summary:hover {
+  background: var(--app-surface-soft);
+}
+
+.student-record-page > .record-tabs {
+  width: 100%;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--app-border-strong);
+  border-radius: 0;
+  overflow: visible;
+}
+
+.student-record-page > .record-tabs > a {
+  min-height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  align-content: center;
+  font-size: 0.875rem;
+  font-weight: var(--weight-medium);
+}
+
+.student-record-page > .record-tabs > a.active {
+  background: transparent;
+  box-shadow: none;
+  border-bottom-color: var(--gold);
+  font-weight: var(--weight-strong);
+}
+
+.student-record-page > .record-tabs > a:hover {
+  background: var(--app-surface-soft);
+}
+
+.student-record-page
+  :is(.record-tabs, .workspace-subnav, .workspace-context)
+  a:focus-visible {
+  outline: 2px solid var(--app-focus);
+  outline-offset: -2px;
+}
+
+.student-record-page .record-overview {
+  margin-block-start: var(--space-4);
+  gap: clamp(var(--space-4), 3vw, var(--space-8));
+}
+
+.student-record-page
+  .record-overview
+  :is(.record-main, .record-side)
+  > .section,
+.household-record-page > .section {
+  padding: var(--space-4) 0;
+  border: 0;
+  border-top: 1px solid var(--app-border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.student-record-page .record-overview .section > header,
+.household-record-page > .section > header {
+  min-height: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+
+.student-record-page .record-overview .section > header > h2,
+.household-record-page > .section > header > h2 {
+  font: var(--weight-strong) 1.0625rem / 1.3 var(--font-body);
+  letter-spacing: -0.015em;
+}
+
+.student-record-page .record-main .workspace-focus-list {
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--app-surface-soft);
+}
+
+.student-record-page .workspace-focus-row {
+  grid-template-columns: 18px minmax(0, 1fr) 16px;
+  align-items: start;
+  padding-block: var(--space-3);
+  border-color: var(--app-border);
+}
+
+.student-record-page .workspace-focus-row :is(span, small) {
+  font-size: 0.8125rem;
+}
+
+.student-record-page .record-side .stack-actions {
+  gap: var(--space-2);
+  padding-top: 0;
+}
+
+@media (min-width: 1040px) {
+  .student-record-page .record-overview {
+    grid-template-columns: minmax(0, 2.2fr) minmax(250px, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .student-record-page > .record-tabs > a {
+    padding-inline: var(--space-2);
+  }
+}
+
+.workspace-context,
+.workspace-subnav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.workspace-context {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-context li,
+.workspace-context a {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-context a,
+.workspace-context-item,
+.workspace-subnav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: var(--control-md);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.workspace-context :is(a, .workspace-context-item) {
+  display: inline-block;
+  align-content: center;
+  color: var(--muted);
+}
+
+.workspace-context strong {
+  color: var(--ink);
+}
+
+.workspace-subnav {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: var(--space-1);
+}
+
+.workspace-subnav a.active,
+.workspace-subnav a[aria-current="page"] {
+  background: var(--app-surface-soft);
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.workspace-subnav a:hover,
+.workspace-context a:hover {
+  color: var(--ink);
+  background: var(--app-surface-soft);
+  text-decoration: underline;
+}
+
+.workspace-information {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-4) clamp(var(--space-4), 4vw, var(--space-8));
+}
+
+.workspace-information-group {
+  min-width: 0;
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.workspace-information-group > header,
+.household-learner > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-information-group h2 {
+  font-size: 1.0625rem;
+  font-weight: var(--weight-strong);
+  letter-spacing: -0.015em;
+  margin: 0;
+}
+
+.workspace-information-group header > button {
+  min-height: var(--control-md);
+  padding: 0 var(--space-3);
+  flex: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: var(--weight-medium);
+}
+
+.workspace-information-group header > button:hover {
+  background: var(--app-surface-soft);
+}
+
+.workspace-information-group dl {
+  display: grid;
+  margin: var(--space-2) 0 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.workspace-information-group dl .full,
+.workspace-information-group:last-child {
+  grid-column: 1 / -1;
+}
+
+.workspace-information-group dt,
+.household-contact-details small {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.workspace-information-group dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workspace-information-form label.workspace-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.workspace-information-form label.workspace-checkbox input {
+  width: auto;
+  min-height: auto;
+}
+
+.workspace-information-form textarea {
+  min-height: 9rem;
+}
+
+.household-directory-page .roster-search {
+  max-width: 34rem;
+}
+
+.household-result-list {
+  margin-top: var(--space-3);
+}
+
+.household-result > div,
+.household-contact-details > div {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.household-result > svg {
+  width: 18px;
+}
+
+.household-learners {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) clamp(var(--space-4), 4vw, var(--space-8));
+}
+
+.household-learner {
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  padding-block: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.household-learner h3 {
+  font-size: var(--text-card);
+  font-weight: var(--weight-strong);
+  margin: 0;
+}
+
+.household-contact-details {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0 0 0 var(--space-3);
+  border-inline-start: 2px solid var(--app-border-strong);
+  margin-block: var(--space-4);
+}
+
+.household-directory-page .household-result:hover {
+  background: var(--app-surface-soft);
+}
+
+.household-record-page .workspace-subnav {
+  border: 0;
+  padding: 0;
+}
+
+.household-contact-details a,
+.household-learner h3 a,
+.household-lesson a {
+  display: inline-block;
+  align-content: center;
+  min-height: 44px;
+}
+
+.household-lesson {
+  display: flex;
+  min-height: var(--control-md);
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+}
+
+.household-lesson svg {
+  width: 18px;
+  flex: none;
+}
+
+@media (max-width: 700px) {
+  .workspace-information,
+  .household-learners {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace-context a,
+  .workspace-context-item,
+  .workspace-subnav a {
+    min-height: 44px;
   }
 }

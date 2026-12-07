@@ -6,7 +6,7 @@ import { loadHouseholdAccess } from "../../data/studioOperations";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { Mail, MessageSquare, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import {
   Drawer,
   EmptyState,
@@ -20,6 +20,10 @@ import { formatMoney } from "../../domain/finance";
 import type { Student } from "../../domain/model";
 import { formatStudioDateTime } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
+import {
+  useWorkspaceNavigation,
+  useWorkspaceReturnFocus,
+} from "../../hooks/useWorkspaceLocation";
 import { useStudioStore } from "../../state/StudioStore";
 import { StudentCommunication } from "./StudentCommunication";
 
@@ -53,7 +57,7 @@ function PortalInvite({
       <div>
         <strong>{label}</strong>
         <small>
-          {email || `Add a ${accountType} email in Edit details first.`}{" "}
+          {email || `Add a ${accountType} email in Student information first.`}{" "}
           {username ? `Current username: ${username}. ` : ""}
           Sending an invite generates the username and one-time password
           automatically. The recipient creates a private password at first
@@ -94,11 +98,13 @@ export function LinkedContacts({
   busy,
   onInvite,
   isDemo,
+  onlyContactId,
 }: {
   data: Data;
   student: Student;
   busy: boolean;
   isDemo: boolean;
+  onlyContactId?: string;
   onInvite: (
     accountType: "student" | "guardian",
     linkedContactId?: string,
@@ -116,8 +122,12 @@ export function LinkedContacts({
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
   const [notice, setNotice] = useState("");
+  const workspace = useWorkspaceNavigation();
+  const restoreFocus = useWorkspaceReturnFocus();
   const contacts = data.linkedContacts.filter(
-    (contact) => contact.studentId === student.id,
+    (contact) =>
+      contact.studentId === student.id &&
+      (!onlyContactId || contact.id === onlyContactId),
   );
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -252,19 +262,21 @@ export function LinkedContacts({
     portalInvitationDelivery(data, student.id, contact.email);
   return (
     <Section
-      title="Household contacts"
+      title={onlyContactId ? "Manage this contact" : "Household contacts"}
       marked
       aside={
-        <button
-          type="button"
-          onClick={() => {
-            setEditing(undefined);
-            setManaging(false);
-            setAdding(true);
-          }}
-        >
-          Add contact
-        </button>
+        !onlyContactId && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditing(undefined);
+              setManaging(false);
+              setAdding(true);
+            }}
+          >
+            Add contact
+          </button>
+        )
       }
     >
       <p className="section-intro">
@@ -278,6 +290,7 @@ export function LinkedContacts({
       <div className="table-list">
         {contacts.map((contact) => {
           const delivery = invitation(contact);
+          const relationshipId = `relationship-${contact.id}`;
           return (
             <article
               key={contact.id}
@@ -286,6 +299,16 @@ export function LinkedContacts({
               <UserRound />
               <div>
                 <strong>{contact.fullName}</strong>
+                {!onlyContactId && (
+                  <Link
+                    id={relationshipId}
+                    ref={restoreFocus}
+                    to={`/coach/households/${contact.id}`}
+                    state={workspace.returnState(relationshipId)}
+                  >
+                    Connected relationship
+                  </Link>
+                )}
                 <small>
                   {contact.relationshipLabel ||
                     contact.relationshipType.replaceAll("_", " ")}{" "}
@@ -358,6 +381,7 @@ export function LinkedContacts({
               ? `${managing ? "Manage Access" : "Edit contact"} · ${editing.fullName}`
               : "Add linked contact"
           }
+          description={student.fullName}
           onClose={() => {
             setAdding(false);
             setEditing(undefined);
@@ -569,21 +593,30 @@ export function HouseholdContactProfile({
   student,
   busy,
   onInvite,
+  isDemo,
 }: {
   data: Data;
   student: Student;
   busy: boolean;
+  isDemo: boolean;
   onInvite: (
     accountType: "student" | "guardian",
     linkedContactId?: string,
   ) => Promise<void>;
 }) {
+  const { state } = useLocation();
   const { contactId = "" } = useParams();
   const contact = data.linkedContacts.find(
     (item) => item.id === contactId && item.studentId === student.id,
   );
   if (!contact)
-    return <Navigate to={`/coach/students/${student.id}/account`} replace />;
+    return (
+      <Navigate
+        to={`/coach/students/${student.id}/account`}
+        state={state}
+        replace
+      />
+    );
   const access = [
     ["Schedule", contact.canViewSchedule],
     ["Manage lessons", contact.canManageLessons],
@@ -656,8 +689,9 @@ export function HouseholdContactProfile({
           <Link
             className="button-link"
             to={`/coach/students/${student.id}/account`}
+            state={state}
           >
-            Edit access
+            Student account
           </Link>
         </div>
         <p className="section-intro">
@@ -695,6 +729,14 @@ export function HouseholdContactProfile({
             ))}
         </div>
       </Section>
+      <LinkedContacts
+        data={data}
+        student={student}
+        busy={busy}
+        onInvite={onInvite}
+        isDemo={isDemo}
+        onlyContactId={contact.id}
+      />
     </div>
   );
 }
@@ -738,13 +780,159 @@ export function Account({
   ) => Promise<void>;
   settingCredentials: boolean;
 }) {
+  const { state } = useLocation();
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState("");
+  const toggle = (field: "portalEnabled" | "actorPageEligible") =>
+    onSave({ [field]: !student[field] });
+  const updateProfilePhoto = async (file?: File) => {
+    if (!file || profileBusy) return;
+    setProfileBusy(true);
+    setPhotoNotice("Uploading profile photo…");
+    try {
+      if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024)
+        throw new Error("Choose a JPG, PNG, or WebP image smaller than 5 MB.");
+      if (isDemo)
+        setPhotoNotice("Profile-photo upload is available in production mode.");
+      else {
+        const uploaded = await uploadStudioFile({
+          studioId: data.studioId,
+          studentId: student.id,
+          entityType: "student",
+          entityId: student.id,
+          file,
+          visibility: "private",
+        });
+        await onSave({
+          profilePhotoAssetId: uploaded.id,
+          profilePhotoPosition: { x: 50, y: 50 },
+        });
+        setPhotoNotice("Student profile photo saved.");
+      }
+    } catch (reason) {
+      setPhotoNotice(
+        reason instanceof Error
+          ? reason.message
+          : "Profile photo could not be saved.",
+      );
+    } finally {
+      setProfileBusy(false);
+    }
+  };
+  return (
+    <div className="student-account-layout">
+      <Section title="Access & visibility" marked>
+        <div className="settings-list">
+          <div className="account-photo-setting">
+            {student.profilePhotoUrl && (
+              <ContextPhoto
+                src={student.profilePhotoUrl}
+                position={student.profilePhotoPosition}
+              />
+            )}
+            <div>
+              <strong>Portal profile photo</strong>
+              <small>
+                Private identity photo. Actor-page headshots stay separate.
+              </small>
+              <label className="button-link">
+                {profileBusy ? "Uploading…" : "Upload photo"}
+                <input
+                  hidden
+                  disabled={profileBusy}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) =>
+                    void updateProfilePhoto(event.target.files?.[0])
+                  }
+                />
+              </label>
+              {student.profilePhotoAssetId && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    void onSave({ profilePhotoAssetId: undefined })
+                  }
+                >
+                  Remove photo
+                </button>
+              )}
+            </div>
+          </div>
+          {photoNotice && (
+            <p className="portal-notice" role="status">
+              {photoNotice}
+            </p>
+          )}
+          <SettingToggle
+            title="Student workspace"
+            detail="Allow this student or guardian to access shared lessons, practice, and materials."
+            checked={student.portalEnabled}
+            onChange={() => toggle("portalEnabled")}
+          />
+          <SettingToggle
+            title="Actor page eligible"
+            detail="Allow an approved public actor page for this student."
+            checked={student.actorPageEligible}
+            onChange={() => toggle("actorPageEligible")}
+          />
+          <PortalInvite
+            accountType="student"
+            label="Student login"
+            email={student.email}
+            username={student.portalUsername}
+            busy={settingCredentials}
+            onInvite={onInvite}
+          />
+        </div>
+      </Section>
+      <LinkedContacts
+        data={data}
+        student={student}
+        busy={settingCredentials}
+        onInvite={onInvite}
+        isDemo={isDemo}
+      />
+      <div className="coach-account-billing">
+        <CoachBillingSummary
+          data={data}
+          studentId={student.id}
+          isDemo={isDemo}
+        />
+        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
+        <Link
+          className="button-link"
+          to={`/coach/students/${student.id}/payments`}
+          state={state}
+        >
+          Open billing, invoices and payment history
+        </Link>
+      </div>
+      <StudentCommunication
+        data={data}
+        studentId={student.id}
+        isDemo={isDemo}
+      />
+    </div>
+  );
+}
+
+export function StudentPricing({
+  data,
+  student,
+  isDemo,
+  onSave,
+}: {
+  data: Data;
+  student: Student;
+  isDemo: boolean;
+  onSave: (updates: Partial<Student>) => void;
+}) {
   const store = useStudioStore();
   const queryClient = useQueryClient();
   const [savingRate, setSavingRate] = useState("");
   const [rateNotice, setRateNotice] = useState("");
-  const [profileBusy, setProfileBusy] = useState(false);
-  const toggle = (field: "portalEnabled" | "actorPageEligible") =>
-    onSave({ [field]: !student[field] });
   const saveRate = async (
     serviceId: string,
     rule: Data["studentPricingRules"][number] | undefined,
@@ -826,138 +1014,18 @@ export function Account({
       setSavingRate("");
     }
   };
-  const updateProfilePhoto = async (file?: File) => {
-    if (!file || profileBusy) return;
-    setProfileBusy(true);
-    setRateNotice("Uploading profile photo…");
-    try {
-      if (!file.type.startsWith("image/") || file.size > 5 * 1024 * 1024)
-        throw new Error("Choose a JPG, PNG, or WebP image smaller than 5 MB.");
-      if (isDemo)
-        setRateNotice("Profile-photo upload is available in production mode.");
-      else {
-        const uploaded = await uploadStudioFile({
-          studioId: data.studioId,
-          studentId: student.id,
-          entityType: "student",
-          entityId: student.id,
-          file,
-          visibility: "private",
-        });
-        await onSave({
-          profilePhotoAssetId: uploaded.id,
-          profilePhotoPosition: { x: 50, y: 50 },
-        });
-        setRateNotice("Student profile photo saved.");
-      }
-    } catch (reason) {
-      setRateNotice(
-        reason instanceof Error
-          ? reason.message
-          : "Profile photo could not be saved.",
-      );
-    } finally {
-      setProfileBusy(false);
-    }
-  };
   return (
-    <div className="student-account-layout">
-      <Section title="Access & visibility" marked>
-        <div className="settings-list">
-          <div className="account-photo-setting">
-            {student.profilePhotoUrl && (
-              <ContextPhoto
-                src={student.profilePhotoUrl}
-                position={student.profilePhotoPosition}
-              />
-            )}
-            <div>
-              <strong>Portal profile photo</strong>
-              <small>
-                Private identity photo. Actor-page headshots stay separate.
-              </small>
-              <label className="button-link">
-                {profileBusy ? "Uploading…" : "Upload photo"}
-                <input
-                  hidden
-                  disabled={profileBusy}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) =>
-                    void updateProfilePhoto(event.target.files?.[0])
-                  }
-                />
-              </label>
-              {student.profilePhotoAssetId && (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() =>
-                    void onSave({ profilePhotoAssetId: undefined })
-                  }
-                >
-                  Remove photo
-                </button>
-              )}
-            </div>
-          </div>
-          <SettingToggle
-            title="Student workspace"
-            detail="Allow this student or guardian to access shared lessons, practice, and materials."
-            checked={student.portalEnabled}
-            onChange={() => toggle("portalEnabled")}
-          />
-          <SettingToggle
-            title="Actor page eligible"
-            detail="Allow an approved public actor page for this student."
-            checked={student.actorPageEligible}
-            onChange={() => toggle("actorPageEligible")}
-          />
-          <PortalInvite
-            accountType="student"
-            label="Student login"
-            email={student.email}
-            username={student.portalUsername}
-            busy={settingCredentials}
-            onInvite={onInvite}
-          />
-          <SettingToggle
-            title="Special pricing"
-            detail="Use this student’s rates for new bookings and packages. Existing purchases and renewals keep their price."
-            checked={Boolean(student.specialPricingEnabled)}
-            onChange={() =>
-              void onSave({
-                specialPricingEnabled: !student.specialPricingEnabled,
-              })
-            }
-          />
-        </div>
-      </Section>
-      <LinkedContacts
-        data={data}
-        student={student}
-        busy={settingCredentials}
-        onInvite={onInvite}
-        isDemo={isDemo}
-      />
-      <div className="coach-account-billing">
-        <CoachBillingSummary
-          data={data}
-          studentId={student.id}
-          isDemo={isDemo}
-        />
-        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
-        <Link
-          className="button-link"
-          to={`/coach/students/${student.id}/payments`}
-        >
-          Open billing, invoices and payment history
-        </Link>
-      </div>
-      <StudentCommunication
-        data={data}
-        studentId={student.id}
-        isDemo={isDemo}
+    <details className="disclosure-section" id="student-pricing">
+      <summary>Student pricing</summary>
+      <SettingToggle
+        title="Special pricing"
+        detail="Use this student’s rates for new bookings and packages. Existing purchases and renewals keep their price."
+        checked={Boolean(student.specialPricingEnabled)}
+        onChange={() =>
+          void onSave({
+            specialPricingEnabled: !student.specialPricingEnabled,
+          })
+        }
       />
       {student.specialPricingEnabled && (
         <Section title="Student-specific pricing" marked>
@@ -1107,6 +1175,6 @@ export function Account({
           </div>
         </dl>
       </Section>
-    </div>
+    </details>
   );
 }

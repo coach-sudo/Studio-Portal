@@ -64,7 +64,9 @@ describe("50 start-to-finish studio workflows", () => {
       expect(
         await screen.findByRole("heading", { name: "Maya Kim" }),
       ).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "My Work" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "Training" }),
+      ).toBeInTheDocument();
     });
     it("02 filters interested students", async () => {
       const user = userEvent.setup();
@@ -138,26 +140,36 @@ describe("50 start-to-finish studio workflows", () => {
       const user = userEvent.setup();
       renderApp("/coach/students/student-liam");
       await user.click(
-        await screen.findByRole("button", { name: "More actions" }),
+        await screen.findByRole("link", { name: "Information" }),
       );
-      await user.click(screen.getByRole("button", { name: "Edit details" }));
-      const dialog = screen.getByRole("dialog");
+      await user.click(
+        screen.getByRole("button", { name: "Edit studio relationship" }),
+      );
+      let dialog = screen.getByRole("dialog");
       await user.selectOptions(
         within(dialog).getByLabelText("Status"),
         "paused",
       );
+      await user.click(
+        within(dialog).getByRole("button", { name: "Save changes" }),
+      );
+      await screen.findByText("Student details saved.");
+      await user.click(
+        screen.getByRole("button", { name: "Edit training profile" }),
+      );
+      dialog = screen.getByRole("dialog");
       await user.clear(within(dialog).getByLabelText("Goals"));
       await user.type(
         within(dialog).getByLabelText("Goals"),
         "Prepare a fall showcase.",
       );
       await user.click(
-        within(dialog).getByRole("button", { name: "Save details" }),
+        within(dialog).getByRole("button", { name: "Save changes" }),
       );
       expect(
-        await screen.findByText("Student details saved."),
+        await screen.findByText("Prepare a fall showcase."),
       ).toBeInTheDocument();
-      expect(screen.getByText("paused")).toBeInTheDocument();
+      expect(screen.getAllByText("paused")).toHaveLength(2);
     });
     it("06 books from a student profile and opens the linked lesson", async () => {
       const user = userEvent.setup();
@@ -240,7 +252,10 @@ describe("50 start-to-finish studio workflows", () => {
       await user.click(
         within(dialog).getByRole("button", { name: "Add resource" }),
       );
-      await user.click(screen.getByRole("link", { name: "Materials" }));
+      await user.click(screen.getByRole("link", { name: "Training" }));
+      await user.click(
+        await screen.findByRole("link", { name: /^Materials$/ }),
+      );
       expect(await screen.findByText("Hamlet sides")).toBeInTheDocument();
     });
     it("09 saves a private coach note", async () => {

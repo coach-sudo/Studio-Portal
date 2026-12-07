@@ -1,7 +1,13 @@
+import { UserRound } from "lucide-react";
+import { StudentInformation } from "./StudentInformation";
+import { StudentContextLinks } from "./StudentWorkspaceContext";
 import { ContextPhoto } from "../../components/ContextPhoto";
 import "./StudentDirectory.css";
 import { workSectionSearch } from "../../hooks/useWorkView";
-import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
+import {
+  useWorkspaceNavigation,
+  useWorkspaceReturnFocus,
+} from "../../hooks/useWorkspaceLocation";
 import { LessonNoteComposer } from "./LessonNoteComposer";
 import { RecordUnavailable } from "../../components/RecordRoute";
 import { WritingArea } from "../../components/WritingArea";
@@ -21,11 +27,9 @@ import {
   useEffect,
   useState,
   useSyncExternalStore,
-  type FormEvent,
 } from "react";
 import {
   Link,
-  NavLink,
   Navigate,
   Route,
   Routes,
@@ -33,7 +37,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router-dom";
-import { Dialog, Drawer, Status, Toggle } from "../../components/Primitives";
+import { Dialog, Drawer, Status } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
 import { coachingContext, lessonDraft } from "../../domain/coachingContext";
 import { uploadStudioFile } from "../../data/uploads";
@@ -44,19 +48,28 @@ import type {
   Material,
   Note,
   Student,
-  StudentStatus,
 } from "../../domain/model";
 import { formatStudioDateTime } from "../../domain/presentation";
 import { invalidateStudioDomains, useStudioRoute } from "../../hooks/useStudio";
 import { useStudioMutation } from "../../hooks/useStudioMutation";
 import { useStudioStore } from "../../state/StudioStore";
 
-import { belongsToStudent, now, uid } from "./StudentWorkspace.shared";
+import {
+  belongsToStudent,
+  now,
+  uid,
+  useStudentWorkspaceSummary,
+} from "./StudentWorkspace.shared";
 import { scheduleStudentBookingHref } from "./BookingCenter.shared";
 import { studentWorkspaceDomains } from "./routeDomains";
 const Account = lazy(() =>
   import("./StudentWorkspaceAccount").then((module) => ({
     default: module.Account,
+  })),
+);
+const StudentPricing = lazy(() =>
+  import("./StudentWorkspaceAccount").then((module) => ({
+    default: module.StudentPricing,
   })),
 );
 const LinkedContacts = lazy(() =>
@@ -124,12 +137,13 @@ export function StudentWorkspace() {
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot);
   const { studentId = "" } = useParams();
   const location = useLocation();
+  const search = new URLSearchParams(location.search);
   const store = useStudioStore();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const workspace = useWorkspaceNavigation();
+  const restoreFocus = useWorkspaceReturnFocus();
   const [dialog, setDialog] = useState<
-    | "edit"
     | "assignment"
     | "material"
     | "lesson-files"
@@ -138,10 +152,26 @@ export function StudentWorkspace() {
     | "note"
     | null
   >(null);
-  const { data, isDemo, isError, isFetching } = useStudioRoute(
+  const identityRoute = useStudioRoute(
     "coach",
     undefined,
-    studentWorkspaceDomains(location.pathname, !dialog),
+    ["identity", "students"],
+    { scoped: true },
+  );
+  const {
+    data: sectionData,
+    isDemo,
+    isError,
+    isFetching,
+    refetch,
+  } = useStudioRoute(
+    "coach",
+    undefined,
+    studentWorkspaceDomains(
+      location.pathname,
+      !dialog && !search.has("writeNote") && search.get("setup") !== "1",
+    ),
+    { scoped: true },
   );
   const [editingNote, setEditingNote] = useState<Note>();
   const [notice, setNotice] = useState("");
@@ -159,7 +189,29 @@ export function StudentWorkspace() {
     setRecordMenuOpen(false);
     setNotice("");
   }, [studentId]);
+  const data = sectionData ?? identityRoute.data;
   const student = data?.students.find((item) => item.id === studentId);
+  const summary = useStudentWorkspaceSummary(student?.id, isDemo);
+  const section =
+    location.pathname
+      .slice(("/coach/students/" + studentId).length)
+      .split("/")[1] || "";
+  const training = [
+    "lessons",
+    "work",
+    "notes",
+    "materials",
+    "actor-page",
+  ].includes(section);
+  const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+  const fromHousehold = returnTo?.startsWith("/coach/households");
+  const activeTraining =
+    section === "work" && search.get("view") === "notes" ? "notes" : section;
+  const activeSection = training
+    ? "lessons"
+    : ["contacts", "household"].includes(section)
+      ? "account"
+      : section;
   useEffect(() => {
     const tabs = document.querySelector<HTMLElement>(".record-tabs");
     const active = tabs?.querySelector<HTMLElement>("a.active");
@@ -175,12 +227,14 @@ export function StudentWorkspace() {
     const params = new URLSearchParams(location.search);
     const requested = params.get("writeNote");
     const target = params.get("noteTarget");
-    if (!requested || !data || !student || (target && isFetching)) return;
-    const lesson = data.lessons.find(
+    if (!requested || !sectionData || !student || (target && isFetching))
+      return;
+    const lesson = sectionData.lessons.find(
       (item) =>
-        item.id === requested && belongsToStudent(data, item, student.id),
+        item.id === requested &&
+        belongsToStudent(sectionData, item, student.id),
     );
-    const notes = data.notes.filter(
+    const notes = sectionData.notes.filter(
       (note) =>
         note.lessonId === requested &&
         note.studentId === student.id &&
@@ -189,7 +243,7 @@ export function StudentWorkspace() {
     const current =
       target && target !== "new"
         ? notes.find((note) => note.id === target)
-        : lessonDraft(data, student.id, requested);
+        : lessonDraft(sectionData, student.id, requested);
     if (
       !lesson ||
       (target && isError) ||
@@ -208,18 +262,36 @@ export function StudentWorkspace() {
     params.delete("noteTarget");
     navigate(
       { pathname: location.pathname, search: params.toString() },
-      { replace: true },
+      { replace: true, state: location.state },
     );
   }, [
-    data,
+    sectionData,
     student,
     isError,
     isFetching,
     location.pathname,
     location.search,
+    location.state,
     navigate,
   ]);
-  if (!data) return <div className="loading">Opening student record…</div>;
+  if (!data)
+    return isError || identityRoute.isError ? (
+      <div className="page">
+        <p role="alert">Student record could not be loaded.</p>
+        <button
+          onClick={() => {
+            void identityRoute.refetch();
+            void refetch();
+          }}
+        >
+          Retry
+        </button>
+      </div>
+    ) : (
+      <div className="loading" role="status">
+        Opening student record…
+      </div>
+    );
   if (!student) return <RecordUnavailable fallback="/coach/students" />;
 
   const base = `/coach/students/${student.id}`;
@@ -230,45 +302,62 @@ export function StudentWorkspace() {
     .sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   const tabs = [
     ["", "Overview"],
+    ["information", "Information"],
+    ["account", "Account"],
+    ["payments", "Billing"],
+    ["lessons", "Training"],
+  ] as const;
+  const trainingTabs = [
     ["lessons", "Lessons"],
     ["work", "My Work"],
+    ["notes", "Coach notes"],
     ["materials", "Materials"],
-    ["household", "Household"],
-    ["payments", "Billing"],
-    ["account", "Account"],
+    ["actor-page", "Actor Page"],
   ] as const;
-  const saveStudent = async (updates: Partial<Student>) => {
-    if (studentMutation.isPending()) return;
-    setNotice("Saving student details…");
+  const saveStudent = async (
+    updates: Partial<Student>,
+    expectedVersion = student.version,
+    reportInEditor = false,
+  ) => {
+    if (studentMutation.isPending()) return false;
+    if (!reportInEditor) setNotice("Saving student details…");
     try {
       await studentMutation.run("student-details", async () => {
         if (isDemo)
-          store.transact((draft) =>
-            Object.assign(
-              draft.students.find((item) => item.id === student.id)!,
-              updates,
-              { version: student.version + 1, updatedAt: now() },
-            ),
-          );
+          store.transact((draft) => {
+            const record = draft.students.find(
+              (item) => item.id === student.id,
+            );
+            if (record?.version !== expectedVersion)
+              throw new Error(
+                "This student changed. Reopen the editor to review the latest values.",
+              );
+            Object.assign(record, updates, {
+              version: expectedVersion + 1,
+              updatedAt: now(),
+            });
+          });
         else {
           await studioCommand("students", {
             command: "update",
             entityId: student.id,
-            expectedVersion: student.version,
+            expectedVersion,
             payload: updates as Record<string, unknown>,
             reason: "Coach updated student record",
           });
           await invalidateStudioDomains(queryClient, ["students"]);
         }
       });
-      setDialog(null);
       setNotice("Student details saved.");
+      return true;
     } catch (reason) {
+      if (reportInEditor) throw reason;
       setNotice(
         reason instanceof Error
           ? reason.message
           : "Student details could not be saved.",
       );
+      return false;
     }
   };
   const sendPortalInvite = async (
@@ -519,7 +608,7 @@ export function StudentWorkspace() {
 
   return (
     <div className="page student-record-page">
-      {new URLSearchParams(location.search).get("setup") === "1" && (
+      {search.get("setup") === "1" && sectionData && (
         <Suspense fallback={<p role="status">Opening setup…</p>}>
           <GuidedSetup
             key={student.id}
@@ -529,10 +618,13 @@ export function StudentWorkspace() {
             onClose={() => {
               const params = new URLSearchParams(location.search);
               params.delete("setup");
-              navigate({
-                pathname: location.pathname,
-                search: params.toString(),
-              });
+              navigate(
+                {
+                  pathname: location.pathname,
+                  search: params.toString(),
+                },
+                { state: location.state },
+              );
             }}
           />
         </Suspense>
@@ -540,25 +632,38 @@ export function StudentWorkspace() {
       <header className="student-record-header">
         <button
           className="back-button"
-          aria-label="Back to students"
+          aria-label={fromHousehold ? "Back to household" : "Back to students"}
           onClick={workspace.back}
         >
           <ArrowLeft />
-          Students
+          {fromHousehold ? "Household" : "Students"}
         </button>
         <div className="student-record-identity">
-          {student.profilePhotoUrl && (
+          {student.profilePhotoUrl ? (
             <ContextPhoto
               className="student-record-photo"
               src={student.profilePhotoUrl}
               position={student.profilePhotoPosition}
             />
+          ) : (
+            <span
+              className="student-record-photo workspace-avatar"
+              aria-hidden="true"
+            >
+              <UserRound />
+            </span>
           )}
           <div>
             <h1>{student.fullName}</h1>
-            {(student.focusArea || student.email || student.guardianEmail) && (
+            {(student.email ||
+              (student.preferredName &&
+                student.preferredName !== student.fullName)) && (
               <p>
-                {[student.focusArea, student.email || student.guardianEmail]
+                {[
+                  student.preferredName !== student.fullName &&
+                    student.preferredName,
+                  student.email,
+                ]
                   .filter(Boolean)
                   .join(" · ")}
               </p>
@@ -576,10 +681,19 @@ export function StudentWorkspace() {
             {student.status}
           </Status>
         </div>
+        <StudentContextLinks
+          data={data}
+          student={student}
+          isDemo={isDemo}
+          summary={summary.data}
+        />
         <div className="record-actions">
           <Link
             className="button-link primary"
             to={scheduleStudentBookingHref(student.id)}
+            id="student-schedule-opener"
+            ref={restoreFocus}
+            state={workspace.returnState("student-schedule-opener")}
           >
             <Plus />
             Schedule lesson
@@ -606,6 +720,9 @@ export function StudentWorkspace() {
           <Link
             className="button-link"
             to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
+            id="student-message-opener"
+            ref={restoreFocus}
+            state={workspace.returnState("student-message-opener")}
           >
             <MessageSquare />
             Message
@@ -632,16 +749,34 @@ export function StudentWorkspace() {
       )}
       <nav className="record-tabs" aria-label={`${student.fullName} sections`}>
         {tabs.map(([path, label]) => (
-          <NavLink
+          <Link
             key={path}
             to={`${base}${path ? `/${path}` : ""}`}
             state={location.state}
-            end={!path}
+            className={activeSection === path ? "active" : undefined}
+            aria-current={activeSection === path ? "page" : undefined}
           >
             {label}
-          </NavLink>
+          </Link>
         ))}
       </nav>
+      {training && (
+        <nav className="workspace-subnav" aria-label="Training sections">
+          {trainingTabs.map(([path, label]) => (
+            <Link
+              key={path}
+              to={
+                path === "notes" ? `${base}/work?view=notes` : `${base}/${path}`
+              }
+              state={location.state}
+              className={activeTraining === path ? "active" : ""}
+              aria-current={activeTraining === path ? "page" : undefined}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      )}
       <Suspense
         fallback={
           <div className="loading" role="status">
@@ -649,168 +784,206 @@ export function StudentWorkspace() {
           </div>
         }
       >
-        <Routes>
-          <Route
-            index
-            element={
-              <Overview
-                data={data}
-                student={student}
-                isDemo={isDemo}
-                onAddAssignment={() => setDialog("assignment")}
-                onAddMaterial={() => setDialog("material")}
-              />
-            }
-          />
-          <Route
-            path="lessons"
-            element={<Lessons data={data} student={student} isDemo={isDemo} />}
-          />
-          <Route
-            path="lessons/:lessonId"
-            element={
-              <CoachLessonHub
-                data={data}
-                student={student}
-                isDemo={isDemo}
-                onAddNote={(lessonId) => {
-                  setWorkflowLessonId(lessonId);
-                  setEditingNote(lessonDraft(data, student.id, lessonId));
-                  setDialog("note");
-                }}
-                onEditNote={(note) => {
-                  setWorkflowLessonId(note.lessonId);
-                  setEditingNote(note);
-                  setDialog("note");
-                }}
-                onAddAssignment={(lessonId) => {
-                  setWorkflowLessonId(lessonId);
-                  setDialog("assignment");
-                }}
-                onAttachFiles={(lessonId) => {
-                  setWorkflowLessonId(lessonId);
-                  setDialog("lesson-files");
-                }}
-                onAddMaterial={(lessonId) => {
-                  setWorkflowLessonId(lessonId);
-                  setDialog("material");
-                }}
-              />
-            }
-          />
-          <Route
-            path="work"
-            element={
-              <Work
-                data={data}
-                student={student}
-                isDemo={isDemo}
-                onAddAssignment={() => setDialog("assignment")}
-                onAddNote={() => setDialog("note")}
-                onEditNote={(note) => {
-                  setEditingNote(note);
-                  setDialog("note");
-                }}
-                onDeleteNote={deleteNote}
-              />
-            }
-          />
-          <Route
-            path="notes"
-            element={
-              <Navigate
-                to={{
-                  pathname: base + "/work",
-                  search: workSectionSearch(location.search, "notes"),
-                }}
-                state={location.state}
-                replace
-              />
-            }
-          />
-          <Route
-            path="materials"
-            element={
-              <StudentMaterials data={data} student={student} isDemo={isDemo} />
-            }
-          />
-          <Route
-            path="household"
-            element={
-              <div>
-                <SectionHouseholdStudent
+        {!sectionData && section ? (
+          <div className="loading" role={isError ? "alert" : "status"}>
+            {isError ? (
+              <>
+                This section could not be opened.{" "}
+                <button onClick={() => void refetch()}>Retry</button>
+              </>
+            ) : (
+              "Opening this section…"
+            )}
+          </div>
+        ) : (
+          <Routes>
+            <Route
+              index
+              element={
+                <Overview
+                  data={data}
                   student={student}
-                  onManage={() => navigate(`${base}/account`)}
+                  isDemo={isDemo}
+                  summary={summary}
                 />
-                <LinkedContacts
+              }
+            />
+            <Route
+              path="information"
+              element={
+                <StudentInformation
+                  key={student.id}
+                  student={student}
+                  onSave={(values, version) =>
+                    saveStudent(values, version, true)
+                  }
+                />
+              }
+            />
+            <Route
+              path="lessons"
+              element={
+                <Lessons data={data} student={student} isDemo={isDemo} />
+              }
+            />
+            <Route
+              path="lessons/:lessonId"
+              element={
+                <CoachLessonHub
+                  data={data}
+                  student={student}
+                  isDemo={isDemo}
+                  onAddNote={(lessonId) => {
+                    setWorkflowLessonId(lessonId);
+                    setEditingNote(lessonDraft(data, student.id, lessonId));
+                    setDialog("note");
+                  }}
+                  onEditNote={(note) => {
+                    setWorkflowLessonId(note.lessonId);
+                    setEditingNote(note);
+                    setDialog("note");
+                  }}
+                  onAddAssignment={(lessonId) => {
+                    setWorkflowLessonId(lessonId);
+                    setDialog("assignment");
+                  }}
+                  onAttachFiles={(lessonId) => {
+                    setWorkflowLessonId(lessonId);
+                    setDialog("lesson-files");
+                  }}
+                  onAddMaterial={(lessonId) => {
+                    setWorkflowLessonId(lessonId);
+                    setDialog("material");
+                  }}
+                />
+              }
+            />
+            <Route
+              path="work"
+              element={
+                <Work
+                  data={data}
+                  student={student}
+                  isDemo={isDemo}
+                  onAddAssignment={() => setDialog("assignment")}
+                  onAddNote={() => setDialog("note")}
+                  onEditNote={(note) => {
+                    setEditingNote(note);
+                    setDialog("note");
+                  }}
+                  onDeleteNote={deleteNote}
+                />
+              }
+            />
+            <Route
+              path="notes"
+              element={
+                <Navigate
+                  to={{
+                    pathname: base + "/work",
+                    search: workSectionSearch(location.search, "notes"),
+                  }}
+                  state={location.state}
+                  replace
+                />
+              }
+            />
+            <Route
+              path="materials"
+              element={
+                <StudentMaterials
+                  data={data}
+                  student={student}
+                  isDemo={isDemo}
+                />
+              }
+            />
+            <Route
+              path="household"
+              element={
+                <div>
+                  <SectionHouseholdStudent
+                    student={student}
+                    onManage={() =>
+                      navigate(`${base}/account`, { state: location.state })
+                    }
+                  />
+                  <LinkedContacts
+                    key={student.id}
+                    data={data}
+                    student={student}
+                    busy={settingCredentials}
+                    isDemo={isDemo}
+                    onInvite={sendPortalInvite}
+                  />
+                </div>
+              }
+            />
+            <Route
+              path="account"
+              element={
+                <Account
                   key={student.id}
                   data={data}
                   student={student}
-                  busy={settingCredentials}
                   isDemo={isDemo}
+                  onSave={(updates) => {
+                    void saveStudent(updates);
+                  }}
                   onInvite={sendPortalInvite}
+                  settingCredentials={settingCredentials}
                 />
-              </div>
-            }
-          />
-          <Route
-            path="account"
-            element={
-              <Account
-                key={student.id}
-                data={data}
-                student={student}
-                isDemo={isDemo}
-                onSave={saveStudent}
-                onInvite={sendPortalInvite}
-                settingCredentials={settingCredentials}
-              />
-            }
-          />
-          <Route
-            path="contacts/:contactId"
-            element={
-              <HouseholdContactProfile
-                data={data}
-                student={student}
-                busy={settingCredentials}
-                onInvite={sendPortalInvite}
-              />
-            }
-          />
-          <Route
-            path="payments"
-            element={
-              <Payments
-                key={student.id}
-                data={data}
-                student={student}
-                isDemo={isDemo}
-              />
-            }
-          />
-          <Route
-            path="actor-page"
-            element={
-              <ActorPage
-                data={data}
-                student={student}
-                isDemo={isDemo}
-                onAddMaterial={() => setDialog("actor-material")}
-              />
-            }
-          />
-          <Route path="*" element={<Navigate to={base} replace />} />
-        </Routes>
+              }
+            />
+            <Route
+              path="contacts/:contactId"
+              element={
+                <HouseholdContactProfile
+                  data={data}
+                  student={student}
+                  busy={settingCredentials}
+                  onInvite={sendPortalInvite}
+                  isDemo={isDemo}
+                />
+              }
+            />
+            <Route
+              path="payments"
+              element={
+                <>
+                  <Payments
+                    key={student.id}
+                    data={data}
+                    student={student}
+                    isDemo={isDemo}
+                  />
+                  <StudentPricing
+                    key={student.id}
+                    data={data}
+                    student={student}
+                    isDemo={isDemo}
+                    onSave={(updates) => {
+                      void saveStudent(updates);
+                    }}
+                  />
+                </>
+              }
+            />
+            <Route
+              path="actor-page"
+              element={
+                <ActorPage
+                  data={data}
+                  student={student}
+                  isDemo={isDemo}
+                  onAddMaterial={() => setDialog("actor-material")}
+                />
+              }
+            />
+            <Route path="*" element={<Navigate to={base} replace />} />
+          </Routes>
+        )}
       </Suspense>
-      {dialog === "edit" && (
-        <StudentEditor
-          student={student}
-          saving={studentMutation.isPending("student-details")}
-          onClose={() => setDialog(null)}
-          onSave={saveStudent}
-        />
-      )}
       {confirmRemove && (
         <Dialog
           title="Remove student from the studio?"
@@ -850,7 +1023,10 @@ export function StudentWorkspace() {
               className="button-link"
               onClick={() => {
                 setRecordMenuOpen(false);
-                navigate("/coach/students/" + student.id + "?setup=1");
+                navigate(
+                  { pathname: location.pathname, search: "?setup=1" },
+                  { state: location.state },
+                );
               }}
             >
               Continue Guided Setup
@@ -858,6 +1034,7 @@ export function StudentWorkspace() {
             <Link
               className="button-link"
               to={`${base}/account`}
+              state={location.state}
               onClick={() => setRecordMenuOpen(false)}
             >
               Account administration
@@ -865,18 +1042,19 @@ export function StudentWorkspace() {
             <Link
               className="button-link"
               to={`${base}/actor-page`}
+              state={location.state}
               onClick={() => setRecordMenuOpen(false)}
             >
               Actor Page
             </Link>
-            <button
-              onClick={() => {
-                setRecordMenuOpen(false);
-                setDialog("edit");
-              }}
+            <Link
+              className="button-link"
+              to={`${base}/information`}
+              state={location.state}
+              onClick={() => setRecordMenuOpen(false)}
             >
               Edit details
-            </button>
+            </Link>
             {student.email && (
               <Link
                 className="button-link"
@@ -900,7 +1078,14 @@ export function StudentWorkspace() {
           </div>
         </Dialog>
       )}
-      {dialog === "assignment" && (
+      {dialog && !sectionData && !section && (
+        <p role={isError ? "alert" : "status"}>
+          {isError
+            ? "Workflow unavailable. Reopen the action to try again."
+            : "Opening workflow…"}
+        </p>
+      )}
+      {sectionData && dialog === "assignment" && (
         <AssignmentForm
           student={student}
           lessons={studentLessons}
@@ -913,7 +1098,7 @@ export function StudentWorkspace() {
           onSave={addAssignment}
         />
       )}
-      {(dialog === "material" || dialog === "lesson-files") && (
+      {sectionData && (dialog === "material" || dialog === "lesson-files") && (
         <AddResourceFlow
           data={data}
           isDemo={isDemo}
@@ -926,7 +1111,7 @@ export function StudentWorkspace() {
           }}
         />
       )}
-      {dialog === "note-resource" && editingNote && (
+      {sectionData && dialog === "note-resource" && editingNote && (
         <AddResourceFlow
           data={data}
           isDemo={isDemo}
@@ -936,7 +1121,7 @@ export function StudentWorkspace() {
           onClose={() => setDialog("note")}
         />
       )}
-      {dialog === "actor-material" && (
+      {sectionData && dialog === "actor-material" && (
         <MaterialForm
           student={student}
           lessons={studentLessons}
@@ -947,7 +1132,7 @@ export function StudentWorkspace() {
           onSave={addMaterial}
         />
       )}
-      {dialog === "note" && (
+      {sectionData && dialog === "note" && (
         <LessonNoteComposer
           student={student}
           lessons={studentLessons}
@@ -983,201 +1168,6 @@ export function StudentWorkspace() {
   );
 }
 
-function StudentEditor({
-  student,
-  saving,
-  onClose,
-  onSave,
-}: {
-  student: Student;
-  saving: boolean;
-  onClose: () => void;
-  onSave: (u: Partial<Student>) => void;
-}) {
-  const [form, setForm] = useState({
-    fullName: student.fullName,
-    preferredName: student.preferredName || "",
-    email: student.email || "",
-    phone: student.phone || "",
-    isMinor: student.isMinor,
-    guardianName: student.guardianName || "",
-    guardianEmail: student.guardianEmail || "",
-    status: student.status,
-    focusArea: student.focusArea || "",
-    goals: student.goals || "",
-    privateNotes: student.privateNotes || "",
-    leadSource: student.leadSource || "",
-    driveFolderUrl: student.driveFolderUrl || "",
-    tagsText: student.tags?.join(", ") || "",
-  });
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    onSave({
-      fullName: form.fullName.trim(),
-      preferredName: form.preferredName.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      isMinor: form.isMinor,
-      guardianName: form.isMinor ? form.guardianName.trim() : "",
-      guardianEmail: form.isMinor ? form.guardianEmail.trim() : "",
-      status: form.status,
-      focusArea: form.focusArea.trim(),
-      goals: form.goals.trim(),
-      privateNotes: form.privateNotes.trim(),
-      leadSource: form.leadSource.trim(),
-      driveFolderUrl: form.driveFolderUrl.trim(),
-      tags: form.tagsText
-        .split(",")
-        .map((i) => i.trim())
-        .filter(Boolean),
-    });
-  };
-  return (
-    <Drawer title={`Edit ${student.fullName}`} onClose={onClose}>
-      <form className="workflow-form" onSubmit={submit}>
-        <label>
-          Full name
-          <input
-            required
-            value={form.fullName}
-            onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-          />
-        </label>
-        <label>
-          Preferred name
-          <input
-            value={form.preferredName || ""}
-            onChange={(e) =>
-              setForm({ ...form, preferredName: e.target.value })
-            }
-          />
-        </label>
-        <label>
-          Email
-          <input
-            type="email"
-            value={form.email || ""}
-            onChange={(e) => setForm({ ...form, email: e.target.value })}
-          />
-        </label>
-        <Toggle
-          checked={form.isMinor}
-          label="Student is under 18"
-          detail="Portal and payment access belongs to a guardian."
-          onChange={(isMinor) => setForm({ ...form, isMinor })}
-        />
-        {form.isMinor && (
-          <>
-            <label>
-              Guardian name
-              <input
-                required
-                value={form.guardianName || ""}
-                onChange={(e) =>
-                  setForm({ ...form, guardianName: e.target.value })
-                }
-              />
-            </label>
-            <label>
-              Guardian email
-              <input
-                required
-                type="email"
-                value={form.guardianEmail || ""}
-                onChange={(e) =>
-                  setForm({ ...form, guardianEmail: e.target.value })
-                }
-              />
-            </label>
-          </>
-        )}
-        <label>
-          Phone
-          <input
-            value={form.phone || ""}
-            onChange={(e) => setForm({ ...form, phone: e.target.value })}
-          />
-        </label>
-        <label>
-          Status
-          <select
-            value={form.status}
-            onChange={(e) =>
-              setForm({ ...form, status: e.target.value as StudentStatus })
-            }
-          >
-            {["lead", "active", "paused", "alumni", "inactive"].map((i) => (
-              <option key={i}>{i}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Focus area
-          <input
-            value={form.focusArea || ""}
-            onChange={(e) => setForm({ ...form, focusArea: e.target.value })}
-          />
-        </label>
-        <label className="full">
-          Goals
-          <WritingArea
-            value={form.goals || ""}
-            onChange={(e) => setForm({ ...form, goals: e.target.value })}
-          />
-        </label>
-        <label className="full">
-          Private coach notes
-          <WritingArea
-            value={form.privateNotes || ""}
-            onChange={(e) => setForm({ ...form, privateNotes: e.target.value })}
-          />
-        </label>
-        <label>
-          Lead source
-          <input
-            value={form.leadSource || ""}
-            onChange={(e) => setForm({ ...form, leadSource: e.target.value })}
-          />
-        </label>
-        <label>
-          Tags
-          <input
-            value={form.tagsText}
-            onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
-          />
-        </label>
-        <label className="full">
-          Google Drive folder
-          <input
-            type="url"
-            value={form.driveFolderUrl || ""}
-            onChange={(e) =>
-              setForm({ ...form, driveFolderUrl: e.target.value })
-            }
-            placeholder="https://drive.google.com/drive/folders/…"
-          />
-          <small>
-            Shown in this student's portal when Drive folders are enabled in
-            studio settings.
-          </small>
-        </label>
-        <p className="portal-notice full">
-          Portal access, login credentials, and actor-page eligibility are
-          managed in the Account tab so there is one authoritative control for
-          each.
-        </p>
-        <div className="form-actions full">
-          <button type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="primary" disabled={saving}>
-            {saving ? "Saving…" : "Save details"}
-          </button>
-        </div>
-      </form>
-    </Drawer>
-  );
-}
 function AssignmentForm({
   student,
   lessons,

@@ -66,29 +66,45 @@ export function bookingCenterDomains(
 
 export function studentWorkspaceDomains(
   pathname: string,
-  boundedList = false,
+  boundedList = true,
 ): readonly StudioDomain[] {
-  if (boundedList && /^\/coach\/students\/[^/]+\/?$/.test(pathname))
-    return ["identity", "students"];
-  if (boundedList && /^\/coach\/students\/[^/]+\/lessons\/?$/.test(pathname))
-    return ["identity", "students"];
-  const shared: readonly StudioDomain[] = [
-    "identity",
-    "students",
-    "lessons",
-    "work",
-    "finance",
-    "households",
-  ];
-  if (/^\/coach\/students\/[^/]+\/actor-page\/?$/.test(pathname))
-    return [...shared, "actorProfiles"];
-  if (
-    /^\/coach\/students\/[^/]+\/(?:account|household|payments|contacts\/[^/]+)\/?$/.test(
-      pathname,
-    )
-  )
-    return [...shared, "booking", "messaging"];
-  if (/^\/coach\/students\/[^/]+\/lessons(?:\/[^/]+)?\/?$/.test(pathname))
-    return [...shared, "messaging"];
-  return shared;
+  const section = pathname.split("/").filter(Boolean).slice(3);
+  const shared: readonly StudioDomain[] = ["identity", "students"];
+  if (!boundedList)
+    return [
+      ...shared,
+      "lessons",
+      "work",
+      "finance",
+      "households",
+      "messaging",
+      "booking",
+      "actorProfiles",
+    ];
+  if (section[0] === "lessons" && section.length > 1)
+    return [...shared, "lessons", "work", "finance", "messaging"];
+  switch (section[0]) {
+    case "actor-page":
+      return [...shared, "actorProfiles", "work", "lessons"];
+    case "work":
+    case "notes":
+    case "materials":
+      return [...shared, "work", "lessons"];
+    case "account":
+      return [...shared, "households", "booking", "messaging", "finance"];
+    case "household":
+    case "contacts":
+      return [...shared, "households", "booking", "messaging"];
+    case "payments":
+      return [
+        ...shared,
+        "lessons",
+        "finance",
+        "booking",
+        "households",
+        "messaging",
+      ];
+    default:
+      return shared;
+  }
 }

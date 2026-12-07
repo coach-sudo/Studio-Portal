@@ -21,6 +21,7 @@ export async function installFixture(
     relationship?: string;
     coach?: string;
     resumeSession?: boolean;
+    studentWorkspaces?: boolean;
   } = {},
 ) {
   const identity = role === "student" ? ids.learner : ids[role];
@@ -125,7 +126,60 @@ export async function installFixture(
     },
     version: 1,
   };
+  const relatedStudentId = "70000000-0000-4000-8000-000000000012";
+  const adultStudentId = "70000000-0000-4000-8000-000000000013";
+  const additionalStudents = [
+    {
+      ...student,
+      id: relatedStudentId,
+      full_name: "Riley Morgan",
+      preferred_name: "Riley",
+      email: "riley@example.test",
+      user_id: null,
+      is_minor: true,
+    },
+    {
+      ...student,
+      id: adultStudentId,
+      full_name: "Avery Reed",
+      preferred_name: "Avery",
+      email: "avery@example.test",
+      user_id: null,
+    },
+    {
+      ...student,
+      id: "70000000-0000-4000-8000-000000000016",
+      full_name: "Taylor Chen",
+      preferred_name: "Taylor",
+      email: "taylor@example.test",
+      user_id: null,
+      is_minor: false,
+    },
+  ];
+  const additionalContacts = [
+    {
+      ...contact,
+      id: "70000000-0000-4000-8000-000000000014",
+      student_id: relatedStudentId,
+    },
+    {
+      ...contact,
+      id: "70000000-0000-4000-8000-000000000015",
+      student_id: adultStudentId,
+      user_id: null,
+      relationship_type: "other",
+      relationship_label: "Billing contact",
+      portal_enabled: false,
+    },
+  ];
+  const notesByStudent: Record<string, string> = names.studentWorkspaces
+    ? { [student.id]: "Private intake reminder." }
+    : {};
   const state = {
+    studentUpdates: [] as {
+      expectedVersion: number;
+      payload: Record<string, unknown>;
+    }[],
     bookingServices: [] as Record<string, unknown>[],
     bookings: [] as Record<string, unknown>[],
     packageDefinitions: [] as Record<string, unknown>[],
@@ -224,8 +278,8 @@ export async function installFixture(
     offset: 0,
     limit: 25,
   });
-  const finance = () => ({
-    studentId: ids.student,
+  const finance = (studentId = String(ids.student)) => ({
+    studentId,
     evaluatedAt: new Date().toISOString(),
     balances: [
       {
@@ -243,7 +297,10 @@ export async function installFixture(
   });
   const rows = (table: string): unknown[] => {
     if (role === "unrelated" || state.revoked) return [];
-    if (table === "students") return [student];
+    if (table === "students")
+      return names.studentWorkspaces && role === "coach"
+        ? [student, ...additionalStudents]
+        : [student];
     if (table === "notes") return state.notes;
     if (table === "booking_services") return state.bookingServices;
     if (table === "bookings") return state.bookings;
@@ -270,7 +327,12 @@ export async function installFixture(
         },
       ];
     if (table === "linked_contacts")
-      return [{ ...contact, can_view_finance: state.canViewFinance }];
+      return [
+        { ...contact, can_view_finance: state.canViewFinance },
+        ...(names.studentWorkspaces && role === "coach"
+          ? additionalContacts
+          : []),
+      ];
     if (table === "portal_accounts")
       return [{ user_id: identity, account_type: role }];
     if (table === "lesson_list_rows")
@@ -371,6 +433,36 @@ export async function installFixture(
           });
         }
       }
+      if (
+        names.studentWorkspaces &&
+        url.pathname === "/api/v2/students" &&
+        body.command === "update" &&
+        role === "coach"
+      ) {
+        if (
+          body.entityId !== student.id ||
+          body.expectedVersion !== student.version
+        )
+          return reply(
+            route,
+            { code: "CONFLICT", message: "Student version changed." },
+            409,
+          );
+        const payload = body.payload as Record<string, unknown>;
+        state.studentUpdates.push({
+          expectedVersion: body.expectedVersion,
+          payload,
+        });
+        if (typeof payload.email === "string") student.email = payload.email;
+        if (typeof payload.focusArea === "string")
+          student.focus_area = payload.focusArea;
+        if (typeof payload.privateNotes === "string")
+          notesByStudent[student.id] = payload.privateNotes;
+        student.version += 1;
+        return reply(route, {
+          resource: { id: student.id, version: student.version },
+        });
+      }
       if (url.pathname === "/api/invoices")
         return reply(route, { invoices: [] });
       // Any unimplemented command fails visibly; never forward it to a server.
@@ -394,7 +486,10 @@ export async function installFixture(
     if (url.pathname.startsWith("/rest/v1/rpc/")) {
       const rpc = url.pathname.split("/").pop();
       if (rpc === "coach_student_private_fields")
-        return reply(route, { notes: {}, rateReasons: {} });
+        return reply(route, {
+          notes: role === "coach" ? notesByStudent : {},
+          rateReasons: {},
+        });
       if (rpc === "portal_student_contexts") {
         const requested = req.postDataJSON()?.p_student;
         const permitted =
@@ -472,22 +567,32 @@ export async function installFixture(
             { message: "Synthetic summary unavailable" },
             503,
           );
+        const requested = req.postDataJSON()?.p_student;
+        if (names.studentWorkspaces && requested !== ids.student) {
+          if (
+            role !== "coach" ||
+            !additionalStudents.some((item) => item.id === requested)
+          )
+            return reply(route, { message: "Record unavailable" }, 403);
+        }
+        const studentId = names.studentWorkspaces ? requested : ids.student;
         return reply(route, {
-          studentId: ids.student,
+          studentId,
           evaluatedAt: new Date().toISOString(),
-          nextLesson: state.empty
-            ? null
-            : {
-                id: lesson.id,
-                topic: lesson.topic,
-                startsAt: lesson.starts_at,
-              },
+          nextLesson:
+            state.empty || studentId !== ids.student
+              ? null
+              : {
+                  id: lesson.id,
+                  topic: lesson.topic,
+                  startsAt: lesson.starts_at,
+                },
           latestNote: null,
           work: [],
           practice: [],
           questions: 0,
           approvals: 0,
-          finance: finance(),
+          finance: finance(studentId),
         });
       }
       if (rpc === "student_credit_coverage")
