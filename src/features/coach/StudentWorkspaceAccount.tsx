@@ -176,7 +176,7 @@ export function LinkedContacts({
     data.studioId,
     "impact",
     student.id,
-    !isDemo && managing && !!editing,
+    !isDemo && !!editing,
   );
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
@@ -191,11 +191,15 @@ export function LinkedContacts({
     event.preventDefault();
     if (saving) return;
     const values = new FormData(event.currentTarget);
-    const primaryPayer =
-      editing && !managing
-        ? editing.isPrimaryPayer
-        : values.get("isPrimaryPayer") === "on";
-    const payerChanged = !!editing && editing.isPrimaryPayer !== primaryPayer;
+    const primaryPayer = values.get("isPrimaryPayer") === "on";
+    const portalEnabled = values.get("portalEnabled") === "on";
+    const canViewFinance = values.get("canViewFinance") === "on";
+    const payerChanged =
+      !!editing &&
+      (editing.isPrimaryPayer !== primaryPayer ||
+        (editing.isPrimaryPayer &&
+          (editing.portalEnabled !== portalEnabled ||
+            editing.canViewFinance !== canViewFinance)));
     if (
       !isDemo &&
       payerChanged &&
@@ -227,7 +231,7 @@ export function LinkedContacts({
         canManageLessons: values.get("canManageLessons") === "on",
         canViewWork: values.get("canViewWork") === "on",
         canManageProfile: values.get("canManageProfile") === "on",
-        canViewFinance: values.get("canViewFinance") === "on",
+        canViewFinance,
         canReceiveNotifications: values.get("canReceiveNotifications") === "on",
         isPrimaryPayer: primaryPayer,
         isPrimarySchedulingContact:
@@ -235,7 +239,7 @@ export function LinkedContacts({
         receivesFinancialEscalations:
           values.get("receivesFinancialEscalations") === "on",
         notificationPreferences: preferences,
-        portalEnabled: values.get("portalEnabled") === "on",
+        portalEnabled,
       };
       if (isDemo)
         store.transact((draft) => {
@@ -428,6 +432,7 @@ export function LinkedContacts({
               <div className="household-contact-actions">
                 <button
                   onClick={() => {
+                    setNotice("");
                     setManaging(false);
                     setEditing(contact);
                   }}
@@ -436,6 +441,7 @@ export function LinkedContacts({
                 </button>
                 <button
                   onClick={() => {
+                    setNotice("");
                     setManaging(true);
                     setEditing(contact);
                   }}
@@ -571,10 +577,7 @@ export function LinkedContacts({
                       type="checkbox"
                       name={key}
                       defaultChecked={editing?.[key] ?? false}
-                      disabled={
-                        primaryElsewhere ||
-                        (key === "isPrimaryPayer" && !!editing && !managing)
-                      }
+                      disabled={primaryElsewhere}
                     />
                     {label}
                     {primaryElsewhere && (
@@ -624,25 +627,22 @@ export function LinkedContacts({
                 ))}
               </fieldset>
             </details>
-            {managing &&
-              editing &&
-              impact.data &&
-              !!impact.data.sharedPackages.length && (
-                <details className="full disclosure-section">
-                  <summary>Review payer and shared-package impact</summary>
-                  <ImpactSummary impact={impact.data} />
-                  <label className="check-row" htmlFor={labelId}>
-                    <input
-                      id={labelId}
-                      name="confirmPayerImpact"
-                      type="checkbox"
-                    />
-                    I reviewed how this payer change can affect future
-                    shared-package eligibility.
-                  </label>
-                </details>
-              )}
-            {managing && editing && impact.isError && (
+            {editing && impact.data && !!impact.data.sharedPackages.length && (
+              <details className="full disclosure-section">
+                <summary>Review payer and shared-package impact</summary>
+                <ImpactSummary impact={impact.data} />
+                <label className="check-row" htmlFor={labelId}>
+                  <input
+                    id={labelId}
+                    name="confirmPayerImpact"
+                    type="checkbox"
+                  />
+                  I reviewed how this payer change can affect future
+                  shared-package eligibility.
+                </label>
+              </details>
+            )}
+            {editing && impact.isError && (
               <button type="button" onClick={() => void impact.refetch()}>
                 Retry payer impact
               </button>
@@ -669,6 +669,11 @@ export function LinkedContacts({
                 </small>
               </div>
             )}
+            {notice && !saving && (
+              <p className="full" role="alert">
+                {notice}
+              </p>
+            )}
             <div className="form-actions full">
               <button
                 type="button"
@@ -679,7 +684,10 @@ export function LinkedContacts({
               >
                 Cancel
               </button>
-              <button className="primary" disabled={saving}>
+              <button
+                className="primary"
+                disabled={saving || (!isDemo && !!editing && impact.isPending)}
+              >
                 {saving ? "Saving…" : "Save contact"}
               </button>
             </div>
