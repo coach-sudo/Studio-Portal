@@ -34,7 +34,10 @@ const actionInput = z
     ]),
     at: z.iso.datetime({ offset: true }).optional(),
   })
-  .strict();
+  .strict()
+  .refine(({ action, at }) => (action === "reschedule") === Boolean(at), {
+    message: "Choose a delivery date only when rescheduling.",
+  });
 const outboxVersion = z
   .object({ id: z.uuid(), version: z.number().int().positive() })
   .strict();
@@ -179,7 +182,7 @@ export async function handleOutboxManagement(ctx: V2CommandContext) {
       throw new AppError("REVIEW_REQUIRED", {
         status: 409,
         message:
-          "No future changed reminder is available, or a replacement already exists.",
+          "This reminder is out of date, or a replacement already exists.",
       });
     return json({
       resource: { changed: [draft.data], skipped: 0 },
@@ -228,7 +231,7 @@ export async function handleOutboxManagement(ctx: V2CommandContext) {
       client,
       message,
       Date.now(),
-      { requireApproval: true },
+      { requireApproval: action !== "approve" },
     );
     if (!eligibility.allowed)
       throw new AppError("REVIEW_REQUIRED", {

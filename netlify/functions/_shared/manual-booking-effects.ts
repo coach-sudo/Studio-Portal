@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { queueBookingEmails } from "./booking-email";
-import { assertWorkerEnabled } from "./worker-controls";
+import {
+  assertWorkerEnabled,
+  forwardEmailCutoff,
+  EmailDeliveryHeldError,
+} from "./worker-controls";
 
 type Effect = {
   id: string;
@@ -8,15 +12,28 @@ type Effect = {
   manage_token: string;
   claim_token: string;
 };
-export async function processManualBookingEffects(db: SupabaseClient) {
-  assertWorkerEnabled("booking-maintenance");
-  assertWorkerEnabled("automations");
-  const claimed = await db.rpc("claim_manual_booking_effects", { p_limit: 10 });
+export async function processManualBookingEffects(
+  db: SupabaseClient,
+  cutoff?: string,
+) {
+  const checkpoint = () => {
+    assertWorkerEnabled("booking-maintenance");
+    if (!cutoff) assertWorkerEnabled("automations");
+    else if (forwardEmailCutoff() !== cutoff)
+      throw new EmailDeliveryHeldError();
+  };
+  checkpoint();
+  const claimed = await db.rpc(
+    cutoff ? "claim_forward_booking_effects" : "claim_manual_booking_effects",
+    {
+      p_limit: 10,
+      ...(cutoff ? { p_floor: cutoff } : {}),
+    },
+  );
   if (claimed.error) throw claimed.error;
   const effects = (claimed.data ?? []) as Effect[];
   for (const effect of effects) {
-    assertWorkerEnabled("booking-maintenance");
-    assertWorkerEnabled("automations");
+    checkpoint();
     const current = await db.rpc("manual_booking_effect_current", {
       p_id: effect.id,
       p_token: effect.claim_token,

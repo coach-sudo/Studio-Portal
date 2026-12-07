@@ -364,13 +364,15 @@ export async function checkOutboxEligibility(
         intent,
       )
     ) {
-      const participation = await db
+      const bookingParticipant = db
         .from("lesson_participants")
         .select("id")
         .eq("lesson_id", message.lesson_id)
         .eq("booking_id", message.booking_id)
-        .in("status", ["reserved", "confirmed"])
-        .limit(1);
+        .in("status", ["reserved", "confirmed"]);
+      if (message.student_id)
+        bookingParticipant.eq("student_id", message.student_id);
+      const participation = await bookingParticipant.limit(1);
       if (participation.error) throw participation.error;
       if (!participation.data?.length)
         return { allowed: false, reason: "participation_cancelled" };

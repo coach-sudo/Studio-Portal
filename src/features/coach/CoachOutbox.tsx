@@ -63,7 +63,7 @@ const actionLabel: Record<Action, string> = {
   send_now: "Send now",
   reschedule: "Reschedule",
   approve: "Approve draft",
-  regenerate: "Regenerate reminder draft",
+  regenerate: "Prepare current reminder",
 };
 export function outboxStatus(row: Row, gmail?: GmailConnection) {
   if (row.status === "sent") return "Gmail accepted";
@@ -127,7 +127,11 @@ function rowActions(row: Row, gmail?: GmailConnection): Action[] {
   result.unshift("hold");
   if (laneHeld === false && row.status === "failed") result.unshift("retry");
   if (laneHeld === false && ["approved", "queued"].includes(row.status)) {
-    result.unshift("send_now");
+    if (
+      row.event_key !== "booking.reminder.student" ||
+      Date.parse(row.send_at) <= Date.now()
+    )
+      result.unshift("send_now");
     if (row.delivery_mode === "manual") result.unshift("reschedule");
   }
   return result;
@@ -600,7 +604,7 @@ export function CoachOutbox({
               </button>
             ))}
             {opened.event_key === "manual.email" &&
-              opened.status === "sent" && (
+              ["sent", "cancelled"].includes(opened.status) && (
                 <Link
                   to={`/coach/inbox?replace=${encodeURIComponent(opened.id)}`}
                 >

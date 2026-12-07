@@ -21,10 +21,10 @@ export default async () => {
   const forward = forwardEmailDeliveryEnabled();
   const automated = forward ? await dispatchOutbox({ batchSize: 5 }) : null;
   if (forward && !workerEnabled("automations")) {
-    const batches =
-      Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") === "true"
-        ? await dispatchNotificationBatches(serviceClient())
-        : {};
+    const batches = await dispatchNotificationBatches(
+      serviceClient(),
+      Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") !== "true",
+    );
     return Response.json({
       ...disabledWorkerResult("automations"),
       manual,

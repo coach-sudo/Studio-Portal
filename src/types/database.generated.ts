@@ -5147,6 +5147,10 @@ export type Database = {
           projection: Json
         }[]
       }
+      claim_forward_booking_effects: {
+        Args: { p_floor: string; p_limit?: number }
+        Returns: Json
+      }
       claim_forward_email: {
         Args: { p_floor: string; p_ids?: string[]; p_limit: number }
         Returns: {
@@ -5188,6 +5192,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_forward_lesson_email_effects: {
+        Args: { p_floor: string; p_lesson?: string; p_limit?: number }
+        Returns: Json
       }
       claim_forward_notification_batches: {
         Args: { p_floor: string; p_limit?: number }

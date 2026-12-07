@@ -1,5 +1,7 @@
 import {
   assertWorkerEnabled,
+  forwardEmailCutoff,
+  EmailDeliveryHeldError,
   workerEnabled,
   disabledWorkerResponse,
 } from "./worker-controls";
@@ -33,13 +35,24 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
   });
   assertWorkerEnabled("booking-maintenance");
   telemetry.stage("lesson_change_effects");
-  if (workerEnabled("automations")) await processManualBookingEffects(db);
-  const lessonChanges = workerEnabled("automations")
-    ? await processLessonChangeEffects(db, undefined, () => {
-        assertWorkerEnabled("booking-maintenance");
-        assertWorkerEnabled("automations");
-      })
-    : { processed: 0, failed: 0 };
+  const broadAutomations = workerEnabled("automations");
+  const emailCutoff = broadAutomations ? undefined : forwardEmailCutoff();
+  if (broadAutomations || emailCutoff)
+    await processManualBookingEffects(db, emailCutoff);
+  const lessonChanges =
+    broadAutomations || emailCutoff
+      ? await processLessonChangeEffects(
+          db,
+          undefined,
+          () => {
+            assertWorkerEnabled("booking-maintenance");
+            if (!emailCutoff) assertWorkerEnabled("automations");
+            else if (forwardEmailCutoff() !== emailCutoff)
+              throw new EmailDeliveryHeldError();
+          },
+          emailCutoff,
+        )
+      : { processed: 0, failed: 0 };
   assertWorkerEnabled("booking-maintenance");
   telemetry.stage("booking_holds_and_series");
   const maintenanceTime = new Date();

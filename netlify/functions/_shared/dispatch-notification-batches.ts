@@ -128,7 +128,10 @@ export function renderNotificationBatch(
 const escapeRegex = (value: string) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-export async function dispatchNotificationBatches(db: SupabaseClient) {
+export async function dispatchNotificationBatches(
+  db: SupabaseClient,
+  splitOnly = false,
+) {
   if (
     !emailDeliveryEnabled("automated") ||
     (Netlify.env.get("E2E_EPHEMERAL") === "true" &&
@@ -162,6 +165,10 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
     };
     try {
       assertEmailDeliveryEnabled("automated");
+      if (splitOnly) {
+        if (forward) await settle("split");
+        continue;
+      }
       const [members, settings, preferences] = await Promise.all([
         db
           .from("outbox_messages")

@@ -315,12 +315,19 @@ export async function processLessonChangeEffects(
   client: SupabaseClient,
   lessonId?: string,
   checkpoint: () => void = () => {},
+  cutoff?: string,
 ) {
   checkpoint();
-  const claim = await client.rpc("claim_lesson_change_effects", {
-    p_limit: 25,
-    p_lesson: lessonId || null,
-  });
+  const claim = await client.rpc(
+    cutoff
+      ? "claim_forward_lesson_email_effects"
+      : "claim_lesson_change_effects",
+    {
+      ...(cutoff ? { p_floor: cutoff } : {}),
+      p_limit: 25,
+      p_lesson: lessonId || null,
+    },
+  );
   if (claim.error) throw claim.error;
   const messages: { id: string }[] = [];
   let failed = 0;

@@ -25,12 +25,18 @@ beforeAll(async () => {
     create table students(id uuid,studio_id uuid,email text,is_minor boolean,portal_enabled boolean,full_name text,notification_preferences jsonb);
     create table memberships(studio_id uuid, user_id uuid, role text);
     create function public.is_studio_coach(uuid) returns boolean language sql as $$select false$$;
-    create table lesson_ops.effects(id uuid, lesson_id uuid, created_at timestamptz);
+    create table bookings(id uuid primary key,studio_id uuid);
+    create table workspace_internal.manual_booking_effects(id uuid,booking_id uuid,lesson_id uuid,
+      status text default 'queued',next_attempt_at timestamptz default now(),created_at timestamptz default now(),
+      claim_until timestamptz,claim_token uuid,attempts integer default 0);
+    create table lesson_ops.effects(id uuid,lesson_id uuid,
+      status text default 'queued', next_attempt_at timestamptz default now(), created_at timestamptz default now(),
+      claim_until timestamptz,claim_token uuid,attempts integer default 0);
     create table outbox_messages(
       id uuid primary key default gen_random_uuid(), studio_id uuid, status public.delivery_status, delivery_mode text, channel text default 'email',
       student_id uuid, recipient text, subject text, body text, recipient_intent text, dedupe_key text, automation_rule_id uuid,
       created_at timestamptz default now(), send_at timestamptz default now(), updated_at timestamptz default now(),
-      campaign_id uuid, booking_id uuid, lesson_id uuid, notification_batch_id uuid, event_key text,
+      campaign_id uuid, booking_id uuid, lesson_id uuid, notification_batch_id uuid, event_key text, correlation_id text,
       entity_snapshot jsonb, delivery_provider_started_at timestamptz, last_error text, suppression_reason text,
       version integer default 1, priority integer default 10, attempts integer default 0, next_attempt_at timestamptz
     );
@@ -234,4 +240,66 @@ it("never exposes a batch containing a protected message to the forward worker",
   ).toBe(0);
   expect(await row(id(56), "status")).toBe("queued");
   expect(await row(id(56), "attempts")).toBe(0);
+});
+
+it("moves a manual message to its new schedule and makes Send now immediately claimable", async () => {
+  await db.query(
+    `insert into outbox_messages(id,studio_id,status,delivery_mode,send_at,next_attempt_at)
+    values ($1,$2,'queued','manual',now()+interval '3 days',now()+interval '3 days')`,
+    [id(61), studio],
+  );
+  expect(
+    await sql(
+      "select coach_outbox_action($1,$2,$3,1,'reschedule',now()+interval '1 day') value",
+      [studio, coach, id(61)],
+    ),
+  ).toBe(true);
+  expect(
+    await sql(
+      "select count(*)::int value from claim_intentional_email('manual',5,array[$1::uuid])",
+      [id(61)],
+    ),
+  ).toBe(0);
+  expect(await action(id(61), "send_now", 2)).toBe(true);
+  expect(
+    await sql(
+      "select count(*)::int value from claim_intentional_email('manual',5,array[$1::uuid])",
+      [id(61)],
+    ),
+  ).toBe(1);
+  expect(await action(id(61), "send_now", 2)).toBe(false);
+});
+
+it("recovers only post-activation Coach booking producers without the broad worker switch", async () => {
+  await db.query("insert into bookings values ($1,$2)", [id(63), studio]);
+  await db.query(
+    `insert into workspace_internal.manual_booking_effects(id,booking_id,created_at)
+    values ($1,$2,now()-interval '1 day')`,
+    [id(64), id(63)],
+  );
+  expect(await toggle(true)).toBe(true);
+  await db.query(
+    "insert into workspace_internal.manual_booking_effects(id,booking_id) values ($1,$2)",
+    [id(65), id(63)],
+  );
+  const effects = await sql<{ id: string }[]>(
+    "select claim_forward_booking_effects('2026-12-01',5) value",
+  );
+  expect(effects.map((e) => e.id)).toEqual([id(65)]);
+  expect(
+    await sql(
+      "select attempts value from workspace_internal.manual_booking_effects where id=$1",
+      [id(64)],
+    ),
+  ).toBe(0);
+});
+
+it("keeps an abandoned provider attempt out of every coach action", async () => {
+  await db.query(
+    `insert into outbox_messages(id,studio_id,status,delivery_mode,last_error)
+    values ($1,$2,'failed','manual','delivery_outcome_unverified')`,
+    [id(66), studio],
+  );
+  for (const command of ["hold", "cancel", "retry", "send_now", "approve"])
+    expect(await action(id(66), command)).toBe(false);
 });

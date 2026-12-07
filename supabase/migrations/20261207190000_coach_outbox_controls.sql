@@ -25,6 +25,12 @@ begin
       if current_setting('coachd.outbox_disposition',true) = old.id::text
         and new.status='cancelled' and new.delivery_mode='held' then return new; end if;
     end if;
+    if tg_op='UPDATE' then
+      if new.lesson_id is distinct from old.lesson_id or new.student_id is distinct from old.student_id
+        or new.booking_id is distinct from old.booking_id then
+        raise exception 'REVIEW_REQUIRED: Resolve the historical email before removing its source.';
+      end if;
+    end if;
     return null;
   end if;
   if tg_op='DELETE' then return old; end if;
@@ -58,7 +64,9 @@ returns boolean language sql stable set search_path='' as $$
             and original.delivery_mode='held' and original.recipient=m.recipient and original.student_id=m.student_id
             and original.lesson_id=m.lesson_id and l.status='scheduled'
             and l.starts_at=(m.entity_snapshot->>'startsAt')::timestamptz
-            and l.starts_at<>(original.entity_snapshot->>'startsAt')::timestamptz)
+            and original.entity_snapshot->>'startsAt' is not null
+            and not exists (select 1 from public.delivery_attempts a where a.outbox_message_id=original.id
+              and (a.succeeded or a.provider_reference is not null)))
       when nullif(m.entity_snapshot->>'changeId','') is not null then
         exists (select 1 from lesson_ops.effects e where e.id::text=m.entity_snapshot->>'changeId'
           and e.lesson_id=m.lesson_id and e.created_at>=greatest(p.enabled_since,p_floor))
@@ -68,6 +76,11 @@ returns boolean language sql stable set search_path='' as $$
       when m.event_key='assignment.assigned.student' then
         exists (select 1 from public.assignments a where a.id::text=m.entity_snapshot->>'recordId'
           and a.student_id=m.student_id and a.status='assigned' and a.created_at>=greatest(p.enabled_since,p_floor))
+      when m.event_key in ('lesson.rescheduled.student','lesson.rescheduled.coach','lesson.cancelled.student','lesson.cancelled.coach') then
+        exists(select 1 from public.audit_events a where a.studio_id=m.studio_id and a.entity_type='lesson'
+          and a.entity_id=m.lesson_id and a.correlation_id=m.correlation_id
+          and a.action=case when m.event_key like 'lesson.rescheduled.%' then 'lesson.rescheduled' else 'lesson.cancelled' end
+          and a.created_at>=greatest(p.enabled_since,p_floor))
       when m.event_key like 'booking.%' then
         exists (select 1 from public.audit_events a where a.studio_id=m.studio_id and a.entity_type='booking'
           and a.entity_id=m.booking_id and a.action in ('booking.confirmed','booking.created_by_coach')
@@ -118,7 +131,7 @@ begin
     or exists(select 1 from public.delivery_attempts a where a.outbox_message_id=message.id
       and (a.succeeded or a.provider_reference is not null))
     or coalesce(message.last_error,'')='delivery_outcome_unverified' then return false; end if;
-  if message.delivery_mode='held' and p_action<>'cancel' then return false; end if;
+  if (message.delivery_mode='held' and p_action<>'cancel') or (p_action <> 'reschedule' and p_at is not null) then return false; end if;
 
   if p_action='cancel' and message.status in ('draft','approved','queued','failed','sending') then
     perform set_config('coachd.outbox_disposition',message.id::text,true);
@@ -134,10 +147,12 @@ begin
       when p_action='approve' then message.status='draft'
       else message.status in ('approved','queued') end)
     and (p_action<>'reschedule' or p_at>changed_at)
+    and (p_action<>'send_now' or message.event_key is distinct from 'booking.reminder.student'
+      or message.send_at between changed_at-interval '15 minutes' and changed_at)
     and (p_action<>'reschedule' or message.delivery_mode='manual') then
     update public.outbox_messages set status='queued',
       send_at=case when p_action in ('retry','approve') then send_at else coalesce(p_at,changed_at) end,
-      next_attempt_at=coalesce(p_at,greatest(send_at,changed_at)),last_error=null,updated_at=changed_at, version=version+1
+      next_attempt_at=case when p_action='send_now' then changed_at else coalesce(p_at,greatest(send_at,changed_at)) end,last_error=null,updated_at=changed_at, version=version+1
       where id=message.id;
   else return false;
   end if;
@@ -385,15 +400,18 @@ begin
       and (a.succeeded or a.provider_reference is not null)) then return null; end if;
 
   delivery_at:=p_starts-make_interval(secs=>3600*p_hours);
-  if delivery_at<=clock_timestamp() or jsonb_typeof(source.entity_snapshot->'startsAt') is distinct from 'string'
-    or (source.entity_snapshot->>'startsAt')::timestamptz=p_starts then return null; end if;
+  if delivery_at<clock_timestamp()-interval '15 minutes' or p_starts<=clock_timestamp()
+    or jsonb_typeof(source.entity_snapshot->'startsAt') is distinct from 'string' then return null; end if;
   dedupe:='lesson:'||source.lesson_id||':starts:'||p_source_start_iso
     ||':reminder:'||p_hours::text||':'||lower(trim(source.recipient));
   -- Existing producer keys may encode the same ISO date with an offset. Match
   -- their current occurrence fields as well as the unique replacement key.
   if exists(select 1 from public.outbox_messages m where m.studio_id=p_studio and m.lesson_id=source.lesson_id
     and m.event_key=source.event_key and m.recipient=source.recipient
-    and m.send_at=delivery_at and m.status<>'cancelled') then return null; end if;
+    and m.id<>source.id and m.send_at=delivery_at
+    and (m.status<>'cancelled' or exists(select 1 from public.delivery_attempts a where a.outbox_message_id=m.id
+      and (a.succeeded or a.provider_reference is not null)))) then return null; end if;
+  if dedupe=source.dedupe_key then dedupe:=dedupe||':replacement:'||source.id; end if;
   insert into public.outbox_messages(studio_id,student_id,booking_id,lesson_id,channel,recipient,subject,body,
     status,delivery_mode,send_at,event_key,recipient_intent,dedupe_key,entity_snapshot,priority,automation_rule_id)
     values(p_studio,source.student_id,source.booking_id,source.lesson_id,'email',source.recipient,p_subject,p_body,
@@ -494,3 +512,39 @@ begin
   new.send_at := chosen.due_at;
   return new;
 end $$;
+
+
+create function public.claim_forward_booking_effects(p_floor timestamptz,p_limit integer default 10) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare result jsonb;
+begin
+ if p_limit not between 1 and 25 then raise exception 'VALIDATION_FAILED'; end if;
+ with wanted as(select id from workspace_internal.manual_booking_effects where created_at>=p_floor and exists (
+  select 1 from public.bookings b join public.studio_email_categories c on c.studio_id=b.studio_id
+  where b.id=manual_booking_effects.booking_id and c.category in ('booking_confirmations','lesson_reminders')
+  and manual_booking_effects.created_at>=c.enabled_since) and status in ('queued','failed','processing') and next_attempt_at<=now() and (claim_until is null or claim_until<=now()) order by next_attempt_at,id for update skip locked limit p_limit), claimed as(
+ update workspace_internal.manual_booking_effects e set status='processing',claim_token=gen_random_uuid(),claim_until=now()+interval '20 minutes',attempts=attempts+1 where e.id in(select id from wanted) returning e.*)
+ select coalesce(jsonb_agg(to_jsonb(c)),'[]'::jsonb) into result from claimed c;
+ return result;
+end $$;
+
+
+create function public.claim_forward_lesson_email_effects(p_floor timestamptz,p_limit integer default 10,p_lesson uuid default null) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare jobs jsonb;
+begin
+  if p_limit not between 1 and 25 then raise exception 'VALIDATION_FAILED'; end if;
+  with wanted as(select id from lesson_ops.effects where created_at>=p_floor and exists (
+  select 1 from public.lessons l join public.studio_email_categories c on c.studio_id=l.studio_id
+  where l.id=effects.lesson_id and c.category in ('booking_changes','lesson_reminders')
+  and effects.created_at>=c.enabled_since) and (p_lesson is null or lesson_id=p_lesson)
+    and status in ('queued','failed','processing') and next_attempt_at<=now() and (claim_until is null or claim_until<=now())
+    order by next_attempt_at,id for update skip locked limit p_limit), claimed as(
+    update lesson_ops.effects e set status='processing',claim_token=gen_random_uuid(),claim_until=now()+interval '5 minutes',attempts=attempts+1
+    where e.id in(select id from wanted) returning e.*)
+  select coalesce(jsonb_agg(to_jsonb(claimed)),'[]') into jobs from claimed;
+  return jsonb_build_object('effects',jobs,'tracked',p_lesson is null or exists(select 1 from lesson_ops.effects where lesson_id=p_lesson));
+end $$;
+
+revoke all on function public.claim_forward_booking_effects(timestamptz,integer),public.claim_forward_lesson_email_effects(timestamptz,integer,uuid) from public,anon,authenticated;
+grant execute on function public.claim_forward_booking_effects(timestamptz,integer),public.claim_forward_lesson_email_effects(timestamptz,integer,uuid) to service_role;
