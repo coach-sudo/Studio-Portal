@@ -246,6 +246,13 @@ if (files.includes(outboxMigration)) {
   assert.equal(previousVersions.at(-1), previousVersion);
   cli("db", "reset", "--local", "--no-seed", "--version", previousVersion);
   assert.deepEqual(history(), previousVersions);
+  // Hosted Supabase already grants these worker privileges. The local
+  // reset does not carry hosted default grants. Reproduce the relevant
+  // existing service role access on the disposable database only.
+  query(`
+    grant select, update on public.outbox_messages to service_role;
+    grant insert on public.delivery_attempts to service_role;
+  `);
 
   const actor = "eb100000-0000-4000-8000-000000000001";
   const studio = "eb100000-0000-4000-8000-000000000002";
