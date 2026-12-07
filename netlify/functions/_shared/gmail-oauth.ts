@@ -5,6 +5,7 @@ import { calendarOAuthStudio } from "./calendar-oauth";
 import {
   anyOutboxDeliveryEnabled,
   emailDeliveryEnabled,
+  emailEmergencyHold,
 } from "./worker-controls";
 
 export const gmailOAuthPath = "/api/v2/gmail/oauth/callback";
@@ -113,6 +114,7 @@ export async function gmailConnection(
     availableHere,
     canReauthorize: availableHere && !anyOutboxDeliveryEnabled(),
     deliveryHeld,
+    emergencyHold: emailEmergencyHold(),
     manualDeliveryHeld,
     transactionalDeliveryHeld,
   };

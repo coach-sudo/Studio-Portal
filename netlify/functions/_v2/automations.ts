@@ -172,9 +172,28 @@ export async function handleAutomationCommands(
         message:
           "Only an unapproved draft or queued payer reminder can be approved.",
       });
-    if (ctx.input.command === "cancel_message")
-      await suppressOutbox(client, message, "coach_cancelled");
-    else {
+    if (ctx.input.command === "cancel_message") {
+      const auth = await ctx.db.auth.getUser();
+      if (auth.error || !auth.data.user) throw AppError.forbidden();
+      const changed = await client.rpc("coach_outbox_action", {
+        p_studio: studioId,
+        p_actor: auth.data.user.id,
+        p_message: message.id,
+        p_version: message.version,
+        p_action: "cancel",
+      });
+      if (changed.error) throw changed.error;
+      if (!changed.data)
+        throw new AppError("VERSION_CONFLICT", {
+          status: 409,
+          message: "The email changed or already started processing.",
+        });
+      return json({
+        resource: { id: message.id },
+        recommendations: [],
+        queuedSideEffects: [],
+      });
+    } else {
       const eligible = await checkOutboxEligibility(client, message);
       if (!eligible.allowed) {
         await suppressOutbox(client, message, eligible.reason);
@@ -207,6 +226,8 @@ export async function handleAutomationCommands(
         .eq("id", message.id)
         .eq("version", message.version)
         .eq("status", message.status)
+        .is("delivery_provider_started_at", null)
+        .is("notification_batch_id", null)
         .select("id")
         .maybeSingle();
       if (updated.error) throw updated.error;

@@ -2898,6 +2898,7 @@ export type Database = {
           booking_id: string | null
           campaign_id: string | null
           channel: string
+          coach_held_at: string | null
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
@@ -2930,6 +2931,7 @@ export type Database = {
           booking_id?: string | null
           campaign_id?: string | null
           channel: string
+          coach_held_at?: string | null
           correlation_id?: string | null
           created_at?: string
           dedupe_key?: string | null
@@ -2962,6 +2964,7 @@ export type Database = {
           booking_id?: string | null
           campaign_id?: string | null
           channel?: string
+          coach_held_at?: string | null
           correlation_id?: string | null
           created_at?: string
           dedupe_key?: string | null
@@ -4406,6 +4409,32 @@ export type Database = {
           },
         ]
       }
+      studio_email_categories: {
+        Row: {
+          category: string
+          enabled_since: string | null
+          studio_id: string
+        }
+        Insert: {
+          category: string
+          enabled_since?: string | null
+          studio_id: string
+        }
+        Update: {
+          category?: string
+          enabled_since?: string | null
+          studio_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "studio_email_categories_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       studio_invoices: {
         Row: {
           branding: Json
@@ -4946,6 +4975,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      begin_forward_email: {
+        Args: { p_floor: string; p_id: string; p_updated_at: string; p_version: number }
+        Returns: boolean
+      }
       begin_gmail_delivery_oauth: {
         Args: {
           p_actor: string
@@ -5074,6 +5107,7 @@ export type Database = {
           booking_id: string | null
           campaign_id: string | null
           channel: string
+          coach_held_at: string | null
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
@@ -5113,6 +5147,58 @@ export type Database = {
           projection: Json
         }[]
       }
+      claim_forward_email: {
+        Args: { p_floor: string; p_ids?: string[]; p_limit: number }
+        Returns: {
+          attempts: number
+          automation_rule_id: string | null
+          body: string
+          booking_id: string | null
+          campaign_id: string | null
+          channel: string
+          coach_held_at: string | null
+          correlation_id: string | null
+          created_at: string
+          dedupe_key: string | null
+          delivery_mode: string
+          delivery_provider_started_at: string | null
+          entity_snapshot: Json
+          event_key: string | null
+          html_body: string | null
+          id: string
+          last_error: string | null
+          lesson_id: string | null
+          next_attempt_at: string | null
+          notification_batch_id: string | null
+          priority: number
+          recipient: string
+          recipient_intent: string | null
+          send_at: string
+          status: Database["public"]["Enums"]["delivery_status"]
+          student_id: string | null
+          studio_id: string
+          subject: string
+          suppression_reason: string | null
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "outbox_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      claim_forward_notification_batches: {
+        Args: { p_floor: string; p_limit?: number }
+        Returns: {
+          id: string
+          lease_id: string
+          principal: string
+          recipient: string
+          studio_id: string
+        }[]
+      }
       claim_intentional_email: {
         Args: { p_ids?: string[]; p_limit: number; p_mode: string }
         Returns: {
@@ -5122,6 +5208,7 @@ export type Database = {
           booking_id: string | null
           campaign_id: string | null
           channel: string
+          coach_held_at: string | null
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
@@ -5185,6 +5272,7 @@ export type Database = {
           booking_id: string | null
           campaign_id: string | null
           channel: string
+          coach_held_at: string | null
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
@@ -5299,6 +5387,17 @@ export type Database = {
         Returns: undefined
       }
       cleanup_transient_studio_data: { Args: never; Returns: Json }
+      coach_outbox_action: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_at?: string
+          p_message: string
+          p_studio: string
+          p_version: number
+        }
+        Returns: boolean
+      }
       coach_student_private_fields: {
         Args: { include_notes: boolean; include_rate_reasons: boolean }
         Returns: Json
@@ -5888,6 +5987,21 @@ export type Database = {
         Args: { p_page?: number; p_student?: string }
         Returns: Json
       }
+      prepare_outbox_reminder: {
+        Args: {
+          p_actor: string
+          p_body: string
+          p_ends: string
+          p_hours: number
+          p_message: string
+          p_source_start_iso: string
+          p_starts: string
+          p_studio: string
+          p_subject: string
+          p_version: number
+        }
+        Returns: string
+      }
       preview_lesson_bulk: {
         Args: {
           p_actor: string
@@ -6169,6 +6283,15 @@ export type Database = {
         }
         Returns: Json
       }
+      set_studio_email_category: {
+        Args: {
+          p_actor: string
+          p_category: string
+          p_enabled: boolean
+          p_studio: string
+        }
+        Returns: boolean
+      }
       settle_lesson_credits: {
         Args: { p_lesson: string; p_student?: string; p_use: boolean }
         Returns: undefined
@@ -6201,6 +6324,10 @@ export type Database = {
           p_session: string
         }
         Returns: Json
+      }
+      start_forward_notification_batch: {
+        Args: { p_batch: string; p_floor: string; p_lease: string; p_plan: Json }
+        Returns: boolean
       }
       start_notification_batch: {
         Args: { p_batch: string; p_lease: string; p_plan: Json }

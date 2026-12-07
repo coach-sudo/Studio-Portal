@@ -2,6 +2,7 @@ import {
   emailDeliveryEnabled,
   assertEmailDeliveryEnabled,
   EmailDeliveryHeldError,
+  forwardEmailCutoff,
   type EmailDeliveryMode,
 } from "./worker-controls";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -26,8 +27,14 @@ export async function dispatchOutbox(
     };
   const client = serviceClient(),
     db = client as SupabaseClient<Database>;
-  const claimed =
-    mode !== "automated"
+  const forward = mode === "automated" ? forwardEmailCutoff() : undefined;
+  const claimed = forward
+    ? await db.rpc("claim_forward_email", {
+        p_floor: forward,
+        p_limit: input.batchSize ?? input.ids?.length ?? 5,
+        ...(input.ids ? { p_ids: input.ids } : {}),
+      })
+    : mode !== "automated"
       ? await db.rpc("claim_intentional_email", {
           p_mode: mode,
           p_limit: input.batchSize ?? input.ids?.length ?? 5,
@@ -39,6 +46,7 @@ export async function dispatchOutbox(
             .update({ status: "sending", updated_at: new Date().toISOString() })
             .in("id", input.ids)
             .eq("delivery_mode", "automated")
+            .is("coach_held_at", null)
             .in("status", ["queued", "failed"])
             .is("delivery_provider_started_at", null)
             .is("notification_batch_id", null)
@@ -100,8 +108,8 @@ export async function dispatchOutbox(
           if (restored.error) throw restored.error;
           continue;
         }
-        await suppressOutbox(client, message, eligibility.reason);
-        suppressed++;
+        if (await suppressOutbox(client, message, eligibility.reason))
+          suppressed++;
         continue;
       }
       // Isolated browser tests assert queue/state only. Never acquire a real Gmail token there.
@@ -135,7 +143,8 @@ export async function dispatchOutbox(
         .eq("id", message.id)
         .single();
       if (current.error) throw current.error;
-      if (current.data.status !== "sending") continue;
+      if (current.data.status !== "sending" || current.data.coach_held_at)
+        continue;
       const final = await checkOutboxEligibility(
         client,
         current.data,
@@ -144,8 +153,8 @@ export async function dispatchOutbox(
       );
       assertEmailDeliveryEnabled(mode);
       if (!final.allowed) {
-        await suppressOutbox(client, current.data, final.reason);
-        suppressed++;
+        if (await suppressOutbox(client, current.data, final.reason))
+          suppressed++;
         continue;
       }
       // SQL note/practice/invite producers use the same final presentation as booking rules.
@@ -197,18 +206,29 @@ export async function dispatchOutbox(
       assertEmailDeliveryEnabled(mode);
       // Claim the provider boundary before sending. If the request or response
       // is lost, both worker paths fail closed instead of sending twice.
-      const providerClaim = await client
-        .from("outbox_messages")
-        .update({ delivery_provider_started_at: new Date().toISOString() })
-        .eq("id", current.data.id)
-        .eq("status", "sending")
-        .eq("version", current.data.version)
-        .eq("updated_at", current.data.updated_at)
-        .is("delivery_provider_started_at", null)
-        .select("id")
-        .maybeSingle();
+      const providerClaim = forward
+        ? await db.rpc("begin_forward_email", {
+            p_id: current.data.id,
+            p_floor: forward,
+            p_version: current.data.version,
+            p_updated_at: current.data.updated_at,
+          })
+        : await client
+            .from("outbox_messages")
+            .update({ delivery_provider_started_at: new Date().toISOString() })
+            .eq("id", current.data.id)
+            .eq("status", "sending")
+            .eq("version", current.data.version)
+            .eq("updated_at", current.data.updated_at)
+            .is("delivery_provider_started_at", null)
+            .is("coach_held_at", null)
+            .select("id")
+            .maybeSingle();
       if (providerClaim.error) throw providerClaim.error;
-      if (!providerClaim.data) continue;
+      if (!providerClaim.data) {
+        if (forward) await releaseUnstarted([message]);
+        continue;
+      }
       providerStarted = true;
       assertEmailDeliveryEnabled(mode);
       const result = await sendGmail(token, {

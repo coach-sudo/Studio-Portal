@@ -13,6 +13,7 @@ import {
   emailDeliveryEnabled,
   assertEmailDeliveryEnabled,
   EmailDeliveryHeldError,
+  forwardEmailCutoff,
 } from "./worker-controls";
 import { portalOrigin } from "./portal-url";
 
@@ -134,7 +135,13 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
       releaseMetadata().context !== "production")
   )
     return { batchesSent: 0 };
-  const result = await db.rpc("claim_notification_batches", { p_limit: 2 });
+  const forward = forwardEmailCutoff();
+  const result = await db.rpc(
+    forward
+      ? "claim_forward_notification_batches"
+      : "claim_notification_batches",
+    { p_limit: 2, ...(forward ? { p_floor: forward } : {}) },
+  );
   if (result.error) throw result.error;
   let batchesSent = 0;
   for (const claim of (result.data ?? []) as Claim[]) {
@@ -318,15 +325,21 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
         ? renderNotificationBatch(ready, studio, portalOrigin())
         : null;
       assertEmailDeliveryEnabled("automated");
-      const fence = await db.rpc("start_notification_batch", {
-        p_batch: claim.id,
-        p_lease: claim.lease_id,
-        p_plan: rows.map((row) => ({
-          id: row.id,
-          version: row.version,
-          reason: suppressions.get(row.id) ?? null,
-        })),
-      });
+      const fence = await db.rpc(
+        forward
+          ? "start_forward_notification_batch"
+          : "start_notification_batch",
+        {
+          p_batch: claim.id,
+          p_lease: claim.lease_id,
+          ...(forward ? { p_floor: forward } : {}),
+          p_plan: rows.map((row) => ({
+            id: row.id,
+            version: row.version,
+            reason: suppressions.get(row.id) ?? null,
+          })),
+        },
+      );
       if (fence.error) throw fence.error;
       if (!fence.data || !rendered) continue;
       started = true;

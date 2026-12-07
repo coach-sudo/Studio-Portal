@@ -3,6 +3,7 @@ import {
   disabledWorkerResponse,
   disabledWorkerResult,
   emailDeliveryEnabled,
+  forwardEmailDeliveryEnabled,
 } from "./_shared/worker-controls";
 import type { Config } from "@netlify/functions";
 import { dispatchNotificationBatches } from "./_shared/dispatch-notification-batches";
@@ -17,6 +18,21 @@ export default async () => {
   const transactional = emailDeliveryEnabled("transactional")
     ? await dispatchOutbox({ mode: "transactional" })
     : null;
+  const forward = forwardEmailDeliveryEnabled();
+  const automated = forward ? await dispatchOutbox({ batchSize: 5 }) : null;
+  if (forward && !workerEnabled("automations")) {
+    const batches =
+      Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") === "true"
+        ? await dispatchNotificationBatches(serviceClient())
+        : {};
+    return Response.json({
+      ...disabledWorkerResult("automations"),
+      manual,
+      transactional,
+      automated,
+      ...batches,
+    });
+  }
   if (!workerEnabled("automations"))
     return manual || transactional
       ? Response.json({
@@ -54,7 +70,7 @@ export default async () => {
     ok: true,
     manual,
     transactional,
-    ...(await dispatchOutbox({ batchSize: 5 })),
+    ...(automated ?? (await dispatchOutbox({ batchSize: 5 }))),
     ...(emailDeliveryEnabled("automated") &&
     Netlify.env.get("NOTIFICATION_BATCHES_ENABLED") === "true"
       ? await dispatchNotificationBatches(db)

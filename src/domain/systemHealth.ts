@@ -348,6 +348,7 @@ export type GmailConnection = {
   availableHere: boolean;
   canReauthorize: boolean;
   deliveryHeld: boolean;
+  emergencyHold?: boolean;
   manualDeliveryHeld?: boolean;
   transactionalDeliveryHeld?: boolean;
 };

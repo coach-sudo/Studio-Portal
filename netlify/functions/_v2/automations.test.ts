@@ -65,6 +65,7 @@ describe("scheduled reminder approval", () => {
     const query = {
       select: vi.fn(() => query),
       eq: vi.fn(() => query),
+      is: vi.fn(() => query),
       update: vi.fn((value: unknown) => {
         update(value);
         return query;

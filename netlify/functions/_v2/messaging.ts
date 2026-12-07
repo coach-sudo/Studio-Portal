@@ -6,11 +6,11 @@ import { z } from "zod";
 import { AppError, json } from "../_shared/http";
 import { dispatchOutbox } from "../_shared/outbox-dispatch";
 import { serviceClient } from "../_shared/supabase";
+import { handleOutboxManagement } from "./outbox-management";
 import type { V2CommandContext } from "./types";
 import {
   checkOutboxEligibility,
   manualEmailRecipientAllowed,
-  suppressOutbox,
 } from "../_shared/outbox-eligibility";
 import type { RecipientIntent } from "../../../src/domain/notificationRecipients";
 import type { Tables } from "../../../src/types/database.generated";
@@ -28,6 +28,8 @@ export async function handleMessagingCommands(
   ctx: V2CommandContext,
 ): Promise<Response | null> {
   const { audit, context, db, domain, id, input, requireCoach } = ctx;
+  const outbox = await handleOutboxManagement(ctx);
+  if (outbox) return outbox;
 
   if (
     domain === "messages" &&
@@ -337,35 +339,30 @@ export async function handleMessagingCommands(
       .eq("delivery_mode", "automated")
       .is("delivery_provider_started_at", null);
     if (failed.error) throw failed.error;
+    const auth = await db.auth.getUser();
+    if (auth.error || !auth.data.user) throw AppError.forbidden();
+    let retried = 0;
     for (const message of failed.data ?? []) {
       const eligible = await checkOutboxEligibility(
         service,
         message as Tables<"outbox_messages">,
+        Date.now(),
+        { requireApproval: true },
       );
-      if (!eligible.allowed)
-        await suppressOutbox(
-          service,
-          message as Tables<"outbox_messages">,
-          eligible.reason,
-        );
+      if (!eligible.allowed) continue;
+      const recovery = await service.rpc("coach_outbox_action", {
+        p_studio: authorizedStudio,
+        p_actor: auth.data.user.id,
+        p_message: message.id,
+        p_version: message.version,
+        p_action: "retry",
+      });
+      if (recovery.error) throw recovery.error;
+      if (recovery.data) retried++;
     }
     const studioId = authorizedStudio;
-    const { data, error } = await serviceClient()
-      .from("outbox_messages")
-      .update({
-        status: "queued",
-        next_attempt_at: new Date().toISOString(),
-        last_error: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("studio_id", studioId)
-      .eq("status", "failed")
-      .eq("delivery_mode", "automated")
-      .is("delivery_provider_started_at", null)
-      .select("id");
-    if (error) throw error;
     return json({
-      resource: { retried: data?.length || 0 },
+      resource: { retried },
       recommendations: [],
       auditEventId: await audit(
         studioId,
@@ -373,7 +370,7 @@ export async function handleMessagingCommands(
         studioId,
         "outbox.retry_failed",
         null,
-        { retried: data?.length || 0 },
+        { retried },
       ),
       queuedSideEffects: ["outbox_worker"],
     });
@@ -381,7 +378,9 @@ export async function handleMessagingCommands(
 
   if (
     domain === "outbox" &&
-    ["manual_send", "resend", "cancel_manual"].includes(input.command)
+    ["manual_send", "resend", "manual_replace", "cancel_manual"].includes(
+      input.command,
+    )
   ) {
     const studioId = await requireCoach();
     if (input.command !== "cancel_manual" && !emailDeliveryEnabled("manual"))
@@ -412,6 +411,8 @@ export async function handleMessagingCommands(
         })
         .eq("id", before.id)
         .eq("status", "queued")
+        .eq("version", before.version)
+        .is("delivery_provider_started_at", null)
         .select()
         .single();
       if (error)
@@ -440,7 +441,7 @@ export async function handleMessagingCommands(
     let body = String(input.payload.body || "").trim();
     let studentId = String(input.payload.studentId || "") || null;
     let sourceMessage: Tables<"outbox_messages"> | undefined;
-    if (input.command === "resend") {
+    if (input.command === "resend" || input.command === "manual_replace") {
       const { data: source, error: sourceError } = await service
         .from("outbox_messages")
         .select("*")
@@ -451,10 +452,34 @@ export async function handleMessagingCommands(
         throw new Error(
           "VALIDATION_FAILED: The original email could not be found.",
         );
-      if (source.status !== "sent" || source.version !== input.expectedVersion)
+      if (
+        source.version !== input.expectedVersion ||
+        (source.status !== "sent" &&
+          !(
+            input.command === "manual_replace" &&
+            source.status === "cancelled" &&
+            !source.delivery_provider_started_at &&
+            source.last_error !== "delivery_outcome_unverified"
+          ))
+      )
         throw new Error(
           "VALIDATION_FAILED: Only a previously sent email with a confirmed outcome can be sent again.",
         );
+      if (input.command === "manual_replace" && source.status === "cancelled") {
+        const receipt = await service
+          .from("delivery_attempts")
+          .select("id")
+          .eq("outbox_message_id", source.id)
+          .eq("succeeded", true)
+          .limit(1);
+        if (receipt.error) throw receipt.error;
+        if (receipt.data.length)
+          throw new AppError("REVIEW_REQUIRED", {
+            status: 409,
+            message:
+              "Gmail already accepted the original. Review its delivery before replacing it.",
+          });
+      }
       if (source.campaign_id)
         throw new Error(
           "VALIDATION_FAILED: Campaign email must be sent from Campaigns so unsubscribes are respected.",
@@ -473,9 +498,13 @@ export async function handleMessagingCommands(
         throw new Error(
           "VALIDATION_FAILED: The original message's condition is no longer true. Compose a new human message instead.",
         );
-      recipient = source.recipient;
-      subject = source.subject;
-      body = source.body;
+      if (input.command === "resend") {
+        recipient = source.recipient;
+        subject = source.subject;
+        body = source.body;
+      } else {
+        recipient = source.recipient;
+      }
       studentId = source.student_id;
       sourceMessage = source;
     }
@@ -530,7 +559,9 @@ export async function handleMessagingCommands(
               booking_id: sourceMessage.booking_id,
               automation_rule_id: sourceMessage.automation_rule_id,
               entity_snapshot: sourceMessage.entity_snapshot,
-              html_body: sourceMessage.html_body,
+              ...(input.command === "resend" && {
+                html_body: sourceMessage.html_body,
+              }),
             }
           : {}),
         status: "queued",
@@ -591,8 +622,10 @@ export async function handleMessagingCommands(
           studioId,
           "outbox_message",
           data.id,
-          input.command === "resend"
-            ? "outbox.resent_manually"
+          sourceMessage
+            ? input.command === "manual_replace"
+              ? "outbox.replaced_manually"
+              : "outbox.resent_manually"
             : "outbox.manual_send_queued",
           null,
           data,

@@ -51,14 +51,36 @@ export function emailEmergencyHold(): boolean {
   return value !== undefined && value !== "true";
 }
 
+export function forwardEmailCutoff(): string | undefined {
+  const get = (key: string) => globalThis.Netlify?.env.get(key);
+  const cutoff = get("EMAIL_AUTOMATED_DELIVERY_NOT_BEFORE");
+  if (
+    get("EMAIL_AUTOMATED_DELIVERY_ENABLED") !== "true" ||
+    emailEmergencyHold() ||
+    !cutoff ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(cutoff) ||
+    !Number.isFinite(Date.parse(cutoff))
+  )
+    return undefined;
+  return cutoff;
+}
+export const forwardEmailDeliveryEnabled = () => Boolean(forwardEmailCutoff());
+
 export function emailDeliveryEnabled(mode: EmailDeliveryMode): boolean {
   if (emailEmergencyHold()) return false;
+  if (mode === "automated") {
+    const automated = globalThis.Netlify?.env.get(
+      "EMAIL_AUTOMATED_DELIVERY_ENABLED",
+    );
+    return automated === undefined
+      ? workerEnabled("automations")
+      : forwardEmailDeliveryEnabled();
+  }
   const key =
     mode === "manual"
       ? "EMAIL_MANUAL_DELIVERY_ENABLED"
       : "EMAIL_TRANSACTIONAL_DELIVERY_ENABLED";
-  const configured =
-    mode === "automated" ? undefined : globalThis.Netlify?.env.get(key);
+  const configured = globalThis.Netlify?.env.get(key);
   return configured === undefined
     ? workerEnabled("automations")
     : configured === "true";
