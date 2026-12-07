@@ -229,7 +229,7 @@ async function queueLessonChangeMessages(
     (recipient) => ({
       ...base,
       student_id: recipientStudents.get(recipient) || studentId,
-      booking_id: recipientBookings.get(recipient) || bookingId,
+      booking_id: recipientBookings.get(recipient) ?? null,
       recipient,
       subject,
       body,
@@ -284,6 +284,13 @@ async function queueLessonChangeMessages(
           ...base,
           recipient: recipient.email,
           student_id: recipient.studentId,
+          booking_id:
+            selectedParticipants.find(
+              (participant) =>
+                participant.student_id === recipient.studentId &&
+                ["confirmed", "reserved"].includes(participant.status),
+            )?.booking_id ??
+            (recipient.studentId === studentId ? bookingId : null),
           recipient_intent: "lesson_reminder",
           automation_rule_id: rule?.id,
           subject: renderEmailTemplate(automation.reminderSubject, {
