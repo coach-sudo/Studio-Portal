@@ -465,6 +465,12 @@
       "default": "'automated'::text"
     },
     {
+      "table": "public.outbox_messages",
+      "name": "coach_held_at",
+      "type": "timestamp with time zone",
+      "default": null
+    },
+    {
       "table": "public.package_credit_entries",
       "name": "covered_student_id",
       "type": "uuid",

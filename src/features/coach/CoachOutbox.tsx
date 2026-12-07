@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Dialog, Status } from "../../components/Primitives";
@@ -65,7 +65,7 @@ const actionLabel: Record<Action, string> = {
   approve: "Approve draft",
   regenerate: "Prepare current reminder",
 };
-export function outboxStatus(row: Row, gmail?: GmailConnection) {
+function outboxStatus(row: Row, gmail?: GmailConnection) {
   if (row.status === "sent") return "Gmail accepted";
   if (row.status === "cancelled") return "Canceled";
   if (
@@ -157,6 +157,7 @@ export function AutomaticEmailCategories({
   isDemo: boolean;
 }) {
   const cache = useQueryClient();
+  const categoryId = useId();
   const key = ["studio-email-categories", studio];
   const active = useQuery({
     queryKey: key,
@@ -190,8 +191,13 @@ export function AutomaticEmailCategories({
     <fieldset className="outbox-categories">
       <legend>Automatic email</legend>
       {Object.entries(categories).map(([key, label]) => (
-        <label key={key} className="delivery-option">
+        <label
+          key={key}
+          className="delivery-option"
+          htmlFor={`${categoryId}-${key}`}
+        >
           <input
+            id={`${categoryId}-${key}`}
             type="checkbox"
             checked={Boolean(
               active.data?.find((row) => row.category === key)?.enabled_since,
@@ -241,6 +247,7 @@ export function CoachOutbox({
     [confirm, setConfirm] = useState<{ action: Action; rows: Row[] }>(),
     [sendAt, setSendAt] = useState(""),
     [notice, setNotice] = useState("");
+  const fieldId = useId();
   const key = ["coach-outbox", studio];
   function reset() {
     setPage(0);
@@ -389,9 +396,10 @@ export function CoachOutbox({
     <section className="delivery-queue" aria-labelledby="delivery-queue-title">
       <h3 id="delivery-queue-title">Outbox</h3>
       <div className="delivery-filters outbox-filters">
-        <label>
+        <label htmlFor={`${fieldId}-recipient`}>
           Recipient
           <input
+            id={`${fieldId}-recipient`}
             type="search"
             value={search}
             onChange={(e) => {
@@ -400,9 +408,10 @@ export function CoachOutbox({
             }}
           />
         </label>
-        <label>
+        <label htmlFor={`${fieldId}-status`}>
           Status
           <select
+            id={`${fieldId}-status`}
             value={status}
             onChange={(e) => {
               setStatus(e.target.value);
@@ -421,9 +430,10 @@ export function CoachOutbox({
             <option value="cancelled">Canceled</option>
           </select>
         </label>
-        <label>
+        <label htmlFor={`${fieldId}-category`}>
           Category
           <select
+            id={`${fieldId}-category`}
             value={category}
             onChange={(e) => {
               setCategory(e.target.value);
@@ -438,9 +448,10 @@ export function CoachOutbox({
             ))}
           </select>
         </label>
-        <label>
+        <label htmlFor={`${fieldId}-origin`}>
           Origin
           <select
+            id={`${fieldId}-origin`}
             value={origin}
             onChange={(e) => {
               setOrigin(e.target.value);
@@ -453,9 +464,10 @@ export function CoachOutbox({
             <option value="transactional">Transactional</option>
           </select>
         </label>
-        <label>
+        <label htmlFor={`${fieldId}-date`}>
           Delivery date
           <input
+            id={`${fieldId}-date`}
             type="date"
             value={date}
             onChange={(e) => {
@@ -644,9 +656,10 @@ export function CoachOutbox({
               <p>The worker will check the recipient again before sending.</p>
             )}
             {confirm.action === "reschedule" && (
-              <label>
+              <label htmlFor={`${fieldId}-new-time`}>
                 New delivery time (local)
                 <input
+                  id={`${fieldId}-new-time`}
                   type="datetime-local"
                   required
                   value={sendAt}
