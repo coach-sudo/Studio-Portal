@@ -64,6 +64,10 @@ export async function handleStudentsCommands(
     if (identityError) throw identityError;
     if (!identity.user?.email || !identity.user.email_confirmed_at)
       throw new Error("REVIEW_REQUIRED: A verified login email is required.");
+    if (identity.user.email !== input.payload.expectedLoginEmail)
+      throw new Error(
+        "VERSION_CONFLICT: The verified login email changed. Reopen the account to confirm it.",
+      );
     const callback = new URL("/auth/callback", portalOrigin());
     callback.searchParams.set("returnTo", "/portal");
     callback.searchParams.set("action", "reset-password");

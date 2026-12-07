@@ -364,6 +364,7 @@ export function StudentWorkspace() {
     accountType: "student" | "guardian",
     linkedContactId?: string,
     recover = false,
+    expectedEmail?: string,
   ) => {
     if (settingCredentials) return;
     setSettingCredentials(true);
@@ -390,8 +391,13 @@ export function StudentWorkspace() {
           entityId: student.id,
           expectedVersion: student.version,
           payload: recover
-            ? { linkedContactId }
-            : { accountType, linkedContactId, newIdentityOnly: true },
+            ? { linkedContactId, expectedLoginEmail: expectedEmail }
+            : {
+                accountType,
+                linkedContactId,
+                expectedRecipient: expectedEmail?.toLowerCase(),
+                newIdentityOnly: true,
+              },
           reason: recover
             ? "Coach requested verified portal recovery"
             : "Coach sent a reviewed portal invitation",

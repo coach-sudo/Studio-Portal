@@ -56,6 +56,7 @@ function PortalInvite({
     accountType: "student" | "guardian",
     linkedContactId?: string,
     recover?: boolean,
+    expectedEmail?: string,
   ) => Promise<void>;
 }) {
   const [confirm, setConfirm] = useState(false);
@@ -112,7 +113,12 @@ function PortalInvite({
                 disabled={busy}
                 onClick={() => {
                   setConfirm(false);
-                  void onInvite(accountType, undefined, !!identity);
+                  void onInvite(
+                    accountType,
+                    undefined,
+                    !!identity,
+                    identity?.login_email ?? email,
+                  );
                 }}
               >
                 {identity ? "Send recovery link" : "Send invitation"}
@@ -699,6 +705,7 @@ export function HouseholdContactProfile({
     accountType: "student" | "guardian",
     linkedContactId?: string,
     recover?: boolean,
+    expectedEmail?: string,
   ) => Promise<void>;
 }) {
   const { state } = useLocation();
@@ -839,7 +846,12 @@ export function HouseholdContactProfile({
                   type="button"
                   onClick={() => {
                     setConfirm(false);
-                    void onInvite("guardian", contact.id, existing);
+                    void onInvite(
+                      "guardian",
+                      contact.id,
+                      existing,
+                      identity?.login_email ?? contact.email,
+                    );
                   }}
                 >
                   {existing ? "Send recovery link" : "Send invitation"}
@@ -930,6 +942,7 @@ export function Account({
     accountType: "student" | "guardian",
     linkedContactId?: string,
     recover?: boolean,
+    expectedEmail?: string,
   ) => Promise<void>;
   settingCredentials: boolean;
 }) {

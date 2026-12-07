@@ -38,7 +38,7 @@ const commandPayloadSchemas = {
   "lessons:preview_change": lessonChangeRequest,
   "lessons:execute_change": lessonChangeRequest,
   "students:recover_portal_access": z
-    .object({ linkedContactId: uuid.optional() })
+    .object({ linkedContactId: uuid.optional(), expectedLoginEmail: z.email() })
     .strict(),
   "students:save_linked_contact": z
     .object({
