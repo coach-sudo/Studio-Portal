@@ -1,3 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+import { loadFinancialOverview } from "../../data/studentWorkspace";
+import { formatMoney } from "../../domain/finance";
+import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { ArrowLeft, ArrowRight, Users } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -131,6 +135,37 @@ export function ImpactSummary({ impact }: { impact: HouseholdImpact }) {
   );
 }
 
+function OutstandingBalance({ studentId }: { studentId: string }) {
+  const identity = usePrivateIdentity();
+  const finance = useQuery({
+    queryKey: ["household-impact-balance", identity, studentId],
+    queryFn: ({ signal }) => loadFinancialOverview(studentId, signal),
+    enabled: !!identity,
+  });
+  if (finance.isPending)
+    return <p role="status">Checking outstanding balance…</p>;
+  if (finance.isError)
+    return (
+      <p>
+        Outstanding balance is unavailable.{" "}
+        <Link to={studentPath(studentId) + "/payments"}>
+          Review learner billing
+        </Link>
+      </p>
+    );
+  const balances = finance.data.balances.filter((item) => item.dueMinor > 0);
+  return (
+    <p>
+      {balances.length
+        ? "Outstanding balance " +
+          balances
+            .map((item) => formatMoney(item.dueMinor, item.currency))
+            .join(", ")
+        : "No outstanding balance recorded"}
+    </p>
+  );
+}
+
 function CreationImpact({ data, student }: { data: Data; student: Student }) {
   const review = useCoachHouseholds(data.studioId, "impact", student.id, true);
   return (
@@ -145,6 +180,7 @@ function CreationImpact({ data, student }: { data: Data; student: Student }) {
         <>
           <p>{review.data.membership?.name ?? "No current household"}</p>
           <ImpactSummary impact={review.data} />
+          <OutstandingBalance studentId={student.id} />
         </>
       ) : (
         !review.isError && <p role="status">Loading responsibilities…</p>
@@ -440,6 +476,7 @@ function ChangeMembership({
             </dd>
           </dl>
           <ImpactSummary impact={review.data} />
+          <OutstandingBalance studentId={student} />
         </>
       )}
     </HouseholdForm>

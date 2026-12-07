@@ -967,7 +967,9 @@ export function Account({
   );
   const accountState =
     identity?.activation === "signed_in"
-      ? "Has signed in"
+      ? identity.must_change_password
+        ? "Password setup pending"
+        : "Has signed in"
       : identity
         ? "Provisioned, sign-in not recorded"
         : accounts.isError

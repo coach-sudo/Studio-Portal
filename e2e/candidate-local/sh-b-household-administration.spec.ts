@@ -212,6 +212,9 @@ test("reviewed household creation, membership moves, and learner access", async 
   await expect(
     page.getByRole("button", { name: "Send secure recovery", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("heading", { name: "Student account", exact: true })
+    .evaluate((heading) => heading.scrollIntoView({ block: "start" }));
   await page.screenshot({
     path: info.outputPath("student-account.png"),
     animations: "disabled",
@@ -228,6 +231,9 @@ test("reviewed household creation, membership moves, and learner access", async 
     .selectOption(households[0].id);
   await expect(
     dialog.locator("dd").getByText("Park household", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByText("Outstanding balance", { exact: false }),
   ).toBeVisible();
   await page.screenshot({
     path: info.outputPath("review-move.png"),
