@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   context: vi.fn(),
   rpc: vi.fn(),
   insert: vi.fn(),
+  history: vi.fn(),
   dispatch: vi.fn(),
   update: vi.fn(),
   origin: vi.fn(() => "https://studio.test"),
@@ -31,7 +32,16 @@ vi.mock("../_shared/outbox-dispatch", () => ({
 vi.mock("../_shared/supabase", () => ({
   serviceClient: () => ({
     rpc: mocks.rpc,
-    from: () => ({ insert: mocks.insert, update: mocks.update }),
+    from: () => {
+      const query = {
+        insert: mocks.insert,
+        update: mocks.update,
+        select: () => query,
+        eq: () => query,
+        then: (resolve: (value: unknown) => void) => resolve(mocks.history()),
+      };
+      return query;
+    },
   }),
 }));
 vi.mock("../_shared/notification-recipients", () => ({
@@ -144,6 +154,7 @@ beforeEach(() => {
     ],
   };
   mocks.context.mockImplementation(async () => billingContext);
+  mocks.history.mockReturnValue({ data: [], error: null });
   mocks.insert.mockReturnValue({
     select: () => ({
       single: async () => ({ data: { id: "invoice-email" }, error: null }),
@@ -712,6 +723,49 @@ describe("invoices bill and email the responsible payer", () => {
     ]);
     expect(mocks.dispatch).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    { status: "sent", version: 4, lastError: null, approved: true },
+    {
+      status: "failed",
+      version: 2,
+      lastError: "delivery_outcome_unverified",
+      approved: false,
+    },
+  ])(
+    "protects earlier invoice mail in state $status",
+    async ({ status, version, lastError, approved }) => {
+      const ctx = fixture();
+      ctx.input.command = "send";
+      ctx.input.entityId = legacyInvoice.id;
+      ctx.input.expectedVersion = legacyInvoice.version;
+      ctx.input.payload = { recipients: ["payer@example.test"] };
+      mocks.history.mockReturnValueOnce({
+        data: [
+          {
+            recipient: "PAYER@example.test",
+            status,
+            entity_snapshot: { invoiceVersion: version },
+            last_error: lastError,
+            delivery_provider_started_at: "2026-12-01T12:00:00Z",
+          },
+        ],
+        error: null,
+      });
+      if (approved) {
+        const response = await handleInvoiceCommands(ctx);
+        expect(await response!.json()).toMatchObject({
+          resource: { status: "already_approved" },
+        });
+      } else {
+        await expect(handleInvoiceCommands(ctx)).rejects.toThrow(
+          "REVIEW_REQUIRED",
+        );
+      }
+      expect(mocks.insert).not.toHaveBeenCalled();
+      expect(mocks.dispatch).not.toHaveBeenCalled();
+    },
+  );
 
   it("reports a saved invoice separately from a queue failure", async () => {
     mocks.insert.mockReturnValue({

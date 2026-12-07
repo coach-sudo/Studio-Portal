@@ -32,8 +32,45 @@ async function queueInvoiceEmail(
   recipients: string[],
   correlationId: string,
 ) {
+  const previous = await service
+    .from("outbox_messages")
+    .select(
+      "recipient,status,last_error,delivery_provider_started_at,entity_snapshot",
+    )
+    .eq("studio_id", invoice.studio_id)
+    .eq("event_key", "invoice.issued")
+    .eq("entity_snapshot->>invoiceId", invoice.id);
+  if (previous.error) throw previous.error;
   const ids: string[] = [];
   for (const recipient of recipients) {
+    const normalized = recipient.trim().toLowerCase();
+    const history = (previous.data ?? []).filter(
+      (message) => message.recipient.trim().toLowerCase() === normalized,
+    );
+    if (
+      history.some(
+        (message) =>
+          message.status === "sending" ||
+          message.last_error === "delivery_outcome_unverified" ||
+          (message.delivery_provider_started_at && message.status !== "sent"),
+      )
+    )
+      throw new Error(
+        "REVIEW_REQUIRED: An earlier invoice email may have reached Gmail. Check its delivery history before approving another.",
+      );
+    // Existing issued and reviewed messages used request-specific keys.
+    if (
+      history.some((message) => {
+        const snapshot = message.entity_snapshot as {
+          invoiceVersion?: number;
+        } | null;
+        return (
+          snapshot?.invoiceVersion == null ||
+          snapshot.invoiceVersion === invoice.version
+        );
+      })
+    )
+      continue;
     const result = await insertOutboxMessage(service, {
       studio_id: invoice.studio_id,
       student_id: invoice.student_id,
@@ -45,7 +82,7 @@ async function queueInvoiceEmail(
       send_at: new Date().toISOString(),
       event_key: "invoice.issued",
       delivery_mode: "transactional",
-      dedupe_key: `invoice-delivery:${invoice.id}:${invoice.version}:${recipient.trim().toLowerCase()}`,
+      dedupe_key: `invoice-delivery:${invoice.id}:${invoice.version}:${normalized}`,
       recipient_intent: "invoice_issued",
       entity_snapshot: {
         invoiceId: invoice.id,
@@ -251,20 +288,21 @@ export async function handleInvoiceCommands(
         !billing.recipients.includes(saved.recipient.email)
       )
         throw new Error("Invoice payer changed");
-      await audit(
-        studioId,
-        "invoice",
-        saved.id,
-        "invoice.send_approved",
-        saved,
-        { recipients: [saved.recipient.email], automatic: true },
-      );
       const ids = await queueInvoiceEmail(
         service,
         saved,
         [saved.recipient.email],
         ctx.id,
       );
+      if (ids.length)
+        await audit(
+          studioId,
+          "invoice",
+          saved.id,
+          "invoice.send_approved",
+          saved,
+          { recipients: [saved.recipient.email], automatic: true },
+        );
       startInvoiceDelivery(ctx, ids);
       return json({
         resource: saved,
@@ -530,14 +568,15 @@ export async function handleInvoiceCommands(
       addressed = corrected.data as Invoice;
     }
     const ids = await queueInvoiceEmail(service, addressed, recipients, ctx.id);
-    await audit(
-      studioId,
-      "invoice",
-      invoice.id,
-      "invoice.send_approved",
-      invoice,
-      { recipients, recipient: addressed.recipient },
-    );
+    if (ids.length)
+      await audit(
+        studioId,
+        "invoice",
+        invoice.id,
+        "invoice.send_approved",
+        invoice,
+        { recipients, recipient: addressed.recipient },
+      );
     startInvoiceDelivery(ctx, ids);
     return json({
       resource: {

@@ -129,6 +129,23 @@ test.describe("Unified invoice acceptance", () => {
         process.env.E2E_EPHEMERAL === "true" &&
         new URL(coach.page.url()).origin === "http://127.0.0.1:8888"
       ) {
+        const fixtureDatabase = new URL(process.env.SUPABASE_URL!);
+        expect(fixtureDatabase.hostname).toBe("127.0.0.1");
+        const mailHistory = async () => {
+          const path = new URL("/rest/v1/outbox_messages", fixtureDatabase);
+          path.searchParams.set("select", "status");
+          path.searchParams.set(
+            "entity_snapshot->>invoiceId",
+            "eq." + invoiceId,
+          );
+          const token = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+          const result = await coach.context.request.get(path.toString(), {
+            headers: { apikey: token, Authorization: "Bearer " + token },
+          });
+          expect(result.ok()).toBeTruthy();
+          return result.json();
+        };
+        expect(await mailHistory()).toHaveLength(0);
         const review = coach.page.getByRole("dialog", {
           name: "Review invoice email",
         });
@@ -141,7 +158,9 @@ test.describe("Unified invoice acceptance", () => {
           exact: true,
         });
         await openReview.click();
-        await expect(review.getByRole("listitem")).toHaveCount(1);
+        await expect(review.getByRole("listitem")).toHaveText([
+          runtime.accounts!.guardian.email,
+        ]);
         await approve.click();
         await expect(review).toBeHidden();
         await expect(
@@ -155,6 +174,7 @@ test.describe("Unified invoice acceptance", () => {
             /Email already approved for this invoice version/,
           ),
         ).toBeVisible();
+        expect(await mailHistory()).toHaveLength(1);
       }
       await student.page.setViewportSize({ width: 390, height: 844 });
       await expectNoHorizontalOverflow(student.page);

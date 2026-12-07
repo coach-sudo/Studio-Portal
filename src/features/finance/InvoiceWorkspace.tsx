@@ -945,7 +945,9 @@ export function InvoiceWorkspace({
           {!isDemo && selected.delivery && (
             <p role="status" className="portal-notice">
               {selected.delivery.error === "delivery_outcome_unverified"
-                ? "Gmail acceptance is uncertain. Check Gmail Sent before sending another email."
+                ? readOnly
+                  ? "Email delivery could not be confirmed."
+                  : "Gmail acceptance is uncertain. Check Gmail Sent before sending another email."
                 : deliveryLabels[selected.delivery.status]}
               {selected.delivery.error &&
               selected.delivery.error !== "delivery_outcome_unverified"
