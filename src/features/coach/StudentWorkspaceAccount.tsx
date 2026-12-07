@@ -290,7 +290,13 @@ export function LinkedContacts({
           reason: "Coach configured linked household access",
         });
       if (!isDemo)
-        await invalidateStudioDomains(queryClient, ["students", "households"]);
+        await invalidateStudioDomains(queryClient, [
+          "identity",
+          "students",
+          "households",
+          "messaging",
+          "finance",
+        ]);
       setAdding(false);
       setEditing(undefined);
       setNotice("Linked contact saved.");
@@ -328,7 +334,13 @@ export function LinkedContacts({
           payload: { contactId: contact.id },
           reason: "Coach removed linked household access",
         });
-        await invalidateStudioDomains(queryClient, ["students", "households"]);
+        await invalidateStudioDomains(queryClient, [
+          "identity",
+          "students",
+          "households",
+          "messaging",
+          "finance",
+        ]);
       }
       setNotice(
         "Linked contact access and optional notifications were disabled.",
