@@ -4976,7 +4976,12 @@ export type Database = {
         Returns: undefined
       }
       begin_forward_email: {
-        Args: { p_floor: string; p_id: string; p_updated_at: string; p_version: number }
+        Args: {
+          p_floor: string
+          p_id: string
+          p_updated_at: string
+          p_version: number
+        }
         Returns: boolean
       }
       begin_gmail_delivery_oauth: {
@@ -6334,7 +6339,12 @@ export type Database = {
         Returns: Json
       }
       start_forward_notification_batch: {
-        Args: { p_batch: string; p_floor: string; p_lease: string; p_plan: Json }
+        Args: {
+          p_batch: string
+          p_floor: string
+          p_lease: string
+          p_plan: Json
+        }
         Returns: boolean
       }
       start_notification_batch: {
