@@ -164,15 +164,13 @@ test.describe("Unified invoice acceptance", () => {
         await approve.click();
         await expect(review).toBeHidden();
         await expect(
-          coach.page.getByText("Invoice approved and queued for sending."),
+          drawer.getByText("Invoice approved and queued for sending."),
         ).toBeVisible();
         await openReview.click();
         await approve.click();
         await expect(review).toBeHidden();
         await expect(
-          coach.page.getByText(
-            /Email already approved for this invoice version/,
-          ),
+          drawer.getByText(/Email already approved for this invoice version/),
         ).toBeVisible();
         expect(await mailHistory()).toHaveLength(1);
       }
