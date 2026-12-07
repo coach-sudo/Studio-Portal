@@ -1,3 +1,7 @@
+import {
+  householdRecordPath,
+  useCoachHouseholds,
+} from "../../data/coachHouseholds";
 import { useQuery } from "@tanstack/react-query";
 import { loadStudentAvailableCredit } from "../../data/studentWorkspace";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
@@ -44,6 +48,12 @@ export function StudentContextLinks({
     ? nextDemoLesson(data, student.id)
     : summary?.nextLesson;
   const identity = usePrivateIdentity();
+  const household = useCoachHouseholds(
+    data.studioId,
+    "student",
+    student.id,
+    !isDemo,
+  );
   const availableCredit = useQuery({
     queryKey: ["student-workspace-credit", identity, student.id],
     queryFn: ({ signal }) => loadStudentAvailableCredit(student.id, signal),
@@ -91,6 +101,7 @@ export function StudentContextLinks({
     lesson && formatStudioDateTime(lesson.startsAt, data.settings.timezone);
   if (
     !householdLinks.length &&
+    !household.data &&
     !lesson &&
     !credit.length &&
     !due.length &&
@@ -99,6 +110,18 @@ export function StudentContextLinks({
     return null;
   return (
     <ul className="workspace-context">
+      {household.data && (
+        <li>
+          <Link
+            to={householdRecordPath(household.data.householdId)}
+            state={workspace.returnState("active-household")}
+            id="active-household"
+            ref={restoreFocus}
+          >
+            {household.data.name}
+          </Link>
+        </li>
+      )}
       {householdLinks.length === 1 && (
         <li>
           <Link

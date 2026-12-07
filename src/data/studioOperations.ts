@@ -113,6 +113,8 @@ export async function loadHouseholdAccess(
             linked_contact_id: z.string().nullable(),
             activation: z.enum(["signed_in", "provisioned"]),
             last_signed_in_at: z.string().nullable(),
+            login_email: z.string().nullish(),
+            login_username: z.string().nullish(),
             access_enabled: z.boolean(),
             must_change_password: z.boolean(),
           }),

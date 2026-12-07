@@ -5,8 +5,8 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import { useMemo } from "react";
-import { Link, NavLink, useParams } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import {
   EmptyState,
   ListControls,
@@ -33,6 +33,15 @@ import {
   useStudentWorkspaceSummary,
   type Data,
 } from "./StudentWorkspace.shared";
+import {
+  AdministrativeHousehold,
+  CreateHousehold,
+  HouseholdRecordDirectory,
+} from "./AdministrativeHousehold";
+import {
+  householdRecordPath,
+  useCoachHouseholds,
+} from "../../data/coachHouseholds";
 import "./StudentDirectory.css";
 
 type Relationship = ReturnType<typeof connectedRelationships>[number];
@@ -41,7 +50,7 @@ const pageSizeDefault = 10;
 const learnerPath = (id: string) => `/coach/students/${id}`;
 
 export function HouseholdWorkspace() {
-  const { contactId } = useParams();
+  const { contactId, householdId } = useParams();
   const { data, isDemo, isError, refetch } = useStudioRoute(
     "coach",
     undefined,
@@ -64,7 +73,18 @@ export function HouseholdWorkspace() {
         {isError && <button onClick={() => void refetch()}>Retry</button>}
       </div>
     );
-  if (!contactId) return <HouseholdDirectory groups={groups} />;
+  if (householdId)
+    return isDemo ? (
+      <RecordUnavailable fallback={directory} />
+    ) : (
+      <AdministrativeHousehold
+        key={householdId}
+        data={data}
+        householdId={householdId}
+      />
+    );
+  if (!contactId)
+    return <HouseholdDirectory groups={groups} data={data} isDemo={isDemo} />;
   const relation = groups.find((group) =>
     group.some(({ contact }) => contact.id === contactId),
   );
@@ -80,7 +100,15 @@ export function HouseholdWorkspace() {
   );
 }
 
-function HouseholdDirectory({ groups }: { groups: Relationship[] }) {
+function HouseholdDirectory({
+  groups,
+  data,
+  isDemo,
+}: {
+  groups: Relationship[];
+  data: Data;
+  isDemo: boolean;
+}) {
   const [search, setSearch] = useUrlValue("q");
   const [wantedPage, setPage] = useUrlNumber("page", 1);
   const [pageSize, setPageSize] = useUrlNumber("pageSize", pageSizeDefault, 50);
@@ -117,7 +145,7 @@ function HouseholdDirectory({ groups }: { groups: Relationship[] }) {
         aria-label="Connected relationships"
       >
         <p className="section-intro">
-          Browse students by their linked contacts.
+          Search household records, linked contacts, or learners.
         </p>
         <label className="roster-search" htmlFor="household-search">
           <Search aria-hidden="true" />
@@ -129,6 +157,8 @@ function HouseholdDirectory({ groups }: { groups: Relationship[] }) {
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
+        {!isDemo && <HouseholdRecordDirectory data={data} search={search} />}
+        {!isDemo && <h2>Connected relationships</h2>}
         {filtered.length > pageSizeDefault && (
           <ListControls
             page={page}
@@ -211,6 +241,14 @@ function HouseholdDetail({
   const [wantedPage, setPage] = useUrlNumber("page", 1);
   const [pageSize, setPageSize] = useUrlNumber("pageSize", pageSizeDefault, 20);
   const contact = group.find((row) => row.contact.id === contactId)!.contact;
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const records = useCoachHouseholds(
+    data.studioId,
+    "directory",
+    undefined,
+    !isDemo,
+  );
   const learners = new Map<
     string,
     { student: Student; contacts: Relationship[number]["contact"][] }
@@ -249,6 +287,34 @@ function HouseholdDetail({
           </Status>
         </div>
       </header>
+      {!isDemo && (
+        <Section title="Household administration" marked>
+          <p>
+            Review the linked learners and choose who belongs to the household.
+          </p>
+          <button onClick={() => setCreating(true)}>
+            Create household from this group
+          </button>
+          {records.data?.length ? (
+            <Link className="button-link" to={directory}>
+              Find an existing household
+            </Link>
+          ) : null}
+          {creating && (
+            <CreateHousehold
+              data={data}
+              group={[...learners.values()].map((item) => item.student)}
+              suggestedName={contact.fullName}
+              onClose={() => setCreating(false)}
+              onCreated={(id) =>
+                navigate(householdRecordPath(id), {
+                  state: workspace.returnState(),
+                })
+              }
+            />
+          )}
+        </Section>
+      )}
       <Section title="Learners" marked>
         {learners.size > pageSizeDefault && (
           <ListControls

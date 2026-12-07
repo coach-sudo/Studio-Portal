@@ -1,5 +1,6 @@
 import { AppError, json } from "../_shared/http";
 import { dispatchOutbox } from "../_shared/outbox-dispatch";
+import { portalOrigin } from "../_shared/portal-url";
 import { provisionPortalAccount } from "../_shared/portal-access";
 import { mapStudentChanges } from "../_shared/student-updates";
 import { serviceClient } from "../_shared/supabase";
@@ -25,6 +26,68 @@ export async function handleStudentsCommands(
     return json(created.data);
   }
 
+  if (
+    domain === "students" &&
+    input.command === "recover_portal_access" &&
+    input.entityId
+  ) {
+    const studioId = await requireCoach();
+    const service = serviceClient();
+    const { data: student, error: studentError } = await service
+      .from("students")
+      .select("id,user_id,portal_enabled,version")
+      .eq("studio_id", studioId)
+      .eq("id", input.entityId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (studentError) throw studentError;
+    if (!student) throw new Error("FORBIDDEN");
+    if (student.version !== input.expectedVersion)
+      throw new Error("VERSION_CONFLICT: Reopen the current account.");
+    const contactId = input.payload.linkedContactId;
+    let userId = student.user_id;
+    if (contactId) {
+      const { data: contact, error } = await service
+        .from("linked_contacts")
+        .select("user_id,portal_enabled")
+        .eq("studio_id", studioId)
+        .eq("student_id", student.id)
+        .eq("id", contactId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!contact?.portal_enabled) throw new Error("FORBIDDEN");
+      userId = contact.user_id;
+    }
+    if (!student.portal_enabled || !userId) throw new Error("FORBIDDEN");
+    const { data: identity, error: identityError } =
+      await service.auth.admin.getUserById(userId);
+    if (identityError) throw identityError;
+    if (!identity.user?.email || !identity.user.email_confirmed_at)
+      throw new Error("REVIEW_REQUIRED: A verified login email is required.");
+    const callback = new URL("/auth/callback", portalOrigin());
+    callback.searchParams.set("returnTo", "/portal");
+    callback.searchParams.set("action", "reset-password");
+    const { error: recoveryError } = await service.auth.resetPasswordForEmail(
+      identity.user.email,
+      { redirectTo: callback.toString() },
+    );
+    if (recoveryError) throw recoveryError;
+    return json({
+      resource: student,
+      recommendations: [],
+      auditEventId: await audit(
+        studioId,
+        "student",
+        student.id,
+        "portal.recovery_requested",
+        null,
+        {
+          linkedContactId: contactId || null,
+        },
+      ),
+      queuedSideEffects: [],
+    });
+  }
   if (domain === "students" && input.command === "invite" && input.entityId) {
     const studioId = await requireCoach();
     const result = await provisionPortalAccount(serviceClient(), {
@@ -33,6 +96,7 @@ export async function handleStudentsCommands(
       accountType:
         input.payload.accountType === "guardian" ? "guardian" : "student",
       resetExisting: input.payload.resetExisting !== false,
+      newIdentityOnly: input.payload.newIdentityOnly === true,
       expectedRecipient: input.payload.expectedRecipient
         ? String(input.payload.expectedRecipient)
         : undefined,
@@ -152,6 +216,7 @@ export async function handleStudentsCommands(
       .select("*")
       .eq("id", input.entityId)
       .eq("studio_id", studioId)
+      .is("deleted_at", null)
       .single();
     if (!student) throw new Error("FORBIDDEN");
     const fullName = String(input.payload.fullName || "").trim();
@@ -210,7 +275,7 @@ export async function handleStudentsCommands(
         .maybeSingle();
       if (found.error || !found.data) throw new Error("FORBIDDEN");
       before = found.data;
-      if (billingSetup && before.version !== input.expectedVersion)
+      if (before.version !== input.expectedVersion)
         throw new Error(
           "VERSION_CONFLICT: Review the current household contact before saving.",
         );

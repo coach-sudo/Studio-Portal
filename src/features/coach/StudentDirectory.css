@@ -735,3 +735,76 @@
     min-height: 44px;
   }
 }
+
+/* Administrative household controls share the student workspace surfaces. */
+.household-form,
+.household-picker,
+.household-history,
+.household-impact,
+.household-account-facts {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.household-form fieldset {
+  min-inline-size: 0;
+}
+
+.household-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.household-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 40px;
+}
+
+.household-choice input {
+  inline-size: auto;
+  flex: none;
+}
+
+.household-record-facts,
+.household-account-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+
+.household-record-facts dt,
+.household-account-facts dt {
+  font-weight: 600;
+}
+
+.household-record-facts dd,
+.household-account-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.household-history {
+  margin: 0;
+  padding-inline-start: 1.15rem;
+}
+
+.household-history small {
+  display: block;
+}
+
+.household-record-page .workspace-subnav button {
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.household-record-page .workspace-subnav button[aria-current] {
+  border-bottom-color: currentColor;
+  font-weight: 650;
+}

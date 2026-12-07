@@ -37,6 +37,9 @@ const commandPayloadSchemas = {
     .strict(),
   "lessons:preview_change": lessonChangeRequest,
   "lessons:execute_change": lessonChangeRequest,
+  "students:recover_portal_access": z
+    .object({ linkedContactId: uuid.optional() })
+    .strict(),
   "students:save_linked_contact": z
     .object({
       contactId: uuid.optional(),
@@ -224,10 +227,22 @@ export const publicBookingSchema = z
     termsVersion: z.literal("2026-08-20"),
   })
   .superRefine((value, ctx) => {
-    if (value.giftPackageId && (value.paymentPolicy !== "credits" || value.location !== "google_meet" ||
-      value.recurrence !== "none" || value.offeringId || value.continuation || value.discountCode ||
-      value.referralCode || value.createPortalProfile)) {
-      ctx.addIssue({ code: "custom", path: ["giftPackageId"], message: "Choose one virtual lesson covered by the gift." });
+    if (
+      value.giftPackageId &&
+      (value.paymentPolicy !== "credits" ||
+        value.location !== "google_meet" ||
+        value.recurrence !== "none" ||
+        value.offeringId ||
+        value.continuation ||
+        value.discountCode ||
+        value.referralCode ||
+        value.createPortalProfile)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["giftPackageId"],
+        message: "Choose one virtual lesson covered by the gift.",
+      });
     }
     if (
       (value.reviewOnly || value.reviewUnitMinor !== undefined) &&

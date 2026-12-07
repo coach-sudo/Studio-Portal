@@ -80,6 +80,7 @@ export async function provisionPortalAccount(
     expectedRecipient?: string;
     contactVersion?: number;
     manualVerifiedInvite?: boolean;
+    newIdentityOnly?: boolean;
   },
 ) {
   const [{ data: student, error: studentError }, { data: studio }] =
@@ -184,8 +185,13 @@ export async function provisionPortalAccount(
   }
   if (!authUser) {
     const existingIdentity = await findAuthUserByEmail(db, email);
-    if (existingIdentity && options.manualVerifiedInvite)
-      throw new Error("REVIEW_REQUIRED: Link the existing account in the student workspace.");
+    if (
+      existingIdentity &&
+      (options.manualVerifiedInvite || options.newIdentityOnly)
+    )
+      throw new Error(
+        "REVIEW_REQUIRED: Link the existing account in the student workspace.",
+      );
     authUser = existingIdentity;
     linkedToStudent = Boolean(existingIdentity);
   }
@@ -195,6 +201,10 @@ export async function provisionPortalAccount(
       "EMAIL_ALREADY_IN_USE: This email already belongs to another studio account. Link or merge that account before sending a new invitation.",
     );
 
+  if (authUser && options.newIdentityOnly)
+    throw new Error(
+      "REVIEW_REQUIRED: This person already has a sign-in. Use secure recovery or link the verified contact in student setup.",
+    );
   const temporaryPassword = generateTemporaryPassword();
   const metadata = {
     portal_role: options.accountType,
@@ -204,7 +214,9 @@ export async function provisionPortalAccount(
     relationship_type: linkedContact?.relationship_type,
   };
   if (authUser && options.manualVerifiedInvite)
-    throw new Error("REVIEW_REQUIRED: Review existing portal access in the student workspace.");
+    throw new Error(
+      "REVIEW_REQUIRED: Review existing portal access in the student workspace.",
+    );
   if (authUser) {
     const { error } = await db.auth.admin.updateUserById(authUser.id, {
       email,

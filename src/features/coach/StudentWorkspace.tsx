@@ -363,11 +363,14 @@ export function StudentWorkspace() {
   const sendPortalInvite = async (
     accountType: "student" | "guardian",
     linkedContactId?: string,
+    recover = false,
   ) => {
     if (settingCredentials) return;
     setSettingCredentials(true);
     setNotice(
-      "Generating a secure one-time login and queueing the invitation…",
+      recover
+        ? "Requesting secure recovery…"
+        : "Generating a secure one-time login and queueing the invitation…",
     );
     try {
       if (isDemo) {
@@ -383,11 +386,15 @@ export function StudentWorkspace() {
         });
       } else {
         const result = await studioCommand("students", {
-          command: "invite",
+          command: recover ? "recover_portal_access" : "invite",
           entityId: student.id,
           expectedVersion: student.version,
-          payload: { accountType, linkedContactId },
-          reason: `Coach granted ${accountType} portal access and sent the invitation`,
+          payload: recover
+            ? { linkedContactId }
+            : { accountType, linkedContactId, newIdentityOnly: true },
+          reason: recover
+            ? "Coach requested verified portal recovery"
+            : "Coach sent a reviewed portal invitation",
         });
         if (result.outboxMessageId) {
           setUndoInvite(result.outboxMessageId);
@@ -402,7 +409,9 @@ export function StudentWorkspace() {
         await invalidateStudioDomains(queryClient, ["students", "messaging"]);
       }
       setNotice(
-        `${accountType === "guardian" ? "Linked-contact" : "Student"} invitation is sending now. The audited queue remains available as automatic retry protection.`,
+        recover
+          ? "Recovery requested for the verified login email."
+          : `${accountType === "guardian" ? "Linked-contact" : "Student"} invitation is sending now. The audited queue remains available as automatic retry protection.`,
       );
     } catch (reason) {
       setNotice(
@@ -912,9 +921,7 @@ export function StudentWorkspace() {
                     key={student.id}
                     data={data}
                     student={student}
-                    busy={settingCredentials}
                     isDemo={isDemo}
-                    onInvite={sendPortalInvite}
                   />
                 </div>
               }
