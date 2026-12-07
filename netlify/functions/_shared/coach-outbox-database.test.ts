@@ -107,6 +107,64 @@ it("holds the historical cohort through ordinary suppression and allows only an 
   ).toBe(1);
 });
 
+it("preserves original source links and failed attempts through legacy relinking and an FK deletion", async () => {
+  const source = id(83);
+  const kept = id(84);
+  const message = id(85);
+  await db.exec(`
+    alter table students add primary key(id);
+    alter table outbox_messages add constraint fixture_student_fk
+      foreign key(student_id) references students(id) on delete set null;
+  `);
+  try {
+    await db.query("insert into students(id) values ($1),($2)", [source, kept]);
+    await db.query(
+      "insert into outbox_messages(id,studio_id,status,delivery_mode,student_id,subject) values ($1,$2,'queued','held',$3,'Original subject')",
+      [message, studio, source],
+    );
+    await db.query("insert into delivery_attempts values ($1,false,null)", [
+      message,
+    ]);
+    const original = await sql(
+      "select to_jsonb(m)-'student_id' value from outbox_messages m where id=$1",
+      [message],
+    );
+    await db.query("update outbox_messages set student_id=$2 where id=$1", [
+      message,
+      kept,
+    ]);
+    await db.query("delete from students where id=$1", [kept]);
+    expect(
+      await sql("select student_id value from outbox_messages where id=$1", [
+        message,
+      ]),
+    ).toBeNull();
+    expect(
+      await sql(
+        "select student_id value from workspace_internal.historical_email_sources where outbox_id=$1",
+        [message],
+      ),
+    ).toBe(source);
+    expect(
+      await sql(
+        "select to_jsonb(m)-'student_id' value from outbox_messages m where id=$1",
+        [message],
+      ),
+    ).toEqual(original);
+    expect(
+      await sql(
+        "select count(*)::int value from delivery_attempts where outbox_message_id=$1",
+        [message],
+      ),
+    ).toBe(1);
+    expect(await action(message, "send_now")).toBe(false);
+  } finally {
+    await db.exec(
+      "alter table outbox_messages drop constraint fixture_student_fk",
+    );
+  }
+});
+
 it("uses a separate cutoff for the outbox row and authoritative event and rechecks a pause at the provider fence", async () => {
   await db.query(
     `insert into outbox_messages(id,studio_id,status,delivery_mode,event_key,booking_id)

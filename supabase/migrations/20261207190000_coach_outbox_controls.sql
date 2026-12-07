@@ -14,8 +14,20 @@ grant select, insert, update on public.studio_email_categories to service_role;
 
 alter table public.outbox_messages add column coach_held_at timestamptz;
 
+-- Preserve the original relationships if an existing business operation merges
+-- or removes the referenced record. The held message and attempts stay intact.
+create table workspace_internal.historical_email_sources (
+  outbox_id uuid primary key references public.outbox_messages(id) on delete cascade,
+  student_id uuid,
+  lesson_id uuid,
+  booking_id uuid,
+  notification_batch_id uuid
+);
+alter table workspace_internal.historical_email_sources enable row level security;
+revoke all on workspace_internal.historical_email_sources from public,anon,authenticated,service_role;
+
 create function workspace_internal.preserve_historical_outbox() returns trigger
-language plpgsql set search_path='' as $$
+language plpgsql security definer set search_path='' as $$
 begin
   if tg_op='UPDATE' then
     if old.delivery_mode='held' and new.delivery_mode<>'held' then return null; end if;
@@ -26,9 +38,14 @@ begin
         and new.status='cancelled' and new.delivery_mode='held' then return new; end if;
     end if;
     if tg_op='UPDATE' then
-      if new.lesson_id is distinct from old.lesson_id or new.student_id is distinct from old.student_id
-        or new.booking_id is distinct from old.booking_id then
-        raise exception 'REVIEW_REQUIRED: Resolve the historical email before removing its source.';
+      if (new.lesson_id,new.student_id,new.booking_id,new.notification_batch_id)
+           is distinct from (old.lesson_id,old.student_id,old.booking_id,old.notification_batch_id)
+        and (to_jsonb(new)-array['lesson_id','student_id','booking_id','notification_batch_id'])
+          = (to_jsonb(old)-array['lesson_id','student_id','booking_id','notification_batch_id']) then
+        insert into workspace_internal.historical_email_sources(outbox_id,student_id,lesson_id,booking_id,notification_batch_id)
+        values(old.id,old.student_id,old.lesson_id,old.booking_id,old.notification_batch_id)
+        on conflict(outbox_id) do nothing;
+        return new;
       end if;
     end if;
     return null;
@@ -36,6 +53,7 @@ begin
   if tg_op='DELETE' then return old; end if;
   return new;
 end $$;
+revoke all on function workspace_internal.preserve_historical_outbox() from public,anon,authenticated,service_role;
 create trigger preserve_historical_outbox before update or delete on public.outbox_messages
   for each row execute function workspace_internal.preserve_historical_outbox();
 
@@ -65,6 +83,7 @@ returns boolean language sql stable set search_path='' as $$
             and original.lesson_id=m.lesson_id and l.status='scheduled'
             and l.starts_at=(m.entity_snapshot->>'startsAt')::timestamptz
             and original.entity_snapshot->>'startsAt' is not null
+            and not exists (select 1 from workspace_internal.historical_email_sources h where h.outbox_id=original.id)
             and not exists (select 1 from public.delivery_attempts a where a.outbox_message_id=original.id
               and (a.succeeded or a.provider_reference is not null)))
       when nullif(m.entity_snapshot->>'changeId','') is not null then
@@ -396,6 +415,7 @@ begin
     or source.status not in ('queued','failed','draft','approved') or source.event_key<>'booking.reminder.student'
     or source.delivery_provider_started_at is not null or source.notification_batch_id is not null
     or source.student_id is null or source.last_error='delivery_outcome_unverified'
+    or exists (select 1 from workspace_internal.historical_email_sources h where h.outbox_id=source.id)
     or exists(select 1 from public.delivery_attempts a where a.outbox_message_id=source.id
       and (a.succeeded or a.provider_reference is not null)) then return null; end if;
 
