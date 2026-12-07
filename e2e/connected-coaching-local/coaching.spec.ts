@@ -1340,7 +1340,7 @@ test("Coach Materials keeps search, exact resources, and add actions usable acro
   ).toBeVisible();
 });
 
-test("Studio communications keeps delivery settings ahead of the queue", async ({
+test("Studio communications keeps delivery settings alongside the Outbox", async ({
   page,
 }, info) => {
   await prepare(page);
@@ -1355,14 +1355,20 @@ test("Studio communications keeps delivery settings ahead of the queue", async (
   const preferences = page.getByRole("heading", {
     name: "Batching preferences",
   });
-  const queue = page.getByRole("heading", { name: "Delivery queue" });
+  const categorySettings = page.getByRole("group", { name: "Automatic email" });
+  const outbox = page.getByRole("heading", { name: "Outbox", exact: true });
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await expect(categorySettings).toBeVisible();
     await expect(preferences).toBeVisible();
-    await expect(queue).toBeVisible();
-    const position = await preferences.boundingBox();
-    const queuePosition = await queue.boundingBox();
-    expect(position!.y).toBeLessThanOrEqual(queuePosition!.y);
+    await expect(outbox).toBeVisible();
+    const categoriesPosition = await categorySettings.boundingBox();
+    const batchingPosition = await preferences.boundingBox();
+    const outboxPosition = await outbox.boundingBox();
+    expect(categoriesPosition!.y).toBeLessThan(batchingPosition!.y);
+    if (width < 900)
+      expect(batchingPosition!.y).toBeLessThan(outboxPosition!.y);
+    else expect(batchingPosition!.x).toBeLessThan(outboxPosition!.x);
     await checkView(page);
     await page.screenshot({
       path: info.outputPath(`communications-${width}.png`),

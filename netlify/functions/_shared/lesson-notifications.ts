@@ -229,7 +229,7 @@ async function queueLessonChangeMessages(
     (recipient) => ({
       ...base,
       student_id: recipientStudents.get(recipient) || studentId,
-      booking_id: recipientBookings.get(recipient) || bookingId,
+      booking_id: recipientBookings.get(recipient) ?? null,
       recipient,
       subject,
       body,
@@ -284,6 +284,13 @@ async function queueLessonChangeMessages(
           ...base,
           recipient: recipient.email,
           student_id: recipient.studentId,
+          booking_id:
+            selectedParticipants.find(
+              (participant) =>
+                participant.student_id === recipient.studentId &&
+                ["confirmed", "reserved"].includes(participant.status),
+            )?.booking_id ??
+            (recipient.studentId === studentId ? bookingId : null),
           recipient_intent: "lesson_reminder",
           automation_rule_id: rule?.id,
           subject: renderEmailTemplate(automation.reminderSubject, {
@@ -315,12 +322,19 @@ export async function processLessonChangeEffects(
   client: SupabaseClient,
   lessonId?: string,
   checkpoint: () => void = () => {},
+  cutoff?: string,
 ) {
   checkpoint();
-  const claim = await client.rpc("claim_lesson_change_effects", {
-    p_limit: 25,
-    p_lesson: lessonId || null,
-  });
+  const claim = await client.rpc(
+    cutoff
+      ? "claim_forward_lesson_email_effects"
+      : "claim_lesson_change_effects",
+    {
+      ...(cutoff ? { p_floor: cutoff } : {}),
+      p_limit: 25,
+      p_lesson: lessonId || null,
+    },
+  );
   if (claim.error) throw claim.error;
   const messages: { id: string }[] = [];
   let failed = 0;

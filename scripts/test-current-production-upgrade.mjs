@@ -222,4 +222,122 @@ if (
 console.log(
   `Current production-prefix upgrade passed: ${versions.length} baseline + ${files.length - versions.length} additive migrations; ${tables.length} original table families byte-equivalent.`,
 );
+// Rehearse the MAIL-01B cutover from the exact OPS-01 migration history. The
+// old claim interface remains in use before publication and after rollback.
+const previousVersion = "20261207151755";
+const outboxMigration = "20261207190000_coach_outbox_controls.sql";
+if (files.includes(outboxMigration)) {
+  const previousFiles = execFileSync(
+    "git",
+    [
+      "ls-tree",
+      "-r",
+      "--name-only",
+      "327b9347122f27916de0bd9d8d2f2048f68b5d1e",
+      "supabase/migrations",
+    ],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split(/\r?\n/);
+  const previousVersions = previousFiles.map(
+    (file) => file.split("/").at(-1).split("_")[0],
+  );
+  assert.equal(previousVersions.at(-1), previousVersion);
+  cli("db", "reset", "--local", "--no-seed", "--version", previousVersion);
+  assert.deepEqual(history(), previousVersions);
+  // Hosted Supabase already grants these worker privileges. The local
+  // reset does not carry hosted default grants. Reproduce the relevant
+  // existing service role access on the disposable database only.
+  query(`
+    grant select, update on public.outbox_messages to service_role;
+    grant insert on public.delivery_attempts to service_role;
+  `);
+
+  const actor = "eb100000-0000-4000-8000-000000000001";
+  const studio = "eb100000-0000-4000-8000-000000000002";
+  const kept = "eb100000-0000-4000-8000-000000000003";
+  const original = "eb100000-0000-4000-8000-000000000004";
+  const historical = "eb100000-0000-4000-8000-000000000005";
+  const inflight = "eb100000-0000-4000-8000-000000000006";
+  const pending = "eb100000-0000-4000-8000-000000000007";
+  query(`
+    insert into auth.users(id,email) values('${actor}','e2e-mail01b-transition@example.test');
+    insert into public.studios(id,name,slug) values('${studio}','Synthetic cutover studio','e2e-mail01b-transition');
+    insert into public.memberships(studio_id,user_id,role,display_name) values('${studio}','${actor}','coach','Synthetic coach');
+    insert into public.students(id,studio_id,full_name) values('${kept}','${studio}','Synthetic kept student'),('${original}','${studio}','Synthetic duplicate student');
+    insert into public.outbox_messages(id,studio_id,student_id,channel,recipient,subject,body,status,delivery_mode) values
+      ('${historical}','${studio}','${original}','email','historical@example.test','Preserve historic content','Synthetic historical body','queued','held'),
+      ('${inflight}','${studio}',null,'email','manual@example.test','Already claimed at cutover','Synthetic in-flight body','queued','manual');
+  `);
+  const oldClaim = (...ids) =>
+    "begin;set local role service_role;select id from public.claim_intentional_email('manual',5,array[" +
+    ids.map((id) => quote(id)).join(",") +
+    "]::uuid[]);commit;";
+  assert.equal(query(oldClaim(inflight, historical)), inflight);
+  const heldBefore = query(
+    `select to_jsonb(m)::text from public.outbox_messages m where id='${historical}'`,
+  );
+  query(
+    "begin;\n" +
+      readFileSync("supabase/migrations/" + outboxMigration, "utf8") +
+      "\ncommit;",
+  );
+  assert.equal(
+    query(
+      `select (to_jsonb(m)-'coach_held_at')::text from public.outbox_messages m where id='${historical}'`,
+    ),
+    heldBefore,
+  );
+  assert.equal(
+    query(`select status from public.outbox_messages where id='${inflight}'`),
+    "sending",
+  );
+  query(`
+    update public.outbox_messages set delivery_provider_started_at=now() where id='${inflight}' and status='sending' and delivery_provider_started_at is null;
+    insert into public.delivery_attempts(outbox_message_id,provider,provider_reference,succeeded)
+      values('${inflight}','mock','one-previous-app-receipt',true);
+    update public.outbox_messages set status='sent' where id='${inflight}' and status='sending';
+    insert into public.outbox_messages(id,studio_id,channel,recipient,body,status,delivery_mode)
+      values('${pending}','${studio}','email','manual@example.test','Synthetic pending body','queued','manual');
+  `);
+  assert.equal(
+    query(
+      `select not has_function_privilege('authenticated','public.coach_outbox_action(uuid,uuid,uuid,integer,text,timestamptz)','execute')`,
+    ),
+    "t",
+  );
+  assert.equal(
+    query(
+      `select public.coach_outbox_action('${studio}','${actor}','${pending}',1,'hold')`,
+    ),
+    "t",
+  );
+  assert.equal(query(oldClaim(inflight, pending, historical)), "");
+  assert.equal(
+    query(
+      `select public.coach_outbox_action('${studio}','${actor}','${pending}',2,'resume')`,
+    ),
+    "t",
+  );
+  assert.equal(query(oldClaim(pending, historical)), pending);
+  query(`begin;set local role authenticated;set local "request.jwt.claim.sub" = '${actor}';
+    select public.merge_studio_students('${kept}','${original}');commit;`);
+  assert.equal(
+    query(
+      `select student_id from workspace_internal.historical_email_sources where outbox_id='${historical}'`,
+    ),
+    original,
+  );
+  assert.equal(
+    query(`select count(*) from public.outbox_messages m where m.id='${historical}' and m.student_id='${kept}'
+    and m.status='queued' and m.delivery_mode='held' and m.attempts=0 and m.subject='Preserve historic content'
+    and not exists(select 1 from public.delivery_attempts a where a.outbox_message_id=m.id)`),
+    "1",
+  );
+  console.log(
+    "OPS-01 migration prefix matches production. Previous claim, in-flight settlement, candidate hold, rollback claim and legacy student merge verified.",
+  );
+}
+
 // The next CI step resets this entire disposable DB before pgTAP/concurrency.

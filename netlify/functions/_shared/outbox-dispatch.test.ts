@@ -26,7 +26,7 @@ beforeEach(() => {
     data: [{ id: "message", correlation_id: "fixture-run" }],
     error: null,
   });
-  mocks.suppress.mockResolvedValue(undefined);
+  mocks.suppress.mockResolvedValue(true);
   const query = {
     update: vi.fn(() => query),
     insert: vi.fn(() => query),

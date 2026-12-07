@@ -364,13 +364,15 @@ export async function checkOutboxEligibility(
         intent,
       )
     ) {
-      const participation = await db
+      const bookingParticipant = db
         .from("lesson_participants")
         .select("id")
         .eq("lesson_id", message.lesson_id)
         .eq("booking_id", message.booking_id)
-        .in("status", ["reserved", "confirmed"])
-        .limit(1);
+        .in("status", ["reserved", "confirmed"]);
+      if (message.student_id)
+        bookingParticipant.eq("student_id", message.student_id);
+      const participation = await bookingParticipant.limit(1);
       if (participation.error) throw participation.error;
       if (!participation.data?.length)
         return { allowed: false, reason: "participation_cancelled" };
@@ -603,8 +605,15 @@ export async function suppressOutbox(
       version: message.version + 1,
     })
     .eq("id", message.id)
-    .in("status", ["draft", "approved", "queued", "failed", "sending"]);
+    .eq("studio_id", message.studio_id)
+    .eq("version", message.version)
+    .eq("updated_at", message.updated_at)
+    .in("status", ["draft", "approved", "queued", "failed", "sending"])
+    .is("delivery_provider_started_at", null)
+    .select("id")
+    .maybeSingle();
   if (result.error) throw result.error;
+  if (!result.data) return false;
   if (message.automation_rule_id) {
     const result = await db.from("automation_runs").upsert(
       {
@@ -624,4 +633,5 @@ export async function suppressOutbox(
     );
     if (result.error) throw result.error;
   }
+  return true;
 }

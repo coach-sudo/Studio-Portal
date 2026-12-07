@@ -666,7 +666,37 @@ function Inbox({
   };
 
   const emailRequest = useRef<{ revision: string; key: string } | null>(null);
+  const [replacement, setReplacement] =
+    useState<StudioSnapshot["outbox"][number]>();
+  const replaceId = params.get("replace");
+  const openedReplacement = useRef<string | null>(null);
+  useEffect(() => {
+    if (!replaceId) {
+      openedReplacement.current = null;
+      return;
+    }
+    if (role !== "coach" || openedReplacement.current === replaceId) return;
+    const source = data.outbox.find(
+      (item) =>
+        item.id === replaceId &&
+        item.eventKey === "manual.email" &&
+        ["sent", "cancelled"].includes(item.status),
+    );
+    if (!source) return;
+    openedReplacement.current = replaceId;
+    emailRequest.current = null;
+    setReplacement(source);
+    setEmail({
+      recipient: source.recipient,
+      subject: source.subject,
+      body: source.body,
+    });
+    setEmailTemplate("custom");
+    setEmailOpen(true);
+  }, [data.outbox, replaceId, role]);
+
   const openEmail = (source?: StudioSnapshot["outbox"][number]) => {
+    setReplacement(undefined);
     emailRequest.current = null;
     const recipient = source?.recipient || selectedStudent?.email || "";
     setEmail({
@@ -703,9 +733,10 @@ function Inbox({
     event.preventDefault();
     if (busy) return;
     setBusy(true);
-    const emailStudentId = (
-      emailTemplate === "lesson_payment" ? paymentStudent : selectedStudent
-    )?.id;
+    const emailStudentId =
+      replacement?.studentId ??
+      (emailTemplate === "lesson_payment" ? paymentStudent : selectedStudent)
+        ?.id;
     try {
       if (isDemo) {
         const id = `outbox-${crypto.randomUUID()}`;
@@ -736,9 +767,10 @@ function Inbox({
         if (emailRequest.current?.revision !== revision)
           emailRequest.current = { revision, key: crypto.randomUUID() };
         const response = await studioCommand("outbox", {
-          command: "manual_send",
+          command: replacement ? "manual_replace" : "manual_send",
           idempotencyKey: emailRequest.current.key,
-          expectedVersion: 0,
+          entityId: replacement?.id,
+          expectedVersion: replacement?.version ?? 0,
           payload,
           reason: `Manually sent ${emailTemplate.replaceAll("_", " ")} email`,
         });
@@ -1116,7 +1148,9 @@ function Inbox({
           <header>
             <div>
               <strong>Recent email</strong>
-              <small>Campaign delivery is managed in Campaigns.</small>
+              <Link to="/coach/settings?panel=communications#communications-delivery">
+                Manage Outbox
+              </Link>
             </div>
           </header>
           <div className="table-list">

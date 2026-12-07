@@ -1,5 +1,7 @@
 import {
   assertWorkerEnabled,
+  forwardEmailCutoff,
+  EmailDeliveryHeldError,
   workerEnabled,
   disabledWorkerResponse,
 } from "./worker-controls";
@@ -33,13 +35,37 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
   });
   assertWorkerEnabled("booking-maintenance");
   telemetry.stage("lesson_change_effects");
-  if (workerEnabled("automations")) await processManualBookingEffects(db);
-  const lessonChanges = workerEnabled("automations")
-    ? await processLessonChangeEffects(db, undefined, () => {
+  const broadAutomations = workerEnabled("automations");
+  const emailCutoff = broadAutomations ? undefined : forwardEmailCutoff();
+  const produceLessonEmails = () =>
+    processLessonChangeEffects(
+      db,
+      undefined,
+      () => {
         assertWorkerEnabled("booking-maintenance");
-        assertWorkerEnabled("automations");
-      })
-    : { processed: 0, failed: 0 };
+        if (!emailCutoff) assertWorkerEnabled("automations");
+        else if (forwardEmailCutoff() !== emailCutoff)
+          throw new EmailDeliveryHeldError();
+      },
+      emailCutoff,
+    );
+  let lessonChanges = { processed: 0, failed: 0 };
+  if (broadAutomations) {
+    await processManualBookingEffects(db);
+    lessonChanges = await produceLessonEmails();
+  } else if (emailCutoff) {
+    try {
+      await processManualBookingEffects(db, emailCutoff);
+    } catch (error) {
+      telemetry.failure(error);
+    }
+    try {
+      lessonChanges = await produceLessonEmails();
+    } catch (error) {
+      telemetry.failure(error);
+      lessonChanges.failed++;
+    }
+  }
   assertWorkerEnabled("booking-maintenance");
   telemetry.stage("booking_holds_and_series");
   const maintenanceTime = new Date();

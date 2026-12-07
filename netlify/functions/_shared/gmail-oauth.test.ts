@@ -276,6 +276,7 @@ it("reports the verified sender separately from the hold without exposing tokens
     authorization: "managed",
     availableHere: true,
     deliveryHeld: true,
+    emergencyHold: false,
     manualDeliveryHeld: true,
     transactionalDeliveryHeld: true,
     canReauthorize: true,

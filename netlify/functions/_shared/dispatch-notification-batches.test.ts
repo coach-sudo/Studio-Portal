@@ -18,6 +18,7 @@ vi.mock("./google", () => ({
 }));
 vi.mock("./worker-controls", () => ({
   emailDeliveryEnabled: mocks.worker,
+  forwardEmailCutoff: () => undefined,
   EmailDeliveryHeldError: class EmailDeliveryHeldError extends Error {},
   assertEmailDeliveryEnabled: () => {
     if (!mocks.worker()) throw new Error("held");
