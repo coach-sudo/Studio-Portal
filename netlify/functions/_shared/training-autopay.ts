@@ -1,6 +1,7 @@
 import type { Context } from "@netlify/functions";
 import Stripe from "stripe";
 import { AppError } from "./http";
+import type { WorkerTelemetry } from "./worker-telemetry";
 import { portalOrigin } from "./portal-url";
 import { serviceClient } from "./supabase";
 import type { LessonAutopayPlan } from "../../../src/domain/lessonAutopay";
@@ -287,9 +288,15 @@ export async function reconcileAutopayIntent(
   });
 }
 
-async function executeAttempt(stripe: Stripe, attempt: Attempt, live: boolean) {
+async function executeAttempt(
+  stripe: Stripe,
+  attempt: Attempt,
+  live: boolean,
+  telemetry?: WorkerTelemetry,
+) {
+  telemetry?.stage("intent");
   if (!attempt.intent && !attempt.eligible)
-    return job("abandon", { id: attempt.id });
+    return job<{ status: string }>("abandon", { id: attempt.id });
   let intent = attempt.intent
     ? await stripe.paymentIntents.retrieve(attempt.intent)
     : await stripe.paymentIntents.create(
@@ -314,6 +321,7 @@ async function executeAttempt(stripe: Stripe, attempt: Attempt, live: boolean) {
       "VERSION_CONFLICT: Stripe payment does not match the reservation.",
     );
   if (!attempt.intent) {
+    telemetry?.stage("attach");
     await job("attach", {
       id: attempt.id,
       intent: intent.id,
@@ -324,10 +332,12 @@ async function executeAttempt(stripe: Stripe, attempt: Attempt, live: boolean) {
     });
   }
   if (intent.status === "requires_confirmation") {
+    telemetry?.stage("authorize_submission");
     const submission = await job<{ allowed: boolean }>("submit", {
       id: attempt.id,
       intent: intent.id,
     });
+    telemetry?.stage("provider_submission");
     if (submission.allowed) {
       try {
         intent = await stripe.paymentIntents.confirm(
@@ -338,6 +348,7 @@ async function executeAttempt(stripe: Stripe, attempt: Attempt, live: boolean) {
       } catch {
         // Preserve the reservation across an unknown provider result. A retrieved
         // intent determines whether this can retry, needs attention, or paid.
+        telemetry?.stage("retrieve_after_submission");
         intent = await stripe.paymentIntents.retrieve(intent.id);
         if (intent.status === "requires_confirmation")
           throw new Error(
@@ -362,24 +373,40 @@ async function executeAttempt(stripe: Stripe, attempt: Attempt, live: boolean) {
       { idempotencyKey: `lesson-autopay-cancel:${attempt.id}` },
     );
   }
+  telemetry?.stage("reconcile");
   return reconcileAutopayIntent(intent, live);
 }
 
-export async function runLessonAutopay(stripe: Stripe, live = false) {
+export async function runLessonAutopay(
+  stripe: Stripe,
+  live = false,
+  telemetry?: WorkerTelemetry,
+) {
+  telemetry?.stage("refresh");
   await job("refresh");
-  let processed = 0;
-  let pending = 0;
+  const result = {
+    processed: 0,
+    pending: 0,
+    succeeded: 0,
+    failed: 0,
+    skipped: 0,
+  };
   const deadline = Date.now() + 17_000;
   for (let index = 0; index < 5 && Date.now() < deadline; index++) {
+    telemetry?.stage("claim");
     const attempt = await job<Attempt | null>("claim");
     if (!attempt) break;
     try {
-      await executeAttempt(stripe, attempt, live);
-      processed++;
-    } catch {
-      // The attempt lease is durable. Subsequent runs recover the same intent.
-      pending++;
+      const { status } = await executeAttempt(stripe, attempt, live, telemetry);
+      result.processed++;
+      if (status === "succeeded" || status === "failed" || status === "skipped")
+        result[status]++;
+      else result.pending++;
+    } catch (error) {
+      // The durable lease permits reconciliation of the same intent on a later run.
+      telemetry?.failure(error, "reconciliation_pending");
+      result.pending++;
     }
   }
-  return { processed, pending };
+  return result;
 }

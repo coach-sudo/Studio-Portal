@@ -1,13 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runBookingMaintenance } from "./booking-maintenance";
+import { safeWorkerError } from "./worker-telemetry";
 const maintenance = () =>
   runBookingMaintenance({
     stage() {},
-    failure() {
-      return { category: "internal", message: "Test error", retryable: true };
-    },
+    failure: safeWorkerError,
     success() {},
+    correlate() {},
+    outcome() {},
   });
 import webhook from "../stripe-webhook-v2";
 
@@ -276,4 +277,29 @@ it("containment after renewal claim releases only unstarted matching claims and 
         "renewal_attempt_key" in w.values,
     ),
   ).toBe(false);
+});
+
+it("retains the matching renewal claim when a provider result is uncertain", async () => {
+  const { writes } = database();
+  mocks.invoice.mockRejectedValueOnce({
+    code: "internal",
+    message: "private provider data",
+  });
+  const response = await maintenance();
+  expect(await response.json()).toMatchObject({
+    packageAutoRenewals: 0,
+    packageRenewalsNeedingReview: 1,
+  });
+  expect(
+    writes.filter(({ table }) => table === "package_subscriptions"),
+  ).toEqual([]);
+  expect(writes).toContainEqual(
+    expect.objectContaining({
+      table: "recommendations",
+      values: expect.objectContaining({
+        reason_code: "package_auto_renewal_failed",
+        evidence: ["Worker operation failed."],
+      }),
+    }),
+  );
 });

@@ -6,6 +6,8 @@ import {
   runScheduledWorker,
 } from "./scheduled-worker";
 import { safeWorkerError } from "./worker-telemetry";
+import { GoogleAvailabilityError, GoogleAuthorizationError } from "./google";
+import Stripe from "stripe";
 
 const f = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("./supabase", () => ({ serviceClient: () => ({ rpc: f.rpc }) }));
@@ -180,4 +182,94 @@ it("classifies object errors without serializing unsafe messages", () => {
   expect(
     safeWorkerError(new DOMException("private", "TimeoutError")),
   ).toMatchObject({ category: "timeout", retryable: true });
+});
+
+it("reports PostgREST maintenance and correlates background outcomes without logging a claim token", async () => {
+  expect(
+    safeWorkerError({ code: "PT503", message: "private release data" }),
+  ).toMatchObject({
+    category: "database",
+    code: "PT503",
+    retryable: true,
+  });
+  const request = await dispatchedRequest();
+  await runScheduledWorker("provider-intake", request, context, async () => {});
+  const outcomes = vi
+    .mocked(console.info)
+    .mock.calls.map(([line]) => JSON.parse(line));
+  expect(outcomes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        stage: "dispatch",
+        outcome: "accepted",
+        jobId: job,
+      }),
+      expect.objectContaining({
+        stage: "completion",
+        outcome: "completed",
+        jobId: job,
+      }),
+    ]),
+  );
+  expect(JSON.stringify(outcomes)).not.toContain("claim-token");
+});
+
+it.each([true, false])(
+  "keeps a completed job fenced when its receipt retry succeeds: %s",
+  async (recover) => {
+    const request = await dispatchedRequest();
+    const effect = vi.fn();
+    const unavailable = {
+      data: null,
+      error: { code: "PT503", message: "private" },
+    };
+    f.rpc
+      .mockResolvedValueOnce({ data: "claim-token", error: null })
+      .mockResolvedValueOnce(unavailable)
+      .mockResolvedValueOnce(
+        recover ? { data: true, error: null } : unavailable,
+      );
+    const completion = runScheduledWorker(
+      "provider-intake",
+      request,
+      context,
+      effect,
+    );
+    if (recover) await completion;
+    else await expect(completion).rejects.toThrow("Database operation failed.");
+    expect(effect).toHaveBeenCalledOnce();
+    const receipts = f.rpc.mock.calls.filter(
+      ([name]) => name === "finish_scheduled_worker",
+    );
+    expect(receipts).toHaveLength(2);
+    expect(receipts[0]).toEqual(receipts[1]);
+    expect(receipts[1][1]).not.toHaveProperty("p_error");
+  },
+);
+
+it("classifies provider SDK errors and retryable PostgREST transport envelopes", () => {
+  expect(
+    safeWorkerError(new Stripe.errors.StripeConnectionError()),
+  ).toMatchObject({
+    category: "provider",
+    retryable: true,
+  });
+  expect(
+    safeWorkerError(new GoogleAvailabilityError("private", false, true)),
+  ).toMatchObject({
+    category: "provider",
+    retryable: true,
+  });
+  expect(
+    safeWorkerError(new GoogleAuthorizationError("authorization")),
+  ).toMatchObject({
+    category: "provider",
+    retryable: false,
+  });
+  expect(
+    safeWorkerError({ code: "", message: "TypeError: fetch failed" }),
+  ).toMatchObject({
+    category: "database",
+    retryable: true,
+  });
 });

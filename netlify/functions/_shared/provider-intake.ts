@@ -11,7 +11,7 @@ import { checkedAll, checkedQuery } from "./checked-query";
 import { z } from "zod";
 import { googleAccessToken } from "./google";
 import { serviceClient } from "./supabase";
-import type { WorkerTelemetry } from "./worker-telemetry";
+import { safeWorkerError, type WorkerTelemetry } from "./worker-telemetry";
 import { zonedDateTimeToUtc } from "./timezone";
 import { queueLessonChangeEmails } from "./booking-email";
 import {
@@ -515,7 +515,7 @@ async function reconcileManagedCalendarEvent(
             title: "Review a Calendar lesson change",
             explanation:
               "Google Calendar changed this lesson while the portal record was also changing. Review it before applying either version.",
-            evidence: [String(changeError)],
+            evidence: [safeWorkerError(changeError).message],
             urgency: 4,
             suggested_action: "review_calendar_change",
             requires_confirmation: true,
