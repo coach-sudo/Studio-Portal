@@ -4,6 +4,12 @@
 
 GitHub main, the production artifact and the production migration history were verified independently. Wave 4 is live at commit `1f3896a246f9fb025f503167f7c225483530a8de`, published on November 23, 2026 at 14:06 UTC as locked Netlify deploy `6b0447f3ccae34a4a05586d1`. Production migration history contains all 97 versions at that Git commit, including Finance Reporting `20261123010757` and Finance Attention `20261123010758`. The redesign uses that commit and the layout and accessibility conventions in [the portal design handbook](product-redesign.md) and [Wave 4](unified-finance-wave-4.md).
 
+## Operational follow-up
+
+- **MAIL-01 is published and verified.** The locked production deployment at commit `c14c6d7d2d97a9dbc7757358b2cf45d963af26f0` restored manual coach email while automation and transactional outbox delivery remained held. The authorized test produced one Gmail receipt and one inbox copy. All 53 historical messages remained held with no added delivery attempts through the next outbox cycle. [Production release](https://app.netlify.com/projects/studio-portal/deploys/6b16dca5301bd2a267cef7ea)
+- **OPS-01A reconciliation is recorded.** The December 6 cluster coincided with repeated PostgREST schema-cache activity and HTTP 503 responses. The affected workers recovered. The initiating cause and complete recovery of every interrupted interval require stronger telemetry. [Incident reconciliation](ops-01a-december-6-reconciliation.md)
+- **Automated delivery requires a separate release decision.** Recheck current eligibility and timing, retire or regenerate stale messages individually, and test newly generated reminders and batches in isolation. Keep historical rows held while the studio verifies one new automation in production under separately approved sending scope. [MAIL-01 acceptance and controls](mail-01-production-acceptance.md)
+
 ## Settings areas
 
 | Area                            | Coach capabilities                                                                                                                                                                                                |
