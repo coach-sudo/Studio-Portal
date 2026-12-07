@@ -151,7 +151,7 @@ begin
       or message.send_at between changed_at-interval '15 minutes' and changed_at)
     and (p_action<>'reschedule' or message.delivery_mode='manual') then
     update public.outbox_messages set status='queued',
-      send_at=case when p_action in ('retry','approve') then send_at else coalesce(p_at,changed_at) end,
+      send_at=case when p_action in ('retry','approve') or message.event_key='booking.reminder.student' then send_at else coalesce(p_at,changed_at) end,
       next_attempt_at=case when p_action='send_now' then changed_at else coalesce(p_at,greatest(send_at,changed_at)) end,last_error=null,updated_at=changed_at, version=version+1
       where id=message.id;
   else return false;

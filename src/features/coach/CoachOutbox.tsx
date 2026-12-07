@@ -74,7 +74,11 @@ export function outboxStatus(row: Row, gmail?: GmailConnection) {
   )
     return "Delivery uncertain";
   if (row.status === "sending") return "Processing";
-  if (row.delivery_mode === "held") return "Historical hold";
+  if (row.delivery_mode === "held")
+    return row.event_key === "booking.reminder.student" &&
+      Date.parse(row.send_at) < Date.now() - 15 * 60_000
+      ? "Stale historical reminder"
+      : "Historical hold";
   if (
     row.coach_held_at ||
     (row.delivery_mode === "automated" && gmail?.deliveryHeld) ||
