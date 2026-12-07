@@ -800,6 +800,7 @@ export async function loadStudioSnapshot(
     })),
     outbox: (outbox.data ?? []).map((r: any) => ({
       id: r.id,
+      deliveryMode: r.delivery_mode,
       bookingId: r.booking_id ?? undefined,
       suppressionReason: r.suppression_reason ?? undefined,
       recipientIntent: r.recipient_intent ?? undefined,

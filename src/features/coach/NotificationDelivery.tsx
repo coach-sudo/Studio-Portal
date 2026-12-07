@@ -140,7 +140,7 @@ export function NotificationDelivery({
       const reply = await supabase!
         .from("outbox_messages")
         .select(
-          "id,student_id,lesson_id,booking_id,subject,status,send_at,updated_at,last_error,suppression_reason,notification_batch_id,entity_snapshot",
+          "id,student_id,lesson_id,booking_id,subject,status,delivery_mode,send_at,updated_at,last_error,suppression_reason,notification_batch_id,entity_snapshot",
         )
         .eq("studio_id", studio)
         .eq("channel", "email")
@@ -171,7 +171,14 @@ export function NotificationDelivery({
           <h2>Email delivery</h2>
           <div className="delivery-health">
             {gmail.data?.deliveryHeld && (
-              <Status tone="warn">Delivery is on hold</Status>
+              <Status tone="warn">Automated delivery paused</Status>
+            )}
+            {gmail.data?.manualDeliveryHeld !== undefined && (
+              <Status tone={gmail.data.manualDeliveryHeld ? "warn" : "neutral"}>
+                {gmail.data.manualDeliveryHeld
+                  ? "Manual email unavailable"
+                  : "Manual email enabled"}
+              </Status>
             )}
             {gmail.isError ? (
               <Status tone="warn">Gmail status unavailable</Status>
@@ -275,23 +282,37 @@ export function NotificationDelivery({
                 const learner = data.students.find(
                   (student) => student.id === row.student_id,
                 )?.fullName;
+                const held =
+                  row.delivery_mode === "held" ||
+                  (row.delivery_mode === "automated" &&
+                    gmail.data?.deliveryHeld) ||
+                  (row.delivery_mode === "manual" &&
+                    gmail.data?.manualDeliveryHeld) ||
+                  (row.delivery_mode === "transactional" &&
+                    gmail.data?.transactionalDeliveryHeld);
                 const label =
                   row.status === "sent"
                     ? "Accepted by Gmail"
-                    : row.status === "failed"
-                      ? row.last_error === "delivery_outcome_unverified"
-                        ? "Outcome unconfirmed"
-                        : "Retry pending"
-                      : row.status === "cancelled"
-                        ? "Skipped"
-                        : row.status === "sending"
-                          ? "Sending"
-                          : row.status === "draft"
-                            ? "Needs approval"
-                            : row.notification_batch_id &&
-                                Date.parse(row.send_at) > Date.now()
-                              ? "Collecting"
-                              : "Queued";
+                    : held &&
+                        ["queued", "approved", "draft", "failed"].includes(
+                          row.status,
+                        ) &&
+                        row.last_error !== "delivery_outcome_unverified"
+                      ? "Held"
+                      : row.status === "failed"
+                        ? row.last_error === "delivery_outcome_unverified"
+                          ? "Outcome unconfirmed"
+                          : "Failed · retry pending"
+                        : row.status === "cancelled"
+                          ? "Skipped"
+                          : row.status === "sending"
+                            ? "Sending"
+                            : row.status === "draft"
+                              ? "Needs approval"
+                              : row.notification_batch_id &&
+                                  Date.parse(row.send_at) > Date.now()
+                                ? "Collecting"
+                                : "Queued";
                 return (
                   <article key={row.id}>
                     <CalendarClock size={17} aria-hidden />

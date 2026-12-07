@@ -177,6 +177,13 @@ assert.equal(
   "0",
   "Existing queued and historical mail must not join Release F batches",
 );
+assert.equal(
+  query(
+    "select count(*) from public.outbox_messages where delivery_mode <> 'held'",
+  ),
+  "0",
+  "Existing outbox rows must begin on hold without changing historical fields",
+);
 assert.deepEqual(
   history(),
   files.map((f) => f.split("_")[0]),

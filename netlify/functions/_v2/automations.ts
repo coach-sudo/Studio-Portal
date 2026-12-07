@@ -141,6 +141,15 @@ export async function handleAutomationCommands(
       .single();
     if (result.error) throw AppError.forbidden(result.error);
     const message = result.data;
+    if (
+      ctx.input.command !== "cancel_message" &&
+      (message.delivery_mode === "held" || message.delivery_provider_started_at)
+    )
+      throw new AppError("REVIEW_REQUIRED", {
+        status: 409,
+        message:
+          "Review the source record and delivery history before composing another email.",
+      });
     if (message.version !== ctx.input.expectedVersion)
       throw new AppError("VERSION_CONFLICT", {
         status: 409,

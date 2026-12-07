@@ -348,6 +348,8 @@ export type GmailConnection = {
   availableHere: boolean;
   canReauthorize: boolean;
   deliveryHeld: boolean;
+  manualDeliveryHeld?: boolean;
+  transactionalDeliveryHeld?: boolean;
 };
 
 export type GmailCheck =

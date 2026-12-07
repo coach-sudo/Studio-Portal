@@ -10,9 +10,9 @@ import { presentOutboxMessage, type EmailStudio } from "./outbox-presentation";
 import { GmailRateLimited, googleAccessToken, sendGmail } from "./google";
 import { releaseMetadata } from "./release";
 import {
-  workerEnabled,
-  assertWorkerEnabled,
-  WorkerDisabledError,
+  emailDeliveryEnabled,
+  assertEmailDeliveryEnabled,
+  EmailDeliveryHeldError,
 } from "./worker-controls";
 import { portalOrigin } from "./portal-url";
 
@@ -129,7 +129,7 @@ const escapeRegex = (value: string) =>
 
 export async function dispatchNotificationBatches(db: SupabaseClient) {
   if (
-    !workerEnabled("automations") ||
+    !emailDeliveryEnabled("automated") ||
     (Netlify.env.get("E2E_EPHEMERAL") === "true" &&
       releaseMetadata().context !== "production")
   )
@@ -154,7 +154,7 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
       return reply.data === true;
     };
     try {
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled("automated");
       const [members, settings, preferences] = await Promise.all([
         db
           .from("outbox_messages")
@@ -317,7 +317,7 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
       const rendered = ready.length
         ? renderNotificationBatch(ready, studio, portalOrigin())
         : null;
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled("automated");
       const fence = await db.rpc("start_notification_batch", {
         p_batch: claim.id,
         p_lease: claim.lease_id,
@@ -330,7 +330,7 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
       if (fence.error) throw fence.error;
       if (!fence.data || !rendered) continue;
       started = true;
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled("automated");
       const receipt = await sendGmail(token, {
         recipient: claim.recipient,
         subject: rendered.subject,
@@ -341,7 +341,7 @@ export async function dispatchNotificationBatches(db: SupabaseClient) {
         throw new Error("Gmail acceptance could not be confirmed.");
       if (await settle("sent", receipt.id)) batchesSent++;
     } catch (error) {
-      if (error instanceof WorkerDisabledError && !started) {
+      if (error instanceof EmailDeliveryHeldError && !started) {
         await settle("release");
         break;
       }

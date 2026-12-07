@@ -14,13 +14,13 @@ import {
 import type { V2CommandContext } from "./types";
 import { handleTrainingCheckout } from "./training-checkout";
 import { trainingCheckout } from "../_shared/training-checkout";
-import { workerEnabled } from "../_shared/worker-controls";
+import { emailDeliveryEnabled } from "../_shared/worker-controls";
 import { insertOutboxMessage } from "../_shared/outbox-queue";
 
 function invoiceEmailHold(billing: ReturnType<typeof invoiceBilling>) {
   return (
     billing.deliveryError ??
-    (workerEnabled("automations")
+    (emailDeliveryEnabled("transactional")
       ? undefined
       : "Invoice email delivery is paused for this studio.")
   );
@@ -45,6 +45,7 @@ async function queueInvoiceEmail(
       status: "queued",
       send_at: new Date().toISOString(),
       event_key: "invoice.issued",
+      delivery_mode: "transactional",
       dedupe_key: `${key}:${recipient}`,
       recipient_intent: "invoice_issued",
       entity_snapshot: {
@@ -62,7 +63,7 @@ async function queueInvoiceEmail(
 function startInvoiceDelivery(ctx: V2CommandContext, ids: string[]) {
   if (ids.length && ctx.context?.waitUntil)
     ctx.context.waitUntil(
-      dispatchOutbox({ ids }).catch(() => {
+      dispatchOutbox({ ids, mode: "transactional" }).catch(() => {
         console.error(
           JSON.stringify({
             event: "invoice.dispatch_failed",

@@ -2901,6 +2901,7 @@ export type Database = {
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
+          delivery_mode: string
           delivery_provider_started_at: string | null
           entity_snapshot: Json
           event_key: string | null
@@ -2932,6 +2933,7 @@ export type Database = {
           correlation_id?: string | null
           created_at?: string
           dedupe_key?: string | null
+          delivery_mode?: string
           delivery_provider_started_at?: string | null
           entity_snapshot?: Json
           event_key?: string | null
@@ -2963,6 +2965,7 @@ export type Database = {
           correlation_id?: string | null
           created_at?: string
           dedupe_key?: string | null
+          delivery_mode?: string
           delivery_provider_started_at?: string | null
           entity_snapshot?: Json
           event_key?: string | null
@@ -5074,6 +5077,7 @@ export type Database = {
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
+          delivery_mode: string
           delivery_provider_started_at: string | null
           entity_snapshot: Json
           event_key: string | null
@@ -5109,6 +5113,47 @@ export type Database = {
           projection: Json
         }[]
       }
+      claim_intentional_email: {
+        Args: { p_ids?: string[]; p_limit: number; p_mode: string }
+        Returns: {
+          attempts: number
+          automation_rule_id: string | null
+          body: string
+          booking_id: string | null
+          campaign_id: string | null
+          channel: string
+          correlation_id: string | null
+          created_at: string
+          dedupe_key: string | null
+          delivery_mode: string
+          delivery_provider_started_at: string | null
+          entity_snapshot: Json
+          event_key: string | null
+          html_body: string | null
+          id: string
+          last_error: string | null
+          lesson_id: string | null
+          next_attempt_at: string | null
+          notification_batch_id: string | null
+          priority: number
+          recipient: string
+          recipient_intent: string | null
+          send_at: string
+          status: Database["public"]["Enums"]["delivery_status"]
+          student_id: string | null
+          studio_id: string
+          subject: string
+          suppression_reason: string | null
+          updated_at: string
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "outbox_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       claim_lesson_bulk_items: {
         Args: { p_job?: string; p_limit?: number }
         Returns: Json
@@ -5143,6 +5188,7 @@ export type Database = {
           correlation_id: string | null
           created_at: string
           dedupe_key: string | null
+          delivery_mode: string
           delivery_provider_started_at: string | null
           entity_snapshot: Json
           event_key: string | null

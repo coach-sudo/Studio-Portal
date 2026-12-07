@@ -4,6 +4,7 @@ import { evaluateLessonReadiness } from "../../../src/domain/lessonReadiness";
 import { evaluateAutomationRule } from "../../../src/domain/automationRules";
 import {
   recipientIntents,
+  resolveNotificationRecipients as resolveRecipientPolicy,
   type RecipientIntent,
 } from "../../../src/domain/notificationRecipients";
 import {
@@ -11,7 +12,10 @@ import {
   loadDeliveryFailureData,
 } from "./operational-data";
 import { mapAutomationRule } from "./automation-config";
-import { resolveEventRecipients } from "./notification-recipients";
+import {
+  notificationRecipientContext,
+  resolveEventRecipients,
+} from "./notification-recipients";
 import { resolveBookingGuestRecipients } from "../../../src/domain/bookingGuestRecipients";
 import { packageWarningKey } from "../../../src/domain/packageWarningKey";
 
@@ -41,6 +45,48 @@ export function messageIntent(
   if (/credentials|invite|account/.test(event)) return "account_access";
   return undefined;
 }
+export async function manualEmailRecipientAllowed(
+  client: SupabaseClient,
+  studioId: string,
+  studentId: string,
+  recipient: string,
+  intent?: RecipientIntent,
+) {
+  const db = client as SupabaseClient<Database>;
+  const student = await db
+    .from("students")
+    .select("email,is_minor")
+    .eq("studio_id", studioId)
+    .eq("id", studentId)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (student.error) throw student.error;
+  if (!student.data) return false;
+  if (intent) {
+    const context = await notificationRecipientContext(db, studentId);
+    return resolveRecipientPolicy(
+      context.student,
+      context.contacts,
+      intent,
+    ).recipients.some((entry) => entry.email.toLowerCase() === recipient);
+  }
+  const { email, is_minor: isMinor } = student.data;
+  if (!isMinor && email?.toLowerCase() === recipient) return true;
+  const contacts = await db
+    .from("linked_contacts")
+    .select("email,relationship_type,portal_enabled,can_receive_notifications")
+    .eq("studio_id", studioId)
+    .eq("student_id", studentId);
+  if (contacts.error) throw contacts.error;
+  return contacts.data.some(
+    (contact) =>
+      contact.email.toLowerCase() === recipient &&
+      contact.portal_enabled &&
+      contact.can_receive_notifications &&
+      (!isMinor || contact.relationship_type === "guardian"),
+  );
+}
+
 /** Fail closed on obsolete automated content; human-authored email remains a separate explicit action. */
 export async function checkOutboxEligibility(
   client: SupabaseClient,
@@ -48,6 +94,18 @@ export async function checkOutboxEligibility(
   now = Date.now(),
   options: { requireApproval?: boolean } = {},
 ): Promise<OutboxEligibility> {
+  if (message.event_key === "manual.email" && message.student_id) {
+    const intent = messageIntent(message);
+    return (await manualEmailRecipientAllowed(
+      client,
+      message.studio_id,
+      message.student_id,
+      message.recipient,
+      intent === "coach" ? undefined : intent,
+    ))
+      ? { allowed: true }
+      : { allowed: false, reason: "recipient_permission_changed" };
+  }
   if (message.event_key === "invoice.issued") {
     const snapshot = message.entity_snapshot as {
       invoiceId?: string;

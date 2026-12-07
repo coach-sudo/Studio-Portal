@@ -1,8 +1,8 @@
 import {
-  workerEnabled,
-  assertWorkerEnabled,
-  disabledWorkerResult,
-  WorkerDisabledError,
+  emailDeliveryEnabled,
+  assertEmailDeliveryEnabled,
+  EmailDeliveryHeldError,
+  type EmailDeliveryMode,
 } from "./worker-controls";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Tables } from "../../../src/types/database.generated";
@@ -14,30 +14,39 @@ import { presentOutboxMessage, type EmailStudio } from "./outbox-presentation";
 import { portalOrigin } from "./portal-url";
 
 export async function dispatchOutbox(
-  input: { ids?: string[]; batchSize?: number } = {},
+  input: { ids?: string[]; batchSize?: number; mode?: EmailDeliveryMode } = {},
 ) {
-  if (!workerEnabled("automations"))
+  const mode = input.mode ?? "automated";
+  if (!emailDeliveryEnabled(mode) || input.ids?.length === 0)
     return {
-      ...disabledWorkerResult("automations"),
+      status: "disabled" as const,
       processed: 0,
       sent: 0,
       suppressed: 0,
     };
   const client = serviceClient(),
     db = client as SupabaseClient<Database>;
-  const claimed = input.ids?.length
-    ? await db
-        .from("outbox_messages")
-        .update({ status: "sending", updated_at: new Date().toISOString() })
-        .in("id", input.ids)
-        .in("status", ["queued", "failed"])
-        .is("delivery_provider_started_at", null)
-        .is("notification_batch_id", null)
-        .lte("send_at", new Date().toISOString())
-        .select()
-    : await db.rpc("claim_booking_reminders", {
-        batch_size: input.batchSize ?? 20,
-      });
+  const claimed =
+    mode !== "automated"
+      ? await db.rpc("claim_intentional_email", {
+          p_mode: mode,
+          p_limit: input.batchSize ?? input.ids?.length ?? 5,
+          ...(input.ids ? { p_ids: input.ids } : {}),
+        })
+      : input.ids?.length
+        ? await db
+            .from("outbox_messages")
+            .update({ status: "sending", updated_at: new Date().toISOString() })
+            .in("id", input.ids)
+            .eq("delivery_mode", "automated")
+            .in("status", ["queued", "failed"])
+            .is("delivery_provider_started_at", null)
+            .is("notification_batch_id", null)
+            .lte("send_at", new Date().toISOString())
+            .select()
+        : await db.rpc("claim_booking_reminders", {
+            batch_size: input.batchSize ?? 20,
+          });
   if (claimed.error) throw claimed.error;
   const messages = (claimed.data ?? []) as Tables<"outbox_messages">[];
   let sent = 0,
@@ -52,6 +61,7 @@ export async function dispatchOutbox(
         .update({ status: "queued" })
         .eq("id", message.id)
         .eq("status", "sending")
+        .is("delivery_provider_started_at", null)
         .eq("version", message.version)
         .eq("updated_at", message.updated_at);
       if (released.error) throw released.error;
@@ -59,10 +69,10 @@ export async function dispatchOutbox(
   };
   for (const [index, message] of messages.entries()) {
     let providerStarted = false;
-    if (!workerEnabled("automations")) {
+    if (!emailDeliveryEnabled(mode)) {
       await releaseUnstarted(messages.slice(index));
       return {
-        ...disabledWorkerResult("automations"),
+        status: "disabled" as const,
         processed: index,
         sent,
         suppressed,
@@ -75,7 +85,7 @@ export async function dispatchOutbox(
         Date.now(),
         { requireApproval: true },
       );
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled(mode);
       if (!eligibility.allowed) {
         if (eligibility.reason === "approval_required") {
           const restored = await db
@@ -110,7 +120,7 @@ export async function dispatchOutbox(
         if (restored.error) throw restored.error;
         continue;
       }
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled(mode);
       let token = tokens.get(message.studio_id);
       if (!token) {
         token = await googleAccessToken(undefined, {
@@ -132,7 +142,7 @@ export async function dispatchOutbox(
         Date.now(),
         { requireApproval: true },
       );
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled(mode);
       if (!final.allowed) {
         await suppressOutbox(client, current.data, final.reason);
         suppressed++;
@@ -184,7 +194,7 @@ export async function dispatchOutbox(
         origin,
         action,
       );
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled(mode);
       // Claim the provider boundary before sending. If the request or response
       // is lost, both worker paths fail closed instead of sending twice.
       const providerClaim = await client
@@ -200,7 +210,7 @@ export async function dispatchOutbox(
       if (providerClaim.error) throw providerClaim.error;
       if (!providerClaim.data) continue;
       providerStarted = true;
-      assertWorkerEnabled("automations");
+      assertEmailDeliveryEnabled(mode);
       const result = await sendGmail(token, {
         ...current.data,
         body: presented.text,
@@ -226,10 +236,10 @@ export async function dispatchOutbox(
       if (updated.error) throw updated.error;
       sent++;
     } catch (error) {
-      if (error instanceof WorkerDisabledError) {
+      if (error instanceof EmailDeliveryHeldError && !providerStarted) {
         await releaseUnstarted(messages.slice(index));
         return {
-          ...disabledWorkerResult("automations"),
+          status: "disabled" as const,
           processed: index,
           sent,
           suppressed,

@@ -157,3 +157,61 @@ describe("outbox remains the sole delivery boundary", () => {
     log.mockRestore();
   });
 });
+
+it("submits newly claimed manual email once while automated delivery remains paused", async () => {
+  const values: Record<string, string> = {
+    WORKER_AUTOMATIONS_ENABLED: "false",
+    EMAIL_MANUAL_DELIVERY_ENABLED: "true",
+    EMAIL_TRANSACTIONAL_DELIVERY_ENABLED: "false",
+    DEPLOY_URL: "https://synthetic-preview.netlify.app",
+  };
+  vi.stubGlobal("Netlify", { env: { get: (key: string) => values[key] } });
+  mocks.eligibility.mockResolvedValue({ allowed: true });
+  mocks.token.mockResolvedValue("synthetic");
+  mocks.send.mockResolvedValue({ id: "simulated-provider-receipt" });
+  const query = mocks.db.from();
+  const manual = {
+    id: "message",
+    studio_id: "studio",
+    version: 1,
+    updated_at: "2026-12-07",
+    status: "sending",
+    delivery_mode: "manual",
+    recipient: "coach@example.test",
+    subject: "Manual test",
+    body: "Synthetic only",
+  };
+  query.single
+    .mockResolvedValueOnce({ data: manual })
+    .mockResolvedValueOnce({ data: { name: "Fixture studio", settings: {} } });
+  mocks.db.rpc
+    .mockResolvedValueOnce({ data: [manual] })
+    .mockResolvedValueOnce({ data: [] });
+  expect(await dispatchOutbox()).toMatchObject({ status: "disabled", sent: 0 });
+  expect(await dispatchOutbox({ mode: "transactional" })).toMatchObject({
+    status: "disabled",
+    sent: 0,
+  });
+  expect(
+    await dispatchOutbox({ mode: "manual", ids: ["message"] }),
+  ).toMatchObject({ sent: 1 });
+  expect(await dispatchOutbox({ mode: "manual" })).toMatchObject({ sent: 0 });
+  expect(mocks.db.rpc.mock.calls).toEqual([
+    [
+      "claim_intentional_email",
+      { p_mode: "manual", p_limit: 1, p_ids: ["message"] },
+    ],
+    ["claim_intentional_email", { p_mode: "manual", p_limit: 5 }],
+  ]);
+  expect(mocks.send).toHaveBeenCalledOnce();
+  expect(query.insert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      succeeded: true,
+      provider: "gmail",
+      provider_reference: "simulated-provider-receipt",
+    }),
+  );
+  expect(query.update).toHaveBeenCalledWith(
+    expect.objectContaining({ status: "sent" }),
+  );
+});

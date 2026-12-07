@@ -2,7 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AppError } from "./http";
 import { calendarOAuthStudio } from "./calendar-oauth";
-import { workerEnabled } from "./worker-controls";
+import {
+  anyOutboxDeliveryEnabled,
+  emailDeliveryEnabled,
+} from "./worker-controls";
 
 export const gmailOAuthPath = "/api/v2/gmail/oauth/callback";
 export const gmailScope = "https://www.googleapis.com/auth/gmail.send";
@@ -93,7 +96,9 @@ export async function gmailConnection(
 ) {
   const config = gmailOAuthConfig();
   const grant = await gmailGrantStatus(db, studio, config?.clientId);
-  const deliveryHeld = !workerEnabled("automations");
+  const deliveryHeld = !emailDeliveryEnabled("automated");
+  const manualDeliveryHeld = !emailDeliveryEnabled("manual");
+  const transactionalDeliveryHeld = !emailDeliveryEnabled("transactional");
   const availableHere = config?.redirect.origin === origin;
   return {
     authorization: grant
@@ -106,8 +111,10 @@ export async function gmailConnection(
     account: grant?.account ?? config?.account ?? null,
     authorizedAt: grant?.authorizedAt ?? null,
     availableHere,
-    canReauthorize: availableHere && deliveryHeld,
+    canReauthorize: availableHere && !anyOutboxDeliveryEnabled(),
     deliveryHeld,
+    manualDeliveryHeld,
+    transactionalDeliveryHeld,
   };
 }
 
@@ -129,7 +136,7 @@ export async function beginGmailOAuth(
         "The Gmail OAuth callback must be configured for this deployment.",
     });
   if (studio !== (await calendarOAuthStudio(db))) throw AppError.forbidden();
-  if (workerEnabled("automations"))
+  if (anyOutboxDeliveryEnabled())
     throw new AppError("PROVIDER_UNAVAILABLE", {
       status: 409,
       message: "Pause email delivery before reconnecting Gmail.",
@@ -222,7 +229,7 @@ export async function completeGmailOAuth(request: Request, db: SupabaseClient) {
   )
     return finish("invalid");
   if (url.searchParams.has("error")) return finish("declined");
-  if (workerEnabled("automations")) return finish("delivery_active");
+  if (anyOutboxDeliveryEnabled()) return finish("delivery_active");
   const code = url.searchParams.get("code");
   if (!code || code.length > 4096) return finish("invalid");
   const signal = AbortSignal.timeout(6500);
@@ -270,7 +277,7 @@ export async function completeGmailOAuth(request: Request, db: SupabaseClient) {
       identity.email?.toLowerCase() !== config.account
     )
       return finish("account");
-    if (workerEnabled("automations")) return finish("delivery_active");
+    if (anyOutboxDeliveryEnabled()) return finish("delivery_active");
     const stored = await db.rpc("save_gmail_delivery_oauth", {
       p_studio: pending.studio_id,
       p_actor: pending.actor_id,

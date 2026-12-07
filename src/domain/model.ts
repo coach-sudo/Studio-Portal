@@ -616,6 +616,7 @@ export interface ActorProfile extends Versioned {
   };
 }
 export interface OutboxMessage extends Versioned {
+  deliveryMode?: string;
   approvedAt?: string;
   quotedAmountDueMinor?: number;
   bookingId?: UUID;

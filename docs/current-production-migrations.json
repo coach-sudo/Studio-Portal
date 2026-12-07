@@ -459,6 +459,12 @@
       "default": null
     },
     {
+      "table": "public.outbox_messages",
+      "name": "delivery_mode",
+      "type": "text",
+      "default": "'automated'::text"
+    },
+    {
       "table": "public.package_credit_entries",
       "name": "covered_student_id",
       "type": "uuid",

@@ -665,7 +665,9 @@ function Inbox({
     }
   };
 
+  const emailRequest = useRef<{ revision: string; key: string } | null>(null);
   const openEmail = (source?: StudioSnapshot["outbox"][number]) => {
+    emailRequest.current = null;
     const recipient = source?.recipient || selectedStudent?.email || "";
     setEmail({
       recipient,
@@ -725,16 +727,34 @@ function Inbox({
         );
         setUndoEmail({ id, until: Date.now() + 8_000 });
       } else {
+        const payload = {
+          ...email,
+          studentId: emailStudentId,
+          template: emailTemplate,
+        };
+        const revision = JSON.stringify(payload);
+        if (emailRequest.current?.revision !== revision)
+          emailRequest.current = { revision, key: crypto.randomUUID() };
         const response = await studioCommand("outbox", {
           command: "manual_send",
+          idempotencyKey: emailRequest.current.key,
           expectedVersion: 0,
-          payload: { ...email, studentId: emailStudentId },
+          payload,
           reason: `Manually sent ${emailTemplate.replaceAll("_", " ")} email`,
         });
-        setUndoEmail({
-          id: response.resource.id,
-          until: new Date(response.undoUntil).getTime(),
-        });
+        const until = new Date(response.undoUntil).getTime();
+        if (response.resource.status === "queued" && until > Date.now())
+          setUndoEmail({ id: response.resource.id, until });
+        if (response.replayed) {
+          setEmailOpen(false);
+          setNotice(
+            response.resource.status === "sent"
+              ? "Email accepted by Gmail."
+              : "This email already has a delivery record. See Recent email.",
+          );
+          await invalidateStudioDomains(queryClient, ["messaging"]);
+          return;
+        }
         await invalidateStudioDomains(queryClient, ["messaging"]);
       }
       setEmailOpen(false);
@@ -1105,9 +1125,7 @@ function Inbox({
                 <Mail />
                 <div>
                   <strong>{item.subject}</strong>
-                  <small>
-                    {item.recipient} · {item.status}
-                  </small>
+                  <small>{item.recipient}</small>
                 </div>
                 <Status
                   tone={
@@ -1118,18 +1136,24 @@ function Inbox({
                         : "neutral"
                   }
                 >
-                  {item.status}
+                  {item.deliveryMode === "held" &&
+                  ["queued", "approved", "draft", "failed"].includes(
+                    item.status,
+                  )
+                    ? "Held"
+                    : item.status}
                 </Status>
                 {item.eventKey === "campaign.email" ? (
                   <small>Campaign</small>
-                ) : (
+                ) : item.status === "sent" &&
+                  item.eventKey === "manual.email" ? (
                   <button
                     disabled={busy}
                     onClick={() => void resendEmail(item)}
                   >
                     Send again
                   </button>
-                )}
+                ) : null}
               </article>
             ))}
             {!history.length && (

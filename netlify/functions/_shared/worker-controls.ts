@@ -43,3 +43,41 @@ export function disabledWorkerResult(worker: ControlledWorker) {
 export function disabledWorkerResponse(worker: ControlledWorker) {
   return Response.json(disabledWorkerResult(worker));
 }
+
+export type EmailDeliveryMode = "manual" | "transactional" | "automated";
+
+export function emailEmergencyHold(): boolean {
+  const value = globalThis.Netlify?.env.get("EMAIL_DELIVERY_ENABLED");
+  return value !== undefined && value !== "true";
+}
+
+export function emailDeliveryEnabled(mode: EmailDeliveryMode): boolean {
+  if (emailEmergencyHold()) return false;
+  const key =
+    mode === "manual"
+      ? "EMAIL_MANUAL_DELIVERY_ENABLED"
+      : "EMAIL_TRANSACTIONAL_DELIVERY_ENABLED";
+  const configured =
+    mode === "automated" ? undefined : globalThis.Netlify?.env.get(key);
+  return configured === undefined
+    ? workerEnabled("automations")
+    : configured === "true";
+}
+
+export function anyOutboxDeliveryEnabled(): boolean {
+  return (
+    emailDeliveryEnabled("manual") ||
+    emailDeliveryEnabled("transactional") ||
+    emailDeliveryEnabled("automated")
+  );
+}
+
+export class EmailDeliveryHeldError extends Error {
+  constructor() {
+    super("Email delivery is paused.");
+  }
+}
+
+export function assertEmailDeliveryEnabled(mode: EmailDeliveryMode) {
+  if (!emailDeliveryEnabled(mode)) throw new EmailDeliveryHeldError();
+}

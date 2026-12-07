@@ -98,6 +98,7 @@ beforeEach(() => {
     update: f.update.mockImplementation(() => q),
     in: () => q,
     lte: () => q,
+    is: () => q,
     limit: () => q,
     single: async () => ({
       data: { id: "approved-coach-membership" },
@@ -371,7 +372,8 @@ it("all four groups can be explicitly enabled independently", async () => {
   f.rpc.mockImplementation((name: string) =>
     result(
       name === "claim_calendar_projections" ||
-        name === "claim_booking_reminders"
+        name === "claim_booking_reminders" ||
+        name === "claim_intentional_email"
         ? []
         : job,
     ),
@@ -395,7 +397,12 @@ it.each(["retry_failed", "manual_send", "resend", "approve"])(
       db,
       requireCoach: vi.fn(async () => "studio"),
     } as unknown as V2CommandContext;
-    expect((await handleMessagingCommands(ctx))?.status).toBe(200);
+    if (command === "manual_send" || command === "resend")
+      await expect(handleMessagingCommands(ctx)).rejects.toMatchObject({
+        status: 503,
+        message: "Manual email delivery is paused.",
+      });
+    else expect((await handleMessagingCommands(ctx))?.status).toBe(200);
     expect(ctx.requireCoach).toHaveBeenCalledOnce();
     expect(f.service).not.toHaveBeenCalled();
     expect(f.rpc).not.toHaveBeenCalled();
@@ -404,3 +411,87 @@ it.each(["retry_failed", "manual_send", "resend", "approve"])(
     await expect(handleMessagingCommands(ctx)).rejects.toThrow("FORBIDDEN");
   },
 );
+
+it("runs only intentional manual claims with automation and transactions held", async () => {
+  f.env.EMAIL_MANUAL_DELIVERY_ENABLED = "true";
+  f.rpc.mockImplementation(() => result([]));
+  expect((await outbox()).status).toBe(200);
+  expect(f.rpc.mock.calls).toEqual([
+    ["claim_intentional_email", { p_mode: "manual", p_limit: 5 }],
+  ]);
+  expect(f.from).not.toHaveBeenCalled();
+  expect(f.token).not.toHaveBeenCalled();
+  f.env.EMAIL_DELIVERY_ENABLED = "false";
+  f.rpc.mockClear();
+  expect((await outbox()).status).toBe(200);
+  expect(f.rpc).not.toHaveBeenCalled();
+});
+
+it("queues one authorized manual message and returns its record on replay", async () => {
+  f.env.EMAIL_MANUAL_DELIVERY_ENABLED = "true";
+  vi.useFakeTimers();
+  try {
+    const record = {
+      id: job,
+      studio_id: "studio",
+      status: "queued",
+      delivery_mode: "manual",
+      recipient: "coach@example.test",
+      subject: "Synthetic subject",
+      body: "Synthetic body",
+      recipient_intent: null,
+      student_id: null,
+      send_at: new Date(Date.now() + 8000).toISOString(),
+    };
+    const write = vi
+      .fn()
+      .mockResolvedValueOnce({ data: record })
+      .mockResolvedValueOnce({
+        error: { code: "23505", message: "outbox_messages_dedupe_idx" },
+      });
+    const q = {
+      select: () => q,
+      eq: () => q,
+      insert: vi.fn(() => q),
+      single: write,
+      maybeSingle: vi.fn().mockResolvedValue({ data: record }),
+    };
+    f.from.mockReturnValue(q);
+    const coach = vi.fn().mockResolvedValue("studio");
+    const waitUntil = vi.fn();
+    const audit = vi.fn().mockResolvedValue("audit-id");
+    const ctx = {
+      domain: "outbox",
+      input: {
+        command: "manual_send",
+        idempotencyKey: "manual-proof",
+        payload: {
+          recipient: record.recipient,
+          subject: record.subject,
+          body: record.body,
+        },
+      },
+      context: { waitUntil },
+      requireCoach: coach,
+      audit,
+      db,
+    } as unknown as V2CommandContext;
+    expect((await handleMessagingCommands(ctx))?.status).toBe(201);
+    expect(await (await handleMessagingCommands(ctx))?.json()).toMatchObject({
+      resource: { id: job },
+      replayed: true,
+    });
+    expect(q.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event_key: "manual.email",
+        delivery_mode: "manual",
+        dedupe_key: "manual:manual-proof",
+      }),
+    );
+    expect(waitUntil).toHaveBeenCalledOnce();
+    expect(audit).toHaveBeenCalledOnce();
+    expect(f.send).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
