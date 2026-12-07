@@ -8,7 +8,17 @@ export default async (request: Request, context: Context) => {
     request,
     context,
     async (telemetry) => {
-      await runProviderIntake(telemetry);
+      const result = await runProviderIntake(telemetry);
+      if ("calendarImported" in result) {
+        const { calendarImported, calendarReview, gmailImported, gmailReview } =
+          result;
+        telemetry.outcome("intake_completed", {
+          calendarImported,
+          calendarReview,
+          gmailImported,
+          gmailReview,
+        });
+      }
     },
   );
 };

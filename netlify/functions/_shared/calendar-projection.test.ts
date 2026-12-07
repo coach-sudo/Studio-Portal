@@ -13,8 +13,8 @@ const lesson = {
   meeting_provider: "in_person",
 };
 function client(current = true) {
-  const rpc = vi.fn(async (name: string) => ({
-    data: name === "calendar_claim_current" ? current : true,
+  const rpc = vi.fn(async (name: string, ...args: unknown[]) => ({
+    data: name === "calendar_claim_current" ? current : Boolean(args[0]),
     error: null,
   }));
   const db = {
@@ -167,4 +167,111 @@ describe("calendar occurrence synchronization recovery", () => {
       }),
     );
   });
+});
+
+it("retries a transient fenced checkpoint without repeating the provider write", async () => {
+  const event = { id: lessonCalendarId(lesson.id), etag: "etag" };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json(event));
+  vi.stubGlobal("fetch", fetch);
+  const { db, rpc } = client();
+  let completion = 0;
+  vi.mocked(db.rpc).mockImplementation(
+    (name) =>
+      Promise.resolve(
+        name === "finish_calendar_projection" && completion++ === 0
+          ? { data: null, error: { code: "PT503", message: "private" } }
+          : { data: true, error: null },
+      ) as unknown as ReturnType<typeof db.rpc>,
+  );
+  expect(
+    await projectCalendarItem(db, item(), async () => "token", "primary"),
+  ).toBe(true);
+  const receipts = rpc.mock.calls.filter(
+    ([name]) => name === "finish_calendar_projection",
+  );
+  expect(receipts).toHaveLength(2);
+  expect(receipts[0]).toEqual(receipts[1]);
+  expect(receipts[1]).toEqual([
+    "finish_calendar_projection",
+    expect.objectContaining({
+      p_failed: false,
+      p_result: expect.objectContaining(event),
+    }),
+  ]);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("reconciles an already-applied projection under a fresh lease without sending an update", async () => {
+  const event = {
+    id: "instance",
+    etag: "provider-write",
+    summary: lesson.topic,
+    start: { dateTime: "2099-01-01T13:00:00+01:00" },
+    end: { dateTime: "2099-01-01T14:00:00+01:00" },
+    description: "Managed by Studio",
+    attendees: [{ email: "Affected@example.test", responseStatus: "accepted" }],
+  };
+  const fetch = vi.fn().mockImplementation(async () => Response.json(event));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("Netlify", { env: { get: () => "true" } });
+  const { db, rpc } = client();
+  const claimed = item("scheduled", "instance");
+  expect(
+    await projectCalendarItem(
+      db,
+      {
+        ...claimed,
+        projection: { ...claimed.projection, external_version: "before-write" },
+      },
+      async () => "token",
+      "primary",
+    ),
+  ).toBe(true);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0][1]).not.toHaveProperty("method");
+  expect(rpc).toHaveBeenLastCalledWith(
+    "finish_calendar_projection",
+    expect.objectContaining({
+      p_failed: false,
+      p_result: expect.objectContaining({ etag: "provider-write" }),
+    }),
+  );
+});
+
+it("keeps a differing external edit under review without overwriting its checkpoint version", async () => {
+  const event = {
+    id: "instance",
+    etag: "external-edit",
+    summary: "Updated externally",
+  };
+  const fetch = vi.fn().mockResolvedValue(Response.json(event));
+  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("Netlify", { env: { get: () => "true" } });
+  const { db, rpc } = client();
+  const claimed = item("scheduled", "instance");
+  expect(
+    await projectCalendarItem(
+      db,
+      {
+        ...claimed,
+        projection: { ...claimed.projection, external_version: "previous" },
+      },
+      async () => "token",
+      "primary",
+    ),
+  ).toBe(false);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(rpc).toHaveBeenLastCalledWith(
+    "finish_calendar_projection",
+    expect.objectContaining({
+      p_failed: true,
+      p_result: expect.objectContaining({
+        errorCode: "calendar_external_change_requires_review",
+      }),
+    }),
+  );
+  expect(rpc.mock.lastCall?.[1]).not.toHaveProperty("p_result.etag");
 });

@@ -119,12 +119,14 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
   if (staleError || studiosError) throw staleError || studiosError;
   const staleLessonIds = (staleLessons || []).map((lesson) => lesson.id);
   if (staleLessonIds.length)
-    await db
-      .from("recommendations")
-      .update({ status: "resolved", updated_at: now })
-      .eq("reason_code", "lesson_note_due_48h")
-      .eq("status", "open")
-      .in("entity_id", staleLessonIds);
+    await checkedQuery(
+      db
+        .from("recommendations")
+        .update({ status: "resolved", updated_at: now })
+        .eq("reason_code", "lesson_note_due_48h")
+        .eq("status", "open")
+        .in("entity_id", staleLessonIds),
+    );
   const studioSettings = new Map(
     (studios || []).map((studio) => [studio.id, studio]),
   );
@@ -143,10 +145,12 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
   for (const lesson of recentLessons || []) {
     assertWorkerEnabled("booking-maintenance");
     if (published.has(lesson.id)) {
-      await db
-        .from("recommendations")
-        .update({ status: "resolved", updated_at: now })
-        .eq("dedupe_key", `lesson:${lesson.id}:note-48h`);
+      await checkedQuery(
+        db
+          .from("recommendations")
+          .update({ status: "resolved", updated_at: now })
+          .eq("dedupe_key", `lesson:${lesson.id}:note-48h`),
+      );
       continue;
     }
     const dueAt = new Date(
@@ -247,7 +251,8 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
 
   assertWorkerEnabled("booking-maintenance");
   telemetry.stage("package_auto_renewals");
-  let packageAutoRenewals = 0;
+  let packageAutoRenewals = 0,
+    packageRenewalsNeedingReview = 0;
   const { data: dueRenewals, error: renewalClaimError } = await checkedQuery(
     db.rpc("claim_package_auto_renewals", { batch_size: 10 }),
   );
@@ -270,14 +275,18 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
       assertWorkerEnabled("booking-maintenance");
     }
     const stripeKey = Netlify.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey)
+    if (!stripeKey) {
+      await releaseUnstartedRenewals(0);
       throw new Error("Stripe is not configured for package renewal.");
+    }
     const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" });
     for (const [renewalIndex, renewal] of dueRenewals.entries()) {
       if (!workerEnabled("booking-maintenance")) {
         await releaseUnstartedRenewals(renewalIndex);
         assertWorkerEnabled("booking-maintenance");
       }
+      let providerStarted = false,
+        invoiceItemConfirmed = false;
       try {
         const { data: purchased, error: purchasedError } = await db
           .from("packages")
@@ -285,9 +294,11 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
           .eq("id", renewal.package_id)
           .eq("student_id", renewal.student_id)
           .single();
-        if (purchasedError || !purchased)
+        if (purchasedError) throw purchasedError;
+        if (!purchased)
           throw new Error("Package renewal pricing is unavailable.");
         const attemptKey = String(renewal.renewal_attempt_key || renewal.id);
+        providerStarted = true;
         await stripe.invoiceItems.create(
           {
             customer: renewal.stripe_customer_id,
@@ -304,6 +315,7 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
             idempotencyKey: `package-renewal:${renewal.id}:${attemptKey}:item`,
           },
         );
+        invoiceItemConfirmed = true;
         const invoice = await stripe.invoices.create(
           {
             customer: renewal.stripe_customer_id,
@@ -319,21 +331,45 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
             idempotencyKey: `package-renewal:${renewal.id}:${attemptKey}:invoice`,
           },
         );
-        await db
-          .from("package_subscriptions")
-          .update({ last_invoice_id: invoice.id, updated_at: now })
-          .eq("id", renewal.id);
-        packageAutoRenewals += 1;
+        const { count } = await checkedQuery(
+          db
+            .from("package_subscriptions")
+            .update(
+              { last_invoice_id: invoice.id, updated_at: now },
+              { count: "exact" },
+            )
+            .eq("id", renewal.id)
+            .eq("renewal_attempt_key", renewal.renewal_attempt_key)
+            .eq("renewal_in_flight", true),
+        );
+        if (count) packageAutoRenewals += 1;
       } catch (renewalError) {
-        await db
-          .from("package_subscriptions")
-          .update({
-            status: "past_due",
-            renewal_in_flight: false,
-            next_billing_at: new Date(Date.now() + 86400000).toISOString(),
-            updated_at: now,
-          })
-          .eq("id", renewal.id);
+        packageRenewalsNeedingReview++;
+        const safe = telemetry.failure(renewalError, "renewal_needs_review");
+        const firstRequestRejected =
+          !invoiceItemConfirmed &&
+          renewalError instanceof Stripe.errors.StripeInvalidRequestError &&
+          (renewalError.statusCode === 400 ||
+            renewalError.statusCode === 404) &&
+          renewalError.code === "resource_missing";
+        const requiresReconciliation = providerStarted && !firstRequestRejected;
+        // Stripe or a webhook may already be processing this attempt. Retain
+        // its claim for reconciliation instead of opening a second submission.
+        if (!requiresReconciliation) {
+          await checkedQuery(
+            db
+              .from("package_subscriptions")
+              .update({
+                status: "past_due",
+                renewal_in_flight: false,
+                next_billing_at: new Date(Date.now() + 86400000).toISOString(),
+                updated_at: now,
+              })
+              .eq("id", renewal.id)
+              .eq("renewal_claimed_at", renewal.renewal_claimed_at)
+              .eq("renewal_attempt_key", renewal.renewal_attempt_key),
+          );
+        }
         await checkedQuery(
           db.from("recommendations").upsert(
             {
@@ -343,9 +379,10 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
               entity_id: renewal.id,
               reason_code: "package_auto_renewal_failed",
               title: "Package auto-renewal needs attention",
-              explanation:
-                "Stripe could not start the balance-based package renewal.",
-              evidence: [String(renewalError)],
+              explanation: providerStarted
+                ? "Verify the existing Stripe attempt and invoice before taking another payment action."
+                : "The balance-based package renewal stopped before Stripe submission.",
+              evidence: [safe.message],
               urgency: 5,
               suggested_action: "review_package",
               requires_confirmation: false,
@@ -535,10 +572,35 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
   }
   assertWorkerEnabled("booking-maintenance");
   telemetry.stage("notification_retention");
-  const { count: prunedNotificationReceipts } = await db
-    .from("notification_receipts")
-    .delete({ count: "exact" })
-    .lt("read_at", new Date(Date.now() - 45 * 86_400_000).toISOString());
+  const { count: prunedNotificationReceipts } = await checkedQuery(
+    db
+      .from("notification_receipts")
+      .delete({ count: "exact" })
+      .lt("read_at", new Date(Date.now() - 45 * 86_400_000).toISOString()),
+  );
+  const bulkRecoveryPending = lessonBulk.filter((item) =>
+    ["transport_pending", "claim_failed"].includes(item.status),
+  ).length;
+  telemetry.outcome(
+    bulkRecoveryPending || lessonChanges.failed || packageRenewalsNeedingReview
+      ? "recovery_pending"
+      : "maintenance_completed",
+    {
+      expiredHolds: expired || 0,
+      extendedOccurrences: extended || 0,
+      pastDueReviews: delinquent?.length || 0,
+      noteReminders,
+      autoCreditsApplied: creditCoverage.applied,
+      bulkRecoveryPending,
+      lessonChangeEffectsCompleted:
+        lessonChanges.processed - lessonChanges.failed,
+      lessonChangeEffectsFailed: lessonChanges.failed,
+      packageGiftsDelivered,
+      packageRenewalInvoicesRecorded: packageAutoRenewals,
+      packageRenewalsNeedingReview,
+      prunedNotificationReceipts: prunedNotificationReceipts || 0,
+    },
+  );
   return Response.json({
     ok: true,
     expiredHolds: expired || 0,
@@ -557,15 +619,14 @@ export const runBookingMaintenance = async (telemetry: WorkerTelemetry) => {
             !["transport_pending", "claim_failed"].includes(item.status),
         ).length,
         failed: lessonBulk.filter((item) => item.status === "failed").length,
-        recoveryPending: lessonBulk.filter((item) =>
-          ["transport_pending", "claim_failed"].includes(item.status),
-        ).length,
+        recoveryPending: bulkRecoveryPending,
       },
       processed: lessonChanges.processed,
       failed: lessonChanges.failed,
     },
     packageGiftsDelivered,
     packageAutoRenewals,
+    packageRenewalsNeedingReview,
     packageReminders,
     prunedNotificationReceipts: prunedNotificationReceipts || 0,
   });

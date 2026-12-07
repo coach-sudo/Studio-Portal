@@ -1,3 +1,4 @@
+import { safeWorkerError, WorkerOperationError } from "./worker-telemetry";
 import { activeCalendarRoles } from "./calendar-roles";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -41,6 +42,7 @@ type Probe = NonNullable<HealthObservation["probe"]>;
 type CheckRun = {
   state: "completed" | "recent_or_running";
   health: StudioHealth;
+  evidenceFailures?: number;
 };
 
 export async function healthRpc<T>(
@@ -53,17 +55,18 @@ export async function healthRpc<T>(
     .rpc(name, args)
     .abortSignal(AbortSignal.timeout(milliseconds));
   if (error) {
-    const code = /^[0-9A-Z]{5,10}$/.test(error.code)
-      ? error.code
-      : "UNAVAILABLE";
     console.error(
       JSON.stringify({
         event: "studio_health.source_failed",
         operation: name,
-        code,
+        ...safeWorkerError(error),
       }),
     );
-    throw new Error("Studio health evidence is unavailable.");
+    throw new WorkerOperationError(
+      name,
+      "Studio health evidence is unavailable.",
+      error,
+    );
   }
   return data as T;
 }
@@ -466,5 +469,11 @@ export async function runStudioHealth(
     p_results: results,
   });
   if (!saved) throw new Error("Studio health check did not finish.");
-  return { state: "completed", health: await readStudioHealth(db, studio) };
+  return {
+    state: "completed",
+    health: await readStudioHealth(db, studio),
+    evidenceFailures:
+      evidence.filter((source) => source === undefined).length +
+      Number(gmail === undefined),
+  };
 }

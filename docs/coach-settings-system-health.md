@@ -4,6 +4,13 @@
 
 GitHub main, the production artifact and the production migration history were verified independently. Wave 4 is live at commit `1f3896a246f9fb025f503167f7c225483530a8de`, published on November 23, 2026 at 14:06 UTC as locked Netlify deploy `6b0447f3ccae34a4a05586d1`. Production migration history contains all 97 versions at that Git commit, including Finance Reporting `20261123010757` and Finance Attention `20261123010758`. The redesign uses that commit and the layout and accessibility conventions in [the portal design handbook](product-redesign.md) and [Wave 4](unified-finance-wave-4.md).
 
+## Operational follow-up
+
+- **MAIL-01 is published and verified.** The locked production deployment at commit `c14c6d7d2d97a9dbc7757358b2cf45d963af26f0` restored manual coach email while automation and transactional outbox delivery remained held. The authorized test produced one Gmail receipt and one inbox copy. All 53 historical messages remained held with no added delivery attempts through the next outbox cycle. [Production release](https://app.netlify.com/projects/studio-portal/deploys/6b16dca5301bd2a267cef7ea)
+- **OPS-01A reconciliation is recorded.** A release maintenance hook caused the December 6 PostgREST 503 cluster. The affected workers resumed after the hook was removed. Available records support reconciliation of the missed work and identify where per-run evidence is unavailable. [Incident reconciliation](ops-01a-december-6-reconciliation.md)
+- **OPS-01B and OPS-01C are prepared for review.** Use Netlify function logs to correlate invocation IDs with durable background job IDs, stages, elapsed time, classified errors, and recorded outcomes. A dispatch receipt shows acceptance. Check the downstream receipt, provider reference, or monitor observations to establish the outcome. Follow the release procedure for compatibility, rollback, and natural worker-cycle evidence. [Release safety](release-safety.md)
+- **Automated delivery requires a separate release decision.** Keep the 53 historical messages held pending individual dispositions and recheck current timing, recipients and duplicate risk before regeneration. The restoration plan lists categories, policy decisions, and an isolated and production acceptance sequence. [MAIL-01B restoration plan](mail-01b-restoration.md)
+
 ## Settings areas
 
 | Area                            | Coach capabilities                                                                                                                                                                                                |
@@ -41,6 +48,12 @@ Check now is coach-only and scoped to the selected studio. A shared 45-second da
 Recovery revalidates studio ownership and coach membership, locks the issue and source, and audits the queue result atomically. Cooldowns cap one retry per issue and ten per studio per 15 minutes. Pending and running states retain the issue. The display distinguishes confirmed recovery from disappearance from the observation window. The Dashboard selects at most three fresh serious warnings and one per service and links to the same issue. Finance Attention retains its separate state.
 
 Copy diagnostics includes the stable issue ID, allowlisted source and recovery references, error category, evidence times, release identity and concrete next step. It excludes tokens, raw provider payloads, email content, recipient addresses and student financial details.
+
+## Interrupted package renewals
+
+When booking maintenance records `renewal_needs_review`, open the matching package recommendation and identify the subscription, renewal attempt key and claim time from the restricted application records. Check Stripe for the matching invoice item, invoice and payment, then compare the signed webhook receipt and local settlement. A connection failure or missing local invoice checkpoint can leave the existing attempt in flight. A definite missing-resource rejection on the first invoice-item request puts the subscription in `past_due` for review.
+
+Keep an unresolved attempt claimed until its provider outcome is known. Reconcile a confirmed existing invoice through the approved operator process. If Stripe evidence establishes that the attempt created no provider effects, obtain approval for a scoped restoration of the matching subscription and claim. Preserve the attempt identity and existing idempotency keys, check the subscription was still eligible at restoration, and verify one invoice and one settlement at most through the next eligible natural cycle. There is no unattended replay for an ambiguous package renewal.
 
 ## Verification
 

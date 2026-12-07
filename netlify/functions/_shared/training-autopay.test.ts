@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { autopay, trainingSandbox, trainingStripe } from "./training-autopay";
+import type Stripe from "stripe";
+import {
+  autopay,
+  runLessonAutopay,
+  trainingSandbox,
+  trainingStripe,
+} from "./training-autopay";
 
 vi.mock("./release", () => ({
   releaseMetadata: () => ({
@@ -140,4 +146,53 @@ it("returns the existing setup action when enrollment is already pending", async
     status: 409,
     message: "Continue or cancel the pending automatic payment setup first.",
   });
+});
+
+it("recovers an interrupted payment by retrieving the reserved intent without charging again", async () => {
+  const attempt = {
+    id: "attempt",
+    intent: "pi_reserved",
+    currency: "usd",
+    amountMinor: 100,
+    customer: "customer",
+    method: "method",
+    submitted: true,
+    eligible: true,
+  };
+  const intent = {
+    id: attempt.intent,
+    livemode: false,
+    metadata: { training_autopay_attempt: attempt.id },
+    status: "succeeded",
+    amount: 100,
+    amount_received: 100,
+    currency: "usd",
+    customer: "customer",
+    payment_method: "method",
+  };
+  const paymentIntents = {
+    retrieve: vi.fn().mockResolvedValue(intent),
+    create: vi.fn(),
+    confirm: vi.fn(),
+  };
+  rpc
+    .mockReset()
+    .mockResolvedValueOnce({ data: {} })
+    .mockResolvedValueOnce({ data: attempt })
+    .mockResolvedValueOnce({ data: { status: "succeeded" } })
+    .mockResolvedValueOnce({ data: null });
+  expect(
+    await runLessonAutopay({ paymentIntents } as unknown as Stripe),
+  ).toEqual({
+    processed: 1,
+    succeeded: 1,
+    failed: 0,
+    skipped: 0,
+    pending: 0,
+  });
+  expect(paymentIntents.retrieve).toHaveBeenCalledExactlyOnceWith(
+    "pi_reserved",
+  );
+  expect(paymentIntents.create).not.toHaveBeenCalled();
+  expect(paymentIntents.confirm).not.toHaveBeenCalled();
 });

@@ -7,7 +7,11 @@ import {
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import { serviceClient } from "./supabase";
-import { workerTelemetry, type WorkerTelemetry } from "./worker-telemetry";
+import {
+  safeWorkerError,
+  workerTelemetry,
+  type WorkerTelemetry,
+} from "./worker-telemetry";
 
 export type ScheduledWorker = "provider-intake" | "booking-maintenance";
 function signature(body: string) {
@@ -26,7 +30,7 @@ export async function dispatchScheduledWorker(
   if (!workerEnabled(worker)) return disabledWorkerResponse(worker);
   const telemetry = workerTelemetry(worker, context.requestId);
   try {
-    telemetry.stage("dispatch");
+    telemetry.stage("enqueue");
     if (
       !/^[a-z0-9-]+$/.test(context.site.name || "") ||
       !/^[a-f0-9]{24}$/.test(context.deploy.id)
@@ -38,9 +42,11 @@ export async function dispatchScheduledWorker(
       .abortSignal(AbortSignal.timeout(5000));
     if (job.error) throw job.error;
     if (!job.data) {
-      telemetry.success();
+      telemetry.success("already_running");
       return Response.json({ ok: true, status: "already_running" });
     }
+    telemetry.correlate(job.data);
+    telemetry.stage("dispatch");
     assertWorkerEnabled(worker);
     const body = JSON.stringify({
       worker,
@@ -65,7 +71,7 @@ export async function dispatchScheduledWorker(
       throw new Error(
         "PROVIDER_UNAVAILABLE: Background dispatch was not accepted.",
       );
-    telemetry.success();
+    telemetry.success("accepted");
     return Response.json(
       { ok: true, status: "accepted", jobId: job.data },
       { status: 202 },
@@ -87,6 +93,7 @@ export async function runScheduledWorker(
 ) {
   const telemetry = workerTelemetry(worker, context.requestId);
   let token: string | undefined, jobId: string | undefined;
+  let workCompleted = false;
   try {
     telemetry.stage("authorization");
     const body = await request.text(),
@@ -106,7 +113,8 @@ export async function runScheduledWorker(
     )
       throw new Error("Worker authorization failed.");
     if (!workerEnabled(worker)) return disabledWorkerResponse(worker);
-    jobId = input.jobId;
+    jobId = input.jobId as string;
+    telemetry.correlate(jobId);
     telemetry.stage("claim");
     const db = serviceClient();
     const claim = await db.rpc("claim_scheduled_worker", {
@@ -115,19 +123,22 @@ export async function runScheduledWorker(
     });
     if (claim.error) throw claim.error;
     if (!claim.data) {
-      telemetry.success();
+      telemetry.success("claim_unavailable");
       return;
     }
     token = claim.data;
     assertWorkerEnabled(worker);
     await process(telemetry);
-    assertWorkerEnabled(worker);
+    workCompleted = true;
     telemetry.stage("completion");
-    const finish = await db.rpc("finish_scheduled_worker", {
-      p_worker: worker,
-      p_job: jobId,
-      p_token: token,
-    });
+    const receipt = { p_worker: worker, p_job: jobId, p_token: token };
+    let finish = await db.rpc("finish_scheduled_worker", receipt);
+    if (finish.error && safeWorkerError(finish.error).retryable) {
+      // Retain the same lease and checkpoint the completed work. A failed write
+      // must not convert completed effects into an immediate work retry.
+      telemetry.failure(finish.error, "checkpoint_retry");
+      finish = await db.rpc("finish_scheduled_worker", receipt);
+    }
     if (finish.error) throw finish.error;
     if (!finish.data) throw new Error("Worker completion claim expired.");
     telemetry.success();
@@ -135,20 +146,28 @@ export async function runScheduledWorker(
     const disabled = error instanceof WorkerDisabledError;
     const safe = disabled
       ? { category: "configuration", message: "Worker execution is disabled." }
-      : telemetry.failure(error);
-    if (token) {
+      : telemetry.failure(
+          error,
+          workCompleted ? "checkpoint_pending" : "failed",
+        );
+    if (token && !workCompleted) {
       try {
+        telemetry.stage("failure_receipt");
         const db = serviceClient();
         const finish = await db.rpc("finish_scheduled_worker", {
           p_worker: worker,
           p_job: jobId,
           p_token: token,
-          p_error: safe.category,
+          p_error: safe.category === "transport" ? "provider" : safe.category,
         });
-        if (finish.error || !finish.data)
-          telemetry.failure(new Error("Worker receipt unavailable."));
-      } catch {
-        telemetry.failure(new Error("Worker receipt unavailable."));
+        if (finish.error) telemetry.failure(finish.error, "checkpoint_pending");
+        else if (!finish.data)
+          telemetry.failure(
+            new Error("Worker receipt unavailable."),
+            "checkpoint_unconfirmed",
+          );
+      } catch (receiptError) {
+        telemetry.failure(receiptError, "checkpoint_pending");
       }
     }
     if (disabled) return disabledWorkerResponse(worker);
