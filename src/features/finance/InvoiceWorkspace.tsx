@@ -158,7 +158,7 @@ export function InvoiceWorkspace({
     not_sent: "Email not sent yet",
     queued: "Email queued",
     sending: "Email sending",
-    sent: "Email sent",
+    sent: "Accepted by Gmail",
     failed: "Email delivery failed",
     suppressed: "Email stopped; review invoice or payer settings",
     cancelled: "Email cancelled",
@@ -232,6 +232,7 @@ export function InvoiceWorkspace({
     if (!selected || busy) return;
     setBusy(true);
     setNotice("");
+    let sendNotice = "Invoice approved and queued for sending.";
     try {
       if (isDemo) {
         if (action === "checkout")
@@ -479,15 +480,14 @@ export function InvoiceWorkspace({
           setReview(result.resource);
           return;
         }
+        if (action === "send" && result.resource.status === "already_approved")
+          sendNotice =
+            "Email already approved for this invoice version. Check its delivery status.";
         await refresh();
       }
       setPayment("");
       setReview(undefined);
-      setNotice(
-        action === "send"
-          ? "Invoice approved and queued for sending."
-          : "Invoice updated.",
-      );
+      setNotice(action === "send" ? sendNotice : "Invoice updated.");
     } catch (error) {
       setNotice(
         error instanceof Error
@@ -944,8 +944,15 @@ export function InvoiceWorkspace({
           />
           {!isDemo && selected.delivery && (
             <p role="status" className="portal-notice">
-              {deliveryLabels[selected.delivery.status]}
-              {selected.delivery.error ? `. ${selected.delivery.error}` : ""}
+              {selected.delivery.error === "delivery_outcome_unverified"
+                ? readOnly
+                  ? "Email delivery could not be confirmed."
+                  : "Gmail acceptance is uncertain. Check Gmail Sent before sending another email."
+                : deliveryLabels[selected.delivery.status]}
+              {selected.delivery.error &&
+              selected.delivery.error !== "delivery_outcome_unverified"
+                ? `. ${selected.delivery.error}`
+                : ""}
             </p>
           )}
           {readOnly && invoiceDue(selected) > 0 && payer.data === false && (

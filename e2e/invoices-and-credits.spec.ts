@@ -125,6 +125,55 @@ test.describe("Unified invoice acceptance", () => {
         },
       );
       expect(deniedWrite.status()).toBe(403);
+      if (
+        process.env.E2E_EPHEMERAL === "true" &&
+        new URL(coach.page.url()).origin === "http://127.0.0.1:8888"
+      ) {
+        const fixtureDatabase = new URL(process.env.SUPABASE_URL!);
+        expect(fixtureDatabase.hostname).toBe("127.0.0.1");
+        const mailHistory = async () => {
+          const path = new URL("/rest/v1/outbox_messages", fixtureDatabase);
+          path.searchParams.set("select", "status");
+          path.searchParams.set(
+            "entity_snapshot->>invoiceId",
+            "eq." + invoiceId,
+          );
+          const token = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+          const result = await coach.context.request.get(path.toString(), {
+            headers: { apikey: token, Authorization: "Bearer " + token },
+          });
+          expect(result.ok()).toBeTruthy();
+          return result.json();
+        };
+        expect(await mailHistory()).toHaveLength(0);
+        const review = coach.page.getByRole("dialog", {
+          name: "Review invoice email",
+        });
+        const openReview = coach.page.getByRole("button", {
+          name: "Review and send",
+          exact: true,
+        });
+        const approve = review.getByRole("button", {
+          name: "Approve and send",
+          exact: true,
+        });
+        await openReview.click();
+        await expect(review.getByRole("listitem")).toHaveText([
+          runtime.accounts!.guardian.email,
+        ]);
+        await approve.click();
+        await expect(review).toBeHidden();
+        await expect(
+          drawer.getByText("Invoice approved and queued for sending."),
+        ).toBeVisible();
+        await openReview.click();
+        await approve.click();
+        await expect(review).toBeHidden();
+        await expect(
+          drawer.getByText(/Email already approved for this invoice version/),
+        ).toBeVisible();
+        expect(await mailHistory()).toHaveLength(1);
+      }
       await student.page.setViewportSize({ width: 390, height: 844 });
       await expectNoHorizontalOverflow(student.page);
       await student.page.screenshot({
