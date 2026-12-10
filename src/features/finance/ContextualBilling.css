@@ -1,0 +1,46 @@
+.contextual-billing-filters,
+.contextual-billing-actions,
+.contextual-billing-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-inline-size: 0;
+}
+
+.contextual-billing-filters label {
+  display: grid;
+  gap: 0.25rem;
+  inline-size: min(100%, 15rem);
+  min-inline-size: 0;
+}
+
+.contextual-billing-filters select {
+  max-inline-size: 100%;
+}
+
+.contextual-billing-total {
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.contextual-billing-rows > article {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem 1rem;
+}
+
+.contextual-billing-rows > article > div,
+.contextual-billing-actions > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.contextual-billing-actions a {
+  display: inline-flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+}

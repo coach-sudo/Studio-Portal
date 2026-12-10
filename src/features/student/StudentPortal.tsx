@@ -660,9 +660,15 @@ function PortalWorkspace({
                     isDemo={isDemo}
                     household={
                       role === "guardian"
-                        ? contexts.filter((item) => item.canViewFinance)
+                        ? contexts
+                            .filter((item) => item.canViewFinance)
+                            .map((item) => ({
+                              ...item,
+                              canViewSchedule: item.canViewSchedule === true,
+                            }))
                         : undefined
                     }
+                    canViewSchedule={role !== "guardian" || guardianSchedule}
                     canManageLessons={
                       role !== "guardian" ||
                       (guardianSchedule && guardianManageLessons)

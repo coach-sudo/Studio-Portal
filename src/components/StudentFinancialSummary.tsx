@@ -49,8 +49,11 @@ export function StudentFinancialSummary({
                 </strong>
               </div>
             )}
-            {!learnerView &&
-              summary.balances.map((balance) => (
+            {summary.balances
+              .filter(
+                (balance) => !learnerView || balance.dollarCreditMinor !== 0,
+              )
+              .map((balance) => (
                 <div key={`credit:${balance.currency}`}>
                   <small>Dollar account credit · {balance.currency}</small>
                   <strong>

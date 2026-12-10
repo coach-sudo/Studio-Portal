@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { loadFinancialOverview } from "../../data/studentWorkspace";
-import { CoachBillingSummary } from "../finance/CoachBillingSummary";
+import { HouseholdBillingBalances } from "../finance/HouseholdBillingBalances";
+import { HouseholdPaymentHistory } from "../finance/HouseholdPaymentHistory";
 import { ContactResponsibilities } from "./ContactResponsibilities";
 import { invoiceBilling } from "../../domain/invoiceBilling";
 import { formatMoney } from "../../domain/finance";
@@ -767,49 +768,61 @@ export function AdministrativeHousehold({
           history={history}
         />
       ) : tab === "billing" ? (
-        <Section title="Billing by learner" marked>
-          <div className="household-learners">
-            {household.members
-              .filter((member) => !member.removed)
-              .map((member) => {
-                const learner = data.students.find(
-                  (student) => student.id === member.student_id,
-                );
-                const payer = learner
-                  ? invoiceBilling(learner, data.linkedContacts)
-                  : undefined;
-                return (
-                  <article key={member.id} className="household-learner">
-                    <header>
-                      <h3>{member.full_name}</h3>
-                      {link(
-                        studentPath(member.student_id) + "/payments",
-                        `member-billing-${member.id}`,
-                        "Open learner billing",
-                      )}
-                    </header>
-                    <CoachBillingSummary
-                      data={data}
-                      studentId={member.student_id}
-                      isDemo={false}
-                      showPackages
-                    />
-                    {payer && (
-                      <p>
-                        Authorized payer ·{" "}
-                        {payer.issueError
-                          ? "Needs setup"
-                          : payer.recipient.name}
-                      </p>
-                    )}
-                  </article>
-                );
-              })}
-            {!household.members.some((member) => !member.removed) && (
-              <p>No active learners.</p>
-            )}
-          </div>
-        </Section>
+        <HouseholdBillingBalances
+          nameFilter
+          showLessonCredits
+          learners={household.members
+            .filter((member) => !member.removed)
+            .map((member) => ({
+              id: member.student_id,
+              name: member.full_name,
+            }))}
+          renderActions={(member) => {
+            const learner = data.students.find(
+              (student) => student.id === member.id,
+            );
+            const payer = learner
+              ? invoiceBilling(learner, data.linkedContacts)
+              : undefined;
+            return (
+              <>
+                {payer && (
+                  <small>
+                    Authorized payer ·{" "}
+                    {payer.issueError ? "Needs setup" : payer.recipient.name}
+                  </small>
+                )}
+                {link(
+                  studentPath(member.id) + "/payments",
+                  `member-billing-${member.id}`,
+                  "Open learner billing",
+                )}
+                {link(
+                  studentPath(member.id) + "/payments?prepareInvoice=1",
+                  `member-invoice-${member.id}`,
+                  "Prepare invoice",
+                )}
+              </>
+            );
+          }}
+          renderActivity={({ learners, currency }) => (
+            <HouseholdPaymentHistory
+              studioId={data.studioId}
+              timezone={data.settings.timezone}
+              learners={learners}
+              currency={currency}
+              renderReceipt={(entry) =>
+                link(
+                  studentPath(entry.student_id) +
+                    "/payments?payment=" +
+                    encodeURIComponent(entry.id),
+                  `household-payment-${entry.id}`,
+                  "Open entry",
+                )
+              }
+            />
+          )}
+        />
       ) : tab === "access" ? (
         <HouseholdAccessSection data={data} household={household} link={link} />
       ) : (

@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { CircleDollarSign } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -23,7 +23,7 @@ import {
   recentLessonDuration,
   sortPackageDefinitions,
 } from "../../domain/packageSelection";
-import { formatStudioDate } from "../../domain/presentation";
+import { formatStudioDate, studioDateKey } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
@@ -41,6 +41,7 @@ import { CoachBillingContact } from "../finance/CoachBillingContact";
 import { creditApplicationResultSchema } from "../../domain/creditCoverage";
 import { creditApplicationMessage } from "../../domain/creditCoveragePresentation";
 import { CoachBillingSummary } from "../finance/CoachBillingSummary";
+import { OpenInvoiceList } from "../finance/OpenInvoiceList";
 import { packageOffer } from "../../domain/packagePricing";
 import { reserveDemoCredits } from "../../domain/credits";
 
@@ -54,11 +55,13 @@ export function Payments({
   isDemo: boolean;
 }) {
   const fields = useId();
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const selectedPayment = params.get("payment");
   const selectedPackage = params.get("package") || undefined;
   const creditsDisclosure = useRef<HTMLDetailsElement>(null);
   const [openComposer, setOpenComposer] = useState(false);
+  const composeInvoice = openComposer || params.has("prepareInvoice");
   const [recording, setRecording] = useState(false);
   const [paymentLessonId, setPaymentLessonId] = useState("");
   const [lessonSearch, setLessonSearch] = useState("");
@@ -333,6 +336,18 @@ export function Payments({
           </button>
         </div>
       </Section>
+      <OpenInvoiceList
+        invoices={
+          invoices.error
+            ? undefined
+            : invoices.data?.filter(
+                (invoice) => invoice.student_id === student.id,
+              )
+        }
+        today={studioDateKey(new Date(), data.settings.timezone)}
+        invoiceLink={(invoice) => `?invoice=${encodeURIComponent(invoice.id)}`}
+        allLink="?section=invoices"
+      />
       <CoachBillingContact data={data} student={student} isDemo={isDemo} />
       <Section
         title="Active packages"
@@ -341,7 +356,7 @@ export function Payments({
             disabled={!availableDefinitions.length}
             onClick={() => setAssigning(true)}
           >
-            Assign package
+            Grant package credits
           </button>
         }
       >
@@ -446,6 +461,13 @@ export function Payments({
                     >
                       Open lesson
                     </Link>
+                    {lesson.invoiceId && (
+                      <Link
+                        to={`?invoice=${encodeURIComponent(lesson.invoiceId)}`}
+                      >
+                        Open invoice
+                      </Link>
+                    )}
                   </div>
                 </li>
               );
@@ -518,7 +540,14 @@ export function Payments({
                 <div>
                   <strong>{p.reason}</strong>
                   <small>
-                    {formatStudioDate(p.createdAt, data.settings.timezone)}
+                    {p.accountCredit
+                      ? "Account credit"
+                      : p.kind === "refund"
+                        ? "Refund"
+                        : p.kind === "adjustment"
+                          ? "Adjustment"
+                          : "Payment"}{" "}
+                    · {formatStudioDate(p.createdAt, data.settings.timezone)}
                   </small>
                   {p.externalReference?.startsWith("lesson-payment:") && (
                     <small>
@@ -549,8 +578,9 @@ export function Payments({
         className="disclosure-section"
         open={
           params.has("invoice") ||
+          params.get("section") === "invoices" ||
           params.has("billLesson") ||
-          openComposer ||
+          composeInvoice ||
           undefined
         }
       >
@@ -559,8 +589,18 @@ export function Payments({
           data={data}
           isDemo={isDemo}
           studentId={student.id}
-          openComposer={openComposer}
-          onComposerDismiss={() => setOpenComposer(false)}
+          openComposer={composeInvoice}
+          onComposerDismiss={() => {
+            setOpenComposer(false);
+            if (params.has("prepareInvoice"))
+              setParams(
+                (current) => {
+                  current.delete("prepareInvoice");
+                  return current;
+                },
+                { replace: true, state },
+              );
+          }}
         />
       </details>
       <details
@@ -698,8 +738,8 @@ export function Payments({
       </details>
       {assigning && (
         <Dialog
-          title="Assign package"
-          description="This grants the package’s complete lesson-credit balance to this student."
+          title="Grant package credits"
+          description={`Credits become available to ${student.preferredName || student.fullName} immediately. This action records no payment.`}
           onClose={() => setAssigning(false)}
         >
           <form className="workflow-form" onSubmit={assign}>
@@ -729,7 +769,7 @@ export function Payments({
                 Cancel
               </button>
               <button className="primary" disabled={assignBusy}>
-                {assignBusy ? "Assigning…" : "Assign credits"}
+                {assignBusy ? "Granting…" : "Grant credits"}
               </button>
             </div>
           </form>

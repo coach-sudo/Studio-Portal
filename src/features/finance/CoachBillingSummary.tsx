@@ -3,7 +3,7 @@ import { useStudentFinancialOverview } from "../../hooks/useStudentFinancialOver
 import { loadCreditCoverage } from "../../data/creditCoverage";
 import { useInvoices } from "../../data/invoices";
 import { creditTotals } from "../../domain/credits";
-import { formatMoney } from "../../domain/finance";
+import { formatMoney, studentBalanceMinor } from "../../domain/finance";
 import {
   invoiceDue,
   lessonInvoiceFor,
@@ -18,12 +18,10 @@ export function CoachBillingSummary({
   data,
   studentId,
   isDemo,
-  showPackages = false,
 }: {
   data: StudioSnapshot;
   studentId: string;
   isDemo: boolean;
-  showPackages?: boolean;
 }) {
   const identity = usePrivateIdentity();
   const overview = useStudentFinancialOverview(studentId, !isDemo);
@@ -68,28 +66,44 @@ export function CoachBillingSummary({
     verifiedLessons.reduce((sum, lesson) => sum + lesson.priceMinor!, 0) +
     knownInvoices.reduce((sum, invoice) => sum + invoiceDue(invoice), 0);
   const balances = isDemo
-    ? [{ currency, dueMinor: demoTotal }]
+    ? [
+        {
+          currency,
+          dueMinor: demoTotal,
+          dollarCreditMinor: studentBalanceMinor(
+            studentId,
+            data.payments,
+            currency,
+          ),
+        },
+      ]
     : overview.data?.balances;
 
   return (
-    <div
-      className={`coach-billing-metrics${showPackages ? " with-packages" : ""}`}
-      aria-label="Billing summary"
-    >
+    <div className="coach-billing-metrics" aria-label="Billing summary">
       <div>
         <small>Outstanding</small>
         <strong>
           {overview.isError
             ? "Unavailable"
-            : balances
-              ? balances
-                  .map((balance) =>
-                    formatMoney(balance.dueMinor, balance.currency),
-                  )
-                  .join(" · ") || formatMoney(0, currency)
-              : "Loading…"}
+            : overview.data?.reviewRequired
+              ? "Needs review"
+              : balances
+                ? balances
+                    .map((balance) =>
+                      formatMoney(balance.dueMinor, balance.currency),
+                    )
+                    .join(" · ") || formatMoney(0, currency)
+                : "Loading…"}
         </strong>
-        {overview.data?.reviewRequired && <small>Balance needs review</small>}
+        {overview.data?.reviewRequired && !!balances?.length && (
+          <small>
+            Recorded ·{" "}
+            {balances
+              .map((balance) => formatMoney(balance.dueMinor, balance.currency))
+              .join(" · ")}
+          </small>
+        )}
         {!!overview.data?.pendingPayments && <small>Payment processing</small>}
         {invoices.error ? (
           <small>Invoice status unavailable</small>
@@ -103,21 +117,37 @@ export function CoachBillingSummary({
         )}
       </div>
       <div>
-        <small>Available credits</small>
+        <small>Available lesson credits</small>
         <strong>
-          {coverage.isError ? "Unavailable" : (available ?? "Loading…")}
+          {coverage.isError
+            ? "Unavailable"
+            : coverage.data?.summary.needsReview
+              ? "Needs review"
+              : (available ?? "Loading…")}
         </strong>
+        {!!coverage.data?.summary.reserved && (
+          <small>{coverage.data.summary.reserved} reserved</small>
+        )}
+        {!!overview.data?.expiringPackages && (
+          <small>{overview.data.expiringPackages} expiring soon</small>
+        )}
       </div>
-      {showPackages && (
-        <div>
-          <small>Active packages</small>
-          <strong>
-            {overview.isError
-              ? "Unavailable"
-              : (overview.data?.activePackages ?? "Loading…")}
-          </strong>
-        </div>
-      )}
+      {!overview.isError &&
+        balances?.some(({ dollarCreditMinor }) => dollarCreditMinor !== 0) && (
+          <div>
+            <small>Account credit</small>
+            <strong>
+              {balances
+                .filter(({ dollarCreditMinor }) => dollarCreditMinor !== 0)
+                .map(({ dollarCreditMinor, currency }) =>
+                  dollarCreditMinor < 0
+                    ? "Needs review"
+                    : formatMoney(dollarCreditMinor, currency),
+                )
+                .join(" · ")}
+            </strong>
+          </div>
+        )}
     </div>
   );
 }

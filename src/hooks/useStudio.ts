@@ -275,6 +275,9 @@ export async function invalidateStudioDomains(
       ? [
           queryClient.invalidateQueries({ queryKey: [reportKey] }),
           queryClient.invalidateQueries({ queryKey: [attentionKey] }),
+          queryClient.invalidateQueries({
+            queryKey: ["household-payment-history"],
+          }),
         ]
       : []),
     queryClient.invalidateQueries({ queryKey: ["communication-activity"] }),
