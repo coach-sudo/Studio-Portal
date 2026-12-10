@@ -53,7 +53,7 @@ export function usePortalContexts(
       identity,
       studentId || null,
       page,
-      navigationScope,
+      ...(navigationScope === undefined ? [] : [navigationScope]),
     ],
     queryFn: ({ signal }) => loadPortalContexts(studentId, page, signal),
     enabled: enabled && !!identity,

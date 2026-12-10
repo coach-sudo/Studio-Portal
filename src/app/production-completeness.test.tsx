@@ -42,7 +42,7 @@ const routes = [
   [
     "44 student account",
     "/coach/students/student-maya/account",
-    /Access & visibility/i,
+    /^Student account$/i,
   ],
   ["45 portal home", "/portal", /Welcome back/i],
   ["46 portal notes", "/portal/notes", /^Published lesson notes$/i],
