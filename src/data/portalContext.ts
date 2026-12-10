@@ -65,6 +65,7 @@ export function usePortalContexts(
     refetchOnReconnect: "always",
     refetchInterval: 15_000,
   });
+  const hasSelection = Boolean(query.data?.selected);
   const accessFingerprint = JSON.stringify(query.data?.selected || null);
   useEffect(() => {
     if (!studentId || query.isFetching || (!query.isSuccess && !query.isError))
@@ -74,7 +75,7 @@ export function usePortalContexts(
     const learner = `${identity}:${studentId}`;
     const access = query.isError ? "denied" : accessFingerprint;
     if (
-      !query.data?.selected ||
+      !hasSelection ||
       (previous.current?.learner === learner &&
         previous.current.access !== access)
     ) {
@@ -92,7 +93,7 @@ export function usePortalContexts(
     query.isFetching,
     query.isSuccess,
     query.isError,
-    query.data?.selected?.id,
+    hasSelection,
     client,
   ]);
   return { ...query, identity };
