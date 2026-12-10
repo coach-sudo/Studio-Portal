@@ -199,6 +199,9 @@ export function StudentPortal({
           </button>
         </main>
       );
+    // Resolve and authorize the learner URL before starting workspace queries.
+    if (!requested && permitted)
+      return <PageSkeleton label="Checking student access…" />;
   }
 
   if (!selected || !permitted) {
