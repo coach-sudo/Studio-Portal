@@ -191,6 +191,10 @@ function AppRoutes() {
           <Route path="records/:kind/:recordId" element={<RecordRoute />} />
           <Route path="bookings" element={<BookingCenter />} />
           <Route
+            path="households/record/:householdId"
+            element={<HouseholdWorkspace />}
+          />
+          <Route
             path="households/:contactId?"
             element={<HouseholdWorkspace />}
           />

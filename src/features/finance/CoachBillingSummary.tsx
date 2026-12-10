@@ -18,10 +18,12 @@ export function CoachBillingSummary({
   data,
   studentId,
   isDemo,
+  showPackages = false,
 }: {
   data: StudioSnapshot;
   studentId: string;
   isDemo: boolean;
+  showPackages?: boolean;
 }) {
   const identity = usePrivateIdentity();
   const overview = useStudentFinancialOverview(studentId, !isDemo);
@@ -68,16 +70,12 @@ export function CoachBillingSummary({
   const balances = isDemo
     ? [{ currency, dueMinor: demoTotal }]
     : overview.data?.balances;
-  const overdueTotals = new Map<string, number>();
-  for (const invoice of overdue) {
-    overdueTotals.set(
-      invoice.currency,
-      (overdueTotals.get(invoice.currency) ?? 0) + invoiceDue(invoice),
-    );
-  }
 
   return (
-    <div className="coach-billing-metrics" aria-label="Billing summary">
+    <div
+      className={`coach-billing-metrics${showPackages ? " with-packages" : ""}`}
+      aria-label="Billing summary"
+    >
       <div>
         <small>Outstanding</small>
         <strong>
@@ -91,29 +89,17 @@ export function CoachBillingSummary({
                   .join(" · ") || formatMoney(0, currency)
               : "Loading…"}
         </strong>
-        {overview.data?.reviewRequired && (
-          <small>Known balance · Needs studio review</small>
-        )}
-        {!!overview.data?.pendingPayments && (
-          <small>A payment is processing.</small>
-        )}
-      </div>
-      <div>
-        <small>Overdue</small>
-        <strong>
-          {invoices.error
-            ? "Unavailable"
-            : invoices.isLoading
-              ? "Loading…"
-              : [...overdueTotals]
-                  .map(([code, amount]) => formatMoney(amount, code))
-                  .join(" · ") || formatMoney(0, currency)}
-        </strong>
-        {!invoices.error && !invoices.isLoading && (
-          <small>
-            {overdue.length} past-due{" "}
-            {overdue.length === 1 ? "invoice" : "invoices"}
-          </small>
+        {overview.data?.reviewRequired && <small>Balance needs review</small>}
+        {!!overview.data?.pendingPayments && <small>Payment processing</small>}
+        {invoices.error ? (
+          <small>Invoice status unavailable</small>
+        ) : (
+          overdue.length > 0 && (
+            <small>
+              {overdue.length} past-due{" "}
+              {overdue.length === 1 ? "invoice" : "invoices"}
+            </small>
+          )
         )}
       </div>
       <div>
@@ -121,8 +107,17 @@ export function CoachBillingSummary({
         <strong>
           {coverage.isError ? "Unavailable" : (available ?? "Loading…")}
         </strong>
-        <small>For eligible lessons</small>
       </div>
+      {showPackages && (
+        <div>
+          <small>Active packages</small>
+          <strong>
+            {overview.isError
+              ? "Unavailable"
+              : (overview.data?.activePackages ?? "Loading…")}
+          </strong>
+        </div>
+      )}
     </div>
   );
 }

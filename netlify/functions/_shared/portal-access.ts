@@ -80,6 +80,8 @@ export async function provisionPortalAccount(
     expectedRecipient?: string;
     contactVersion?: number;
     manualVerifiedInvite?: boolean;
+    newIdentityOnly?: boolean;
+    coachInvite?: boolean;
   },
 ) {
   const [{ data: student, error: studentError }, { data: studio }] =
@@ -184,8 +186,13 @@ export async function provisionPortalAccount(
   }
   if (!authUser) {
     const existingIdentity = await findAuthUserByEmail(db, email);
-    if (existingIdentity && options.manualVerifiedInvite)
-      throw new Error("REVIEW_REQUIRED: Link the existing account in the student workspace.");
+    if (
+      existingIdentity &&
+      (options.manualVerifiedInvite || options.newIdentityOnly)
+    )
+      throw new Error(
+        "REVIEW_REQUIRED: Link the existing account in the student workspace.",
+      );
     authUser = existingIdentity;
     linkedToStudent = Boolean(existingIdentity);
   }
@@ -195,6 +202,10 @@ export async function provisionPortalAccount(
       "EMAIL_ALREADY_IN_USE: This email already belongs to another studio account. Link or merge that account before sending a new invitation.",
     );
 
+  if (authUser && options.newIdentityOnly)
+    throw new Error(
+      "REVIEW_REQUIRED: This person already has a sign-in. Use secure recovery or link the verified contact in student setup.",
+    );
   const temporaryPassword = generateTemporaryPassword();
   const metadata = {
     portal_role: options.accountType,
@@ -204,7 +215,9 @@ export async function provisionPortalAccount(
     relationship_type: linkedContact?.relationship_type,
   };
   if (authUser && options.manualVerifiedInvite)
-    throw new Error("REVIEW_REQUIRED: Review existing portal access in the student workspace.");
+    throw new Error(
+      "REVIEW_REQUIRED: Review existing portal access in the student workspace.",
+    );
   if (authUser) {
     const { error } = await db.auth.admin.updateUserById(authUser.id, {
       email,
@@ -316,6 +329,9 @@ export async function provisionPortalAccount(
     };
 
   const loginUrl = portalActionUrl(portalOrigin(), "login");
+  const sendAt = options.coachInvite
+    ? new Date(Date.parse(queuedAt) + 8_000).toISOString()
+    : queuedAt;
   const studioName = studio?.name || "Coach'D";
   const relationshipLabel = linkedContact
     ? linkedContact.relationship_label ||
@@ -345,8 +361,14 @@ export async function provisionPortalAccount(
         "If you need help, contact the studio instead of forwarding this email.",
       ].join("\n"),
       status: "queued",
-      send_at: queuedAt,
-      event_key: "portal.credentials",
+      send_at: sendAt,
+      ...(options.coachInvite
+        ? {
+            delivery_mode: "manual",
+            next_attempt_at: sendAt,
+            event_key: "manual.portal_invite",
+          }
+        : { event_key: "portal.credentials" }),
       dedupe_key: `portal-credentials:${account.id}:${Date.now()}`,
       priority: 100,
     })
@@ -362,6 +384,7 @@ export async function provisionPortalAccount(
     outboxMessageId: outbox?.id,
     deliveryStatus: outbox?.status || "queued",
     queuedAt: outbox?.created_at || queuedAt,
+    sendAt,
     alreadyExisted: Boolean(currentAccount),
     student: updatedStudent,
   };

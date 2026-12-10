@@ -1,5 +1,6 @@
 import { AppError, json } from "../_shared/http";
 import { dispatchOutbox } from "../_shared/outbox-dispatch";
+import { portalOrigin } from "../_shared/portal-url";
 import { provisionPortalAccount } from "../_shared/portal-access";
 import { mapStudentChanges } from "../_shared/student-updates";
 import { serviceClient } from "../_shared/supabase";
@@ -25,101 +26,116 @@ export async function handleStudentsCommands(
     return json(created.data);
   }
 
-  if (domain === "students" && input.command === "invite" && input.entityId) {
+  if (
+    domain === "students" &&
+    input.command === "recover_portal_access" &&
+    input.entityId
+  ) {
     const studioId = await requireCoach();
-    const result = await provisionPortalAccount(serviceClient(), {
-      studioId,
-      studentId: input.entityId,
-      accountType:
-        input.payload.accountType === "guardian" ? "guardian" : "student",
-      resetExisting: input.payload.resetExisting !== false,
-      expectedRecipient: input.payload.expectedRecipient
-        ? String(input.payload.expectedRecipient)
-        : undefined,
-      contactVersion:
-        typeof input.payload.contactVersion === "number"
-          ? input.payload.contactVersion
-          : undefined,
-      expectedVersion: input.expectedVersion,
-      linkedContactId: String(input.payload.linkedContactId || "") || undefined,
-    });
-    const undoUntil = new Date(Date.now() + 8_000).toISOString();
-    if (result.outboxMessageId) {
-      const { error: deferError } = await serviceClient()
-        .from("outbox_messages")
-        .update({
-          send_at: undoUntil,
-          next_attempt_at: undoUntil,
-          event_key: "manual.portal_invite",
-        })
-        .eq("id", result.outboxMessageId)
-        .eq("status", "queued");
-      if (deferError) throw deferError;
-      context.waitUntil(
-        new Promise((resolve) => setTimeout(resolve, 8_250)).then(() =>
-          dispatchOutbox({ ids: [result.outboxMessageId!] }),
-        ),
-      );
+    const service = serviceClient();
+    const { data: student, error: studentError } = await service
+      .from("students")
+      .select("id,user_id,portal_enabled,version")
+      .eq("studio_id", studioId)
+      .eq("id", input.entityId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (studentError) throw studentError;
+    if (!student) throw new Error("FORBIDDEN");
+    if (student.version !== input.expectedVersion)
+      throw new Error("VERSION_CONFLICT: Reopen the current account.");
+    const contactId = input.payload.linkedContactId;
+    let userId = student.user_id;
+    if (contactId) {
+      const { data: contact, error } = await service
+        .from("linked_contacts")
+        .select("user_id,portal_enabled")
+        .eq("studio_id", studioId)
+        .eq("student_id", student.id)
+        .eq("id", contactId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!contact?.portal_enabled) throw new Error("FORBIDDEN");
+      userId = contact.user_id;
     }
+    if (!student.portal_enabled || !userId) throw new Error("FORBIDDEN");
+    const { data: identity, error: identityError } =
+      await service.auth.admin.getUserById(userId);
+    if (identityError) throw identityError;
+    if (!identity.user?.email || !identity.user.email_confirmed_at)
+      throw new Error("REVIEW_REQUIRED: A verified login email is required.");
+    if (identity.user.email !== input.payload.expectedLoginEmail)
+      throw new Error(
+        "VERSION_CONFLICT: The verified login email changed. Reopen the account to confirm it.",
+      );
+    const callback = new URL("/auth/callback", portalOrigin());
+    callback.searchParams.set("returnTo", "/portal");
+    callback.searchParams.set("action", "reset-password");
+    const { error: recoveryError } = await service.auth.resetPasswordForEmail(
+      identity.user.email,
+      { redirectTo: callback.toString() },
+    );
+    if (recoveryError) throw recoveryError;
     return json({
-      resource: result.student,
-      outboxMessageId: result.outboxMessageId,
-      undoUntil,
+      resource: student,
       recommendations: [],
       auditEventId: await audit(
         studioId,
         "student",
-        input.entityId,
-        "portal.invited",
+        student.id,
+        "portal.recovery_requested",
         null,
         {
-          accountType: result.accountType,
-          recipient: result.recipient,
-          username: result.username,
+          linkedContactId: contactId || null,
         },
       ),
-      queuedSideEffects: result.outboxMessageId
-        ? ["credential_email_after_undo_window", "outbox_worker_fallback"]
-        : [],
+      queuedSideEffects: [],
     });
   }
-
   if (
     domain === "students" &&
-    ["set_credentials", "send_login_instructions"].includes(input.command) &&
+    ["invite", "set_credentials", "send_login_instructions"].includes(
+      input.command,
+    ) &&
     input.entityId
   ) {
     const studioId = await requireCoach();
+    const invites = input.command === "invite";
     const result = await provisionPortalAccount(serviceClient(), {
       studioId,
       studentId: input.entityId,
       accountType:
         input.payload.accountType === "guardian" ? "guardian" : "student",
-      resetExisting: true,
+      resetExisting: !invites || input.payload.resetExisting !== false,
+      newIdentityOnly: invites && input.payload.newIdentityOnly === true,
+      expectedRecipient:
+        invites && input.payload.expectedRecipient
+          ? String(input.payload.expectedRecipient)
+          : undefined,
+      contactVersion:
+        invites && typeof input.payload.contactVersion === "number"
+          ? input.payload.contactVersion
+          : undefined,
       expectedVersion: input.expectedVersion,
       linkedContactId: String(input.payload.linkedContactId || "") || undefined,
+      coachInvite: true,
     });
-    const undoUntil = new Date(Date.now() + 8_000).toISOString();
-    if (result.outboxMessageId) {
-      const { error: deferError } = await serviceClient()
-        .from("outbox_messages")
-        .update({
-          send_at: undoUntil,
-          next_attempt_at: undoUntil,
-          event_key: "manual.portal_invite",
-        })
-        .eq("id", result.outboxMessageId)
-        .eq("status", "queued");
-      if (deferError) throw deferError;
+    const { outboxMessageId, sendAt: undoUntil } = result;
+    if (outboxMessageId && undoUntil) {
       context.waitUntil(
-        new Promise((resolve) => setTimeout(resolve, 8_250)).then(() =>
-          dispatchOutbox({ ids: [result.outboxMessageId!] }),
+        new Promise((resolve) =>
+          setTimeout(
+            resolve,
+            Math.max(0, Date.parse(undoUntil) - Date.now()) + 250,
+          ),
+        ).then(() =>
+          dispatchOutbox({ ids: [outboxMessageId], mode: "manual" }),
         ),
       );
     }
     return json({
       resource: result.student,
-      outboxMessageId: result.outboxMessageId,
+      outboxMessageId,
       undoUntil,
       recommendations: [],
       auditEventId: await audit(
@@ -152,6 +168,7 @@ export async function handleStudentsCommands(
       .select("*")
       .eq("id", input.entityId)
       .eq("studio_id", studioId)
+      .is("deleted_at", null)
       .single();
     if (!student) throw new Error("FORBIDDEN");
     const fullName = String(input.payload.fullName || "").trim();
@@ -210,7 +227,7 @@ export async function handleStudentsCommands(
         .maybeSingle();
       if (found.error || !found.data) throw new Error("FORBIDDEN");
       before = found.data;
-      if (billingSetup && before.version !== input.expectedVersion)
+      if (before.version !== input.expectedVersion)
         throw new Error(
           "VERSION_CONFLICT: Review the current household contact before saving.",
         );

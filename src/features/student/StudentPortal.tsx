@@ -91,6 +91,7 @@ export function StudentPortal({
 }: {
   role?: Extract<Role, "student" | "guardian">;
 }) {
+  const location = useLocation();
   const store = useStudioStore(),
     [params, setParams] = useSearchParams(),
     previous = useRef<string | undefined>(undefined),
@@ -98,12 +99,15 @@ export function StudentPortal({
     [contextPage, setContextPage] = useState(1);
   const demo = !isSupabaseConfigured && isDemoMode;
   const requested = params.get("student") || undefined;
+  const navigationScope =
+    location.pathname + ":" + (params.get("household") ?? "");
   const invalidRequest =
     !demo && !!requested && !z.uuid().safeParse(requested).success;
   const authorized = usePortalContexts(
     requested || previous.current,
     contextPage,
     !demo && !invalidRequest,
+    navigationScope,
   );
   const demoIdentity = scopeStudioSnapshot(
       store.snapshot,
@@ -145,9 +149,10 @@ export function StudentPortal({
       : requested
         ? access?.id === selected
         : contexts.some((s) => s.id === selected));
+  const validationKey = `${authorized.identity}:${selected}:${navigationScope}`;
   useEffect(() => {
     if (selected && permitted && !authorized.isFetching) {
-      validated.current = `${authorized.identity}:${selected}`;
+      validated.current = validationKey;
       previous.current = selected;
       if (!requested)
         setParams(
@@ -160,6 +165,9 @@ export function StudentPortal({
           },
           { replace: true },
         );
+    } else if (requested && authorized.isSuccess && !authorized.isFetching) {
+      previous.current = undefined;
+      validated.current = undefined;
     }
   }, [
     selected,
@@ -169,7 +177,8 @@ export function StudentPortal({
     contexts.length,
     setParams,
     authorized.isFetching,
-    authorized.identity,
+    authorized.isSuccess,
+    validationKey,
   ]);
   if (invalidRequest) return <RecordUnavailable fallback="/portal" />;
   if (!demo) {
@@ -177,8 +186,7 @@ export function StudentPortal({
       !authorized.identity ||
       authorized.isPending ||
       (authorized.isFetching &&
-        (!permitted ||
-          validated.current !== `${authorized.identity}:${selected}`));
+        (!permitted || validated.current !== validationKey));
 
     if (checkingAccess)
       return <PageSkeleton label="Checking student access…" />;
@@ -191,9 +199,23 @@ export function StudentPortal({
           </button>
         </main>
       );
+    // Resolve and authorize the learner URL before starting workspace queries.
+    if (!requested && permitted)
+      return <PageSkeleton label="Checking student access…" />;
   }
 
-  if (!selected || !permitted) return <RecordUnavailable fallback="/portal" />;
+  if (!selected || !permitted) {
+    const remaining = contexts[0]?.id;
+    return (
+      <RecordUnavailable
+        fallback={
+          remaining
+            ? `/portal?student=${encodeURIComponent(remaining)}`
+            : "/portal"
+        }
+      />
+    );
+  }
   return (
     <>
       <PortalWorkspace
@@ -471,7 +493,9 @@ function PortalWorkspace({
                 </select>
               </label>
             ) : (
-              <span>{studentDisplayName}’s workspace</span>
+              <span className="portal-current-learner">
+                {studentDisplayName}’s workspace
+              </span>
             ))
           }
         >

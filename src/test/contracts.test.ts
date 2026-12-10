@@ -122,7 +122,7 @@ describe("database contracts", () => {
     expect(portalAccess).not.toContain(
       "existingIdentity.user_metadata?.student_id",
     );
-    expect(studentWorkspace).toContain("Send new portal invite");
+    expect(studentWorkspace).toContain("Send secure recovery");
     expect(loginPage).toContain(
       "Sign in with your studio Google account or your portal password.",
     );
@@ -130,7 +130,7 @@ describe("database contracts", () => {
     expect(fs.readFileSync("src/app-system.css", "utf8")).toContain(
       ".primary-button { position: static; inset: auto; }",
     );
-    expect(studentWorkspace).toContain('onInvite("guardian", contact.id)');
+    expect(studentWorkspace).toContain("expectedLoginEmail: expectedEmail");
     expect(loginPage).toContain("/auth/callback?returnTo=");
     expect(authCallback).toContain("/api/v2/auth/claim-access");
     expect(authCallback).toContain("await supabase.auth.signOut()");

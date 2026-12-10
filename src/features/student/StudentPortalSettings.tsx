@@ -360,7 +360,7 @@ export function StudentSettings({
                   </label>
                 )}
                 <label>
-                  Email
+                  Contact email
                   <input
                     required
                     type="email"

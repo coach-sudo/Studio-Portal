@@ -5400,6 +5400,18 @@ export type Database = {
         Returns: undefined
       }
       cleanup_transient_studio_data: { Args: never; Returns: Json }
+      coach_household_impact: {
+        Args: { p_student: string; p_studio: string }
+        Returns: Json
+      }
+      coach_households: {
+        Args: { p_id?: string; p_studio: string; p_view: string }
+        Returns: Json
+      }
+      coach_manage_household: {
+        Args: { p_action: string; p_payload: Json; p_studio: string }
+        Returns: Json
+      }
       coach_outbox_action: {
         Args: {
           p_action: string

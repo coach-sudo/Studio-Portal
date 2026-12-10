@@ -1,11 +1,16 @@
+import {
+  householdRecordPath,
+  useCoachHouseholds,
+} from "../../data/coachHouseholds";
+import { ContactResponsibilities } from "./ContactResponsibilities";
+import { ImpactSummary } from "./AdministrativeHousehold";
 import { ContextPhoto } from "../../components/ContextPhoto";
-import { CoachBillingContact } from "../finance/CoachBillingContact";
-import { CoachBillingSummary } from "../finance/CoachBillingSummary";
+import { invoiceBilling } from "../../domain/invoiceBilling";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { loadHouseholdAccess } from "../../data/studioOperations";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { Mail, MessageSquare, UserRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import {
   Drawer,
@@ -36,50 +41,100 @@ import {
 
 function PortalInvite({
   accountType,
-  label,
   email,
-  username,
+  identity,
   busy,
   onInvite,
 }: {
   accountType: "student" | "guardian";
-  label: string;
   email?: string;
-  username?: string;
+  identity?: AccountState;
   busy: boolean;
   onInvite: (
     accountType: "student" | "guardian",
     linkedContactId?: string,
+    recover?: boolean,
+    expectedEmail?: string,
   ) => Promise<void>;
 }) {
+  const [confirm, setConfirm] = useState(false);
   return (
     <div className="credential-form">
-      <div>
-        <strong>{label}</strong>
-        <small>
-          {email || `Add a ${accountType} email in Student information first.`}{" "}
-          {username ? `Current username: ${username}. ` : ""}
-          Sending an invite generates the username and one-time password
-          automatically. The recipient creates a private password at first
-          sign-in.
-        </small>
-      </div>
+      {!identity && !email && (
+        <small>Add a contact email to invite this learner.</small>
+      )}
       <div className="form-actions">
         <button
           type="button"
-          className="primary"
-          disabled={busy || !email}
-          onClick={() => void onInvite(accountType)}
+          disabled={
+            busy ||
+            (identity
+              ? !identity.login_email || !identity.access_enabled
+              : !email)
+          }
+          onClick={() => setConfirm(true)}
         >
           {busy
             ? "Sending…"
-            : username
-              ? `Send new ${accountType} invite`
-              : `Send ${accountType} invite`}
+            : identity
+              ? "Send secure recovery"
+              : "Send student invite"}
         </button>
       </div>
+      {confirm && (
+        <Drawer
+          className="shb-account-drawer"
+          title={
+            identity ? "Confirm secure recovery" : "Confirm student invitation"
+          }
+          onClose={() => setConfirm(false)}
+        >
+          <div className="workflow-content">
+            <p>{identity?.login_email ?? email}</p>
+            <p>
+              {identity
+                ? "The account owner will receive a password reset link."
+                : "This address will receive a first-time sign-in invitation."}
+            </p>
+            <div className="form-actions">
+              <button type="button" onClick={() => setConfirm(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={() => {
+                  setConfirm(false);
+                  void onInvite(
+                    accountType,
+                    undefined,
+                    !!identity,
+                    identity?.login_email ?? email,
+                  );
+                }}
+              >
+                {identity ? "Send recovery link" : "Send invitation"}
+              </button>
+            </div>
+          </div>
+        </Drawer>
+      )}
     </div>
   );
+}
+
+type AccountState = Awaited<
+  ReturnType<typeof loadHouseholdAccess>
+>["items"][number];
+
+function useAccountStates(student: Student, isDemo: boolean) {
+  const identity = usePrivateIdentity();
+  return useQuery({
+    queryKey: ["household-access", identity, student.id],
+    queryFn: ({ signal }) => loadHouseholdAccess(student.id, signal),
+    enabled: !isDemo && !!identity,
+  });
 }
 
 const notificationLabels = {
@@ -95,32 +150,28 @@ const notificationLabels = {
 export function LinkedContacts({
   data,
   student,
-  busy,
-  onInvite,
   isDemo,
   onlyContactId,
 }: {
   data: Data;
   student: Student;
-  busy: boolean;
   isDemo: boolean;
   onlyContactId?: string;
-  onInvite: (
-    accountType: "student" | "guardian",
-    linkedContactId?: string,
-  ) => Promise<void>;
 }) {
+  const labelId = useId();
   const queryClient = useQueryClient();
-  const identity = usePrivateIdentity();
-  const accessStates = useQuery({
-    queryKey: ["household-access", identity, student.id],
-    queryFn: ({ signal }) => loadHouseholdAccess(student.id, signal),
-    enabled: !isDemo && !!identity,
-  });
+  const accessStates = useAccountStates(student, isDemo);
   const store = useStudioStore();
   const [editing, setEditing] = useState<Data["linkedContacts"][number]>();
   const [adding, setAdding] = useState(false);
   const [managing, setManaging] = useState(false);
+  const impact = useCoachHouseholds(
+    data.studioId,
+    "impact",
+    student.id,
+    !isDemo && !!editing,
+  );
+  const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
   const workspace = useWorkspaceNavigation();
   const restoreFocus = useWorkspaceReturnFocus();
@@ -131,7 +182,30 @@ export function LinkedContacts({
   );
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
     const values = new FormData(event.currentTarget);
+    const primaryPayer = values.get("isPrimaryPayer") === "on";
+    const portalEnabled = values.get("portalEnabled") === "on";
+    const canViewFinance = values.get("canViewFinance") === "on";
+    const payerChanged =
+      !!editing &&
+      (editing.isPrimaryPayer !== primaryPayer ||
+        (editing.isPrimaryPayer &&
+          (editing.portalEnabled !== portalEnabled ||
+            editing.canViewFinance !== canViewFinance)));
+    if (
+      !isDemo &&
+      payerChanged &&
+      (!impact.data ||
+        (impact.data.sharedPackages.length &&
+          values.get("confirmPayerImpact") !== "on"))
+    ) {
+      setNotice(
+        "Review shared-package eligibility before changing payer responsibility.",
+      );
+      return;
+    }
+    setSaving(true);
     const preferences = Object.fromEntries(
       Object.keys(notificationLabels).map((key) => [
         key,
@@ -150,15 +224,15 @@ export function LinkedContacts({
         canManageLessons: values.get("canManageLessons") === "on",
         canViewWork: values.get("canViewWork") === "on",
         canManageProfile: values.get("canManageProfile") === "on",
-        canViewFinance: values.get("canViewFinance") === "on",
+        canViewFinance,
         canReceiveNotifications: values.get("canReceiveNotifications") === "on",
-        isPrimaryPayer: values.get("isPrimaryPayer") === "on",
+        isPrimaryPayer: primaryPayer,
         isPrimarySchedulingContact:
           values.get("isPrimarySchedulingContact") === "on",
         receivesFinancialEscalations:
           values.get("receivesFinancialEscalations") === "on",
         notificationPreferences: preferences,
-        portalEnabled: values.get("portalEnabled") === "on",
+        portalEnabled,
       };
       if (isDemo)
         store.transact((draft) => {
@@ -209,7 +283,13 @@ export function LinkedContacts({
           reason: "Coach configured linked household access",
         });
       if (!isDemo)
-        await invalidateStudioDomains(queryClient, ["students", "households"]);
+        await invalidateStudioDomains(queryClient, [
+          "identity",
+          "students",
+          "households",
+          "messaging",
+          "finance",
+        ]);
       setAdding(false);
       setEditing(undefined);
       setNotice("Linked contact saved.");
@@ -219,6 +299,8 @@ export function LinkedContacts({
           ? reason.message
           : "Linked contact could not be saved.",
       );
+    } finally {
+      setSaving(false);
     }
   };
   const disable = async (contact: Data["linkedContacts"][number]) => {
@@ -245,7 +327,13 @@ export function LinkedContacts({
           payload: { contactId: contact.id },
           reason: "Coach removed linked household access",
         });
-        await invalidateStudioDomains(queryClient, ["students", "households"]);
+        await invalidateStudioDomains(queryClient, [
+          "identity",
+          "students",
+          "households",
+          "messaging",
+          "finance",
+        ]);
       }
       setNotice(
         "Linked contact access and optional notifications were disabled.",
@@ -279,9 +367,6 @@ export function LinkedContacts({
         )
       }
     >
-      <p className="section-intro">
-        Guardians and support people receive only the access you choose.
-      </p>
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
@@ -306,49 +391,50 @@ export function LinkedContacts({
                     to={`/coach/households/${contact.id}`}
                     state={workspace.returnState(relationshipId)}
                   >
-                    Connected relationship
+                    View relationship
                   </Link>
                 )}
                 <small>
                   {contact.relationshipLabel ||
-                    contact.relationshipType.replaceAll("_", " ")}{" "}
-                  · {contact.email}
-                  {contact.isPrimaryPayer ? " · Primary payer" : ""}
-                  {contact.isPrimarySchedulingContact
-                    ? " · Scheduling contact"
-                    : ""}
+                    contact.relationshipType.replaceAll("_", " ")}
                 </small>
+                <small>{contact.email}</small>
+                <ContactResponsibilities contact={contact} />
               </div>
               <div className="household-contact-status">
                 <Status tone={contact.portalEnabled ? "good" : "neutral"}>
                   Portal access {contact.portalEnabled ? "on" : "off"}
                 </Status>
-                <small>
-                  Invitation:{" "}
-                  {delivery?.status === "sent"
-                    ? "sent to delivery provider"
-                    : delivery?.status || "not created"}
-                </small>
-                <small>
-                  Account:{" "}
-                  {accessStates.data?.items.find(
-                    (a) => a.linked_contact_id === contact.id,
-                  )?.activation === "signed_in"
-                    ? "has signed in"
-                    : accessStates.data?.items.some(
-                          (a) => a.linked_contact_id === contact.id,
-                        )
-                      ? "provisioned; sign-in not yet recorded"
-                      : accessStates.isError
-                        ? "verification unavailable"
-                        : isDemo
-                          ? "demo account"
-                          : "not provisioned"}
-                </small>
+                <details className="account-contact-details">
+                  <summary>Sign-in details</summary>
+                  <small>
+                    Invitation:{" "}
+                    {delivery?.status === "sent"
+                      ? "Sent to provider"
+                      : delivery?.status || "None recorded"}
+                  </small>
+                  <small>
+                    Account:{" "}
+                    {accessStates.data?.items.find(
+                      (item) => item.linked_contact_id === contact.id,
+                    )?.activation === "signed_in"
+                      ? "Has signed in"
+                      : accessStates.data?.items.some(
+                            (item) => item.linked_contact_id === contact.id,
+                          )
+                        ? "Awaiting first sign-in"
+                        : accessStates.isError
+                          ? "Verification unavailable"
+                          : isDemo
+                            ? "Demo account"
+                            : "No linked sign-in"}
+                  </small>
+                </details>
               </div>
               <div className="household-contact-actions">
                 <button
                   onClick={() => {
+                    setNotice("");
                     setManaging(false);
                     setEditing(contact);
                   }}
@@ -357,6 +443,7 @@ export function LinkedContacts({
                 </button>
                 <button
                   onClick={() => {
+                    setNotice("");
                     setManaging(true);
                     setEditing(contact);
                   }}
@@ -371,11 +458,12 @@ export function LinkedContacts({
       {!contacts.length && !adding && (
         <EmptyState
           title="No linked contacts"
-          detail="Adult students can have support people too; access is never limited to minor guardians."
+          detail="Add a guardian, payer, or other support contact."
         />
       )}
       {(adding || editing) && (
         <Drawer
+          className="shb-account-drawer"
           title={
             editing
               ? `${managing ? "Manage Access" : "Edit contact"} · ${editing.fullName}`
@@ -400,7 +488,7 @@ export function LinkedContacts({
               />
             </label>
             <label>
-              Email
+              Contact email
               <input
                 name="email"
                 type="email"
@@ -436,18 +524,22 @@ export function LinkedContacts({
                 <input
                   name="portalEnabled"
                   type="checkbox"
-                  defaultChecked={editing?.portalEnabled ?? true}
+                  defaultChecked={editing?.portalEnabled ?? false}
                 />
                 Allow this person to use the portal
               </label>
               <fieldset className="full option-fieldset">
                 <legend>Portal permissions</legend>
                 {[
-                  ["canViewSchedule", "View schedule", true],
+                  ["canViewSchedule", "View schedule", false],
                   ["canManageLessons", "Manage or reschedule lessons", false],
-                  ["canViewWork", "View work and notes", true],
+                  [
+                    "canViewWork",
+                    "View assignments, materials, and shared notes",
+                    false,
+                  ],
                   ["canManageProfile", "Manage profile", false],
-                  ["canViewFinance", "View payments", student.isMinor],
+                  ["canViewFinance", "View financial information", false],
                 ].map(([name, label, fallback]) => (
                   <label className="check-row" key={String(name)}>
                     <input
@@ -501,10 +593,14 @@ export function LinkedContacts({
                 );
               })}
             </fieldset>
-            <details className="full disclosure-section" open={managing}>
+            <details className="full disclosure-section">
               <summary>Notification preferences</summary>
               <fieldset className="full option-fieldset">
                 <legend>Notifications</legend>
+                <p>
+                  Essential account, scheduling, and payment messages still
+                  apply.
+                </p>
                 <label className="check-row">
                   <input
                     name="canReceiveNotifications"
@@ -527,17 +623,30 @@ export function LinkedContacts({
                       }
                     />
                     {label}
-                    {["accountAccess", "scheduleChanges", "payments"].includes(
-                      key,
-                    ) && (
-                      <small>
-                        Critical messages cannot be disabled when applicable.
-                      </small>
-                    )}
                   </label>
                 ))}
               </fieldset>
             </details>
+            {editing && impact.data && !!impact.data.sharedPackages.length && (
+              <details className="full disclosure-section">
+                <summary>Review payer and shared-package impact</summary>
+                <ImpactSummary impact={impact.data} />
+                <label className="check-row" htmlFor={labelId}>
+                  <input
+                    id={labelId}
+                    name="confirmPayerImpact"
+                    type="checkbox"
+                  />
+                  I reviewed how this payer change can affect future
+                  shared-package eligibility.
+                </label>
+              </details>
+            )}
+            {editing && impact.isError && (
+              <button type="button" onClick={() => void impact.refetch()}>
+                Retry payer impact
+              </button>
+            )}
             {managing && editing && (
               <div className="full stack-actions">
                 <Link
@@ -545,15 +654,6 @@ export function LinkedContacts({
                 >
                   Contact profile and access details
                 </Link>
-                {editing.portalEnabled && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void onInvite("guardian", editing.id)}
-                  >
-                    Send invitation or reset credentials
-                  </button>
-                )}
                 {editing.portalEnabled && (
                   <button
                     type="button"
@@ -569,6 +669,11 @@ export function LinkedContacts({
                 </small>
               </div>
             )}
+            {notice && !saving && (
+              <p className="full" role="alert">
+                {notice}
+              </p>
+            )}
             <div className="form-actions full">
               <button
                 type="button"
@@ -579,7 +684,12 @@ export function LinkedContacts({
               >
                 Cancel
               </button>
-              <button className="primary">Save contact</button>
+              <button
+                className="primary"
+                disabled={saving || (!isDemo && !!editing && impact.isPending)}
+              >
+                {saving ? "Saving…" : "Save contact"}
+              </button>
             </div>
           </form>
         </Drawer>
@@ -602,10 +712,14 @@ export function HouseholdContactProfile({
   onInvite: (
     accountType: "student" | "guardian",
     linkedContactId?: string,
+    recover?: boolean,
+    expectedEmail?: string,
   ) => Promise<void>;
 }) {
   const { state } = useLocation();
   const { contactId = "" } = useParams();
+  const accounts = useAccountStates(student, isDemo);
+  const [confirm, setConfirm] = useState(false);
   const contact = data.linkedContacts.find(
     (item) => item.id === contactId && item.studentId === student.id,
   );
@@ -624,7 +738,15 @@ export function HouseholdContactProfile({
     ["Manage profile", contact.canManageProfile],
     ["Payments", contact.canViewFinance],
   ] as const;
-  const delivery = portalInvitationDelivery(data, student.id, contact.email);
+  const identity = accounts.data?.items.find(
+    (item) => item.linked_contact_id === contact.id,
+  );
+  const existing = !!(identity || contact.userId);
+  const delivery = portalInvitationDelivery(
+    data,
+    student.id,
+    identity?.login_email || contact.email,
+  );
   return (
     <div className="two-section-grid household-profile">
       <Section title={contact.fullName} marked>
@@ -635,8 +757,25 @@ export function HouseholdContactProfile({
         </p>
         <dl className="profile-grid">
           <div>
-            <dt>Email</dt>
+            <dt>Contact email</dt>
             <dd>{contact.email}</dd>
+          </div>
+          <div>
+            <dt>Login email</dt>
+            <dd>
+              {identity?.login_email ??
+                (existing ? "Verification unavailable" : "No linked sign-in")}
+            </dd>
+          </div>
+          <div>
+            <dt>Activation</dt>
+            <dd>
+              {identity?.activation === "signed_in"
+                ? "Has signed in"
+                : existing
+                  ? "Sign-in not recorded"
+                  : "No linked sign-in"}
+            </dd>
           </div>
           <div>
             <dt>Timezone</dt>
@@ -660,16 +799,14 @@ export function HouseholdContactProfile({
             <button
               type="button"
               className="primary-button"
-              disabled={busy}
-              onClick={() => void onInvite("guardian", contact.id)}
+              disabled={busy || (existing && !identity?.login_email)}
+              onClick={() => setConfirm(true)}
             >
               {busy
                 ? "Sending…"
-                : delivery?.status === "failed"
-                  ? "Retry portal invite"
-                  : delivery?.status === "sent"
-                    ? "Send new portal invite"
-                    : "Send portal invite"}
+                : existing
+                  ? "Send secure recovery"
+                  : "Send portal invite"}
             </button>
           )}
           <Link
@@ -694,6 +831,43 @@ export function HouseholdContactProfile({
             Student account
           </Link>
         </div>
+        {confirm && (
+          <Drawer
+            title={
+              existing
+                ? "Confirm secure recovery"
+                : "Confirm contact invitation"
+            }
+            onClose={() => setConfirm(false)}
+          >
+            <div className="workflow-content">
+              <p>
+                {contact.fullName} · {student.fullName}
+              </p>
+              <p>{identity?.login_email || contact.email}</p>
+              <div className="form-actions">
+                <button type="button" onClick={() => setConfirm(false)}>
+                  Cancel
+                </button>
+                <button
+                  className="primary"
+                  type="button"
+                  onClick={() => {
+                    setConfirm(false);
+                    void onInvite(
+                      "guardian",
+                      contact.id,
+                      existing,
+                      identity?.login_email ?? contact.email,
+                    );
+                  }}
+                >
+                  {existing ? "Send recovery link" : "Send invitation"}
+                </button>
+              </div>
+            </div>
+          </Drawer>
+        )}
         <p className="section-intro">
           {!contact.portalEnabled
             ? "Turn on portal access before inviting this person."
@@ -701,7 +875,7 @@ export function HouseholdContactProfile({
               ? `Last invitation sent ${formatStudioDateTime(delivery.updatedAt, data.settings.timezone)}.`
               : delivery
                 ? "The invitation is queued with automatic retry protection."
-                : "They can sign in with this Google email now, or you can send a username and temporary-password invitation."}
+                : "No invitation delivery recorded."}
         </p>
       </Section>
       <Section title="Access & notifications">
@@ -732,8 +906,6 @@ export function HouseholdContactProfile({
       <LinkedContacts
         data={data}
         student={student}
-        busy={busy}
-        onInvite={onInvite}
         isDemo={isDemo}
         onlyContactId={contact.id}
       />
@@ -777,11 +949,44 @@ export function Account({
   onInvite: (
     accountType: "student" | "guardian",
     linkedContactId?: string,
+    recover?: boolean,
+    expectedEmail?: string,
   ) => Promise<void>;
   settingCredentials: boolean;
 }) {
   const { state } = useLocation();
   const [profileBusy, setProfileBusy] = useState(false);
+  const workspace = useWorkspaceNavigation();
+  const restoreFocus = useWorkspaceReturnFocus();
+  const household = useCoachHouseholds(
+    data.studioId,
+    "student",
+    student.id,
+    !isDemo,
+  );
+  const accounts = useAccountStates(student, isDemo);
+  const identity = accounts.data?.items.find(
+    (item) => item.account_type === "student",
+  );
+  const invitation = portalInvitationDelivery(
+    data,
+    student.id,
+    identity?.login_email || student.email || "",
+  );
+  const accountState =
+    identity?.activation === "signed_in"
+      ? identity.must_change_password
+        ? "Password setup pending"
+        : "Has signed in"
+      : identity
+        ? "Awaiting first sign-in"
+        : accounts.isError
+          ? "Verification unavailable"
+          : !isDemo && accounts.isPending
+            ? "Checking account…"
+            : student.portalUsername
+              ? "Linked sign-in"
+              : "No linked sign-in";
   const [photoNotice, setPhotoNotice] = useState("");
   const toggle = (field: "portalEnabled" | "actorPageEligible") =>
     onSave({ [field]: !student[field] });
@@ -819,9 +1024,117 @@ export function Account({
       setProfileBusy(false);
     }
   };
+  const billing = invoiceBilling(student, data.linkedContacts);
   return (
     <div className="student-account-layout">
-      <Section title="Access & visibility" marked>
+      <Section title="Student account" marked>
+        <dl className="household-account-facts">
+          <dt>Account activation</dt>
+          <dd>{accountState}</dd>
+          <dt>Login email</dt>
+          <dd>
+            {identity?.login_email ??
+              (student.portalUsername
+                ? "Verification unavailable"
+                : "No linked login email")}
+          </dd>
+          <dt>Portal access</dt>
+          <dd>{student.portalEnabled ? "Enabled" : "Off"}</dd>
+          <dt>Booking</dt>
+          <dd>
+            {student.portalEnabled
+              ? "Uses studio booking rules"
+              : "Portal booking unavailable"}
+          </dd>
+        </dl>
+        <div className="account-action-row">
+          {(accounts.isSuccess || isDemo) && (
+            <PortalInvite
+              accountType="student"
+              email={student.email}
+              identity={identity}
+              busy={settingCredentials}
+              onInvite={onInvite}
+            />
+          )}
+          <SettingToggle
+            title="Student workspace"
+            detail="Portal access for this learner"
+            checked={student.portalEnabled}
+            onChange={() => toggle("portalEnabled")}
+          />
+        </div>
+        <details className="account-contact-details">
+          <summary>Account details</summary>
+          <dl className="household-account-facts">
+            <dt>Contact email</dt>
+            <dd>{student.email || "No contact email"}</dd>
+            <dt>Username</dt>
+            <dd>
+              {identity?.login_username ||
+                student.portalUsername ||
+                "No username"}
+            </dd>
+            <dt>Invitation delivery</dt>
+            <dd>
+              {invitation?.status === "sent"
+                ? "Sent to provider"
+                : (invitation?.status ?? "None recorded")}
+            </dd>
+            <dt>Studio relationship</dt>
+            <dd>{student.status === "lead" ? "Interested" : student.status}</dd>
+          </dl>
+          {!isDemo && (
+            <Link to="?setup=1" state={state}>
+              Review and reuse an existing contact
+            </Link>
+          )}
+        </details>
+      </Section>
+      <Section title="Responsibilities" marked>
+        <dl className="household-account-facts">
+          <dt>Authorized payer</dt>
+          <dd>{billing.issueError ? "Needs setup" : billing.recipient.name}</dd>
+          <dt>Primary scheduling contact</dt>
+          <dd>
+            {data.linkedContacts.find(
+              (contact) =>
+                contact.studentId === student.id &&
+                contact.isPrimarySchedulingContact,
+            )?.fullName ?? "None assigned"}
+          </dd>
+          {!isDemo && (
+            <>
+              <dt>Household</dt>
+              <dd>
+                <Link
+                  id="account-household"
+                  ref={restoreFocus}
+                  state={workspace.returnState("account-household")}
+                  to={
+                    household.data
+                      ? householdRecordPath(household.data.householdId)
+                      : "/coach/households?student=" +
+                        encodeURIComponent(student.id)
+                  }
+                >
+                  {household.data?.name ?? "Find or create a household"}
+                </Link>
+              </dd>
+            </>
+          )}
+        </dl>
+        <Link
+          className="button-link"
+          to={`/coach/students/${student.id}/payments`}
+          state={state}
+        >
+          Open billing, invoices and payment history
+        </Link>
+      </Section>
+      <LinkedContacts data={data} student={student} isDemo={isDemo} />
+      <details className="disclosure-section">
+        <summary>Profile and visibility</summary>
         <div className="settings-list">
           <div className="account-photo-setting">
             {student.profilePhotoUrl && (
@@ -866,54 +1179,21 @@ export function Account({
             </p>
           )}
           <SettingToggle
-            title="Student workspace"
-            detail="Allow this student or guardian to access shared lessons, practice, and materials."
-            checked={student.portalEnabled}
-            onChange={() => toggle("portalEnabled")}
-          />
-          <SettingToggle
             title="Actor page eligible"
             detail="Allow an approved public actor page for this student."
             checked={student.actorPageEligible}
             onChange={() => toggle("actorPageEligible")}
           />
-          <PortalInvite
-            accountType="student"
-            label="Student login"
-            email={student.email}
-            username={student.portalUsername}
-            busy={settingCredentials}
-            onInvite={onInvite}
-          />
         </div>
-      </Section>
-      <LinkedContacts
-        data={data}
-        student={student}
-        busy={settingCredentials}
-        onInvite={onInvite}
-        isDemo={isDemo}
-      />
-      <div className="coach-account-billing">
-        <CoachBillingSummary
+      </details>
+      <details className="disclosure-section">
+        <summary>Communication</summary>
+        <StudentCommunication
           data={data}
           studentId={student.id}
           isDemo={isDemo}
         />
-        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
-        <Link
-          className="button-link"
-          to={`/coach/students/${student.id}/payments`}
-          state={state}
-        >
-          Open billing, invoices and payment history
-        </Link>
-      </div>
-      <StudentCommunication
-        data={data}
-        studentId={student.id}
-        isDemo={isDemo}
-      />
+      </details>
     </div>
   );
 }

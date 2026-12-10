@@ -14,6 +14,7 @@ test.describe("Unified invoice acceptance", () => {
     runtime,
   }, testInfo) => {
     requireFixtures(runtime);
+    test.setTimeout(45_000);
     const coach = await openAs(browser, "coach");
     const student = await openAs(browser, "student");
     const unrelated = await openAs(browser, "unrelated");

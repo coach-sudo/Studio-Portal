@@ -42,6 +42,7 @@ function openPortal(path: string) {
 
 describe("learner URL resolution", () => {
   it("keeps checking access when an authorized default is added to the URL", async () => {
+    fixture.route.mockClear();
     fixture.request.mockImplementation((student: string | undefined) => ({
       identity: "synthetic-user",
       data: student
@@ -58,6 +59,7 @@ describe("learner URL resolution", () => {
       await screen.findByText("Checking student access…"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Record unavailable")).not.toBeInTheDocument();
+    expect(fixture.route).not.toHaveBeenCalled();
   });
 
   it("offers a retry for a recoverable context request error", () => {
