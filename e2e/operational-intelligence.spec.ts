@@ -222,6 +222,10 @@ test.describe("Stateful operational acceptance", () => {
     });
     await test.step("06 Upcoming communication visible before sending", async () => {
       await page.goto(`/coach/students/${ids.operationalStudent}/account`);
+      await page
+        .locator("summary")
+        .filter({ hasText: /^Communication$/ })
+        .click();
       await expect(
         page.getByRole("heading", { name: "Communication timeline" }),
       ).toBeVisible();
@@ -602,6 +606,10 @@ test.describe("Stateful operational acceptance", () => {
     });
     await test.step("12 Outbox audit and suppression history remain visible", async () => {
       await page.goto(`/coach/students/${ids.operationalStudent}/account`);
+      await page
+        .locator("summary")
+        .filter({ hasText: /^Communication$/ })
+        .click();
       await page.getByRole("button", { name: "Recent & suppressed" }).click();
       await expect(
         page.getByText(`${runtime.runId} Suppressed payment reminder`, {

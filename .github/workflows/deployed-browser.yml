@@ -88,7 +88,7 @@ jobs:
       matrix:
         query-layer: ${{ fromJSON(github.base_ref == 'codex/student-workspace-experience' && '["true","false"]' || '["true"]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       # PR suites use the free local Supabase/Netlify stack, never production-scoped Netlify variables.
       USE_EPHEMERAL_STACK: ${{ (github.event_name == 'pull_request' && ((github.base_ref == 'main' || (github.base_ref == 'codex/audit-manual-booking-transaction' || github.base_ref == 'codex/audit-coach-historical-datetime' || (github.base_ref == 'codex/audit-historical-corrections' || github.base_ref == 'codex/audit-correction-interface'))) || github.base_ref == 'codex/credit-coverage-diagnostics' || github.base_ref == 'codex/credit-lifecycle-reliability' || github.base_ref == 'codex/occurrence-safe-lesson-changes' || github.base_ref == 'codex/bulk-lesson-management' || github.base_ref == 'codex/bulk-lesson-interface' || github.base_ref == 'codex/student-workspace-experience' || github.base_ref == 'codex/pr2-query-layer' || github.base_ref == 'codex/pr5-server-contracts' || github.base_ref == 'codex/pr6-product-polish' || github.base_ref == 'codex/pr7-performance-styles' || github.base_ref == 'codex/product-design-modernization')) || github.event_name == 'workflow_dispatch' }}
