@@ -92,102 +92,50 @@ export async function handleStudentsCommands(
       queuedSideEffects: [],
     });
   }
-  if (domain === "students" && input.command === "invite" && input.entityId) {
+  if (
+    domain === "students" &&
+    ["invite", "set_credentials", "send_login_instructions"].includes(
+      input.command,
+    ) &&
+    input.entityId
+  ) {
     const studioId = await requireCoach();
+    const invites = input.command === "invite";
     const result = await provisionPortalAccount(serviceClient(), {
       studioId,
       studentId: input.entityId,
       accountType:
         input.payload.accountType === "guardian" ? "guardian" : "student",
-      resetExisting: input.payload.resetExisting !== false,
-      newIdentityOnly: input.payload.newIdentityOnly === true,
-      expectedRecipient: input.payload.expectedRecipient
-        ? String(input.payload.expectedRecipient)
-        : undefined,
+      resetExisting: !invites || input.payload.resetExisting !== false,
+      newIdentityOnly: invites && input.payload.newIdentityOnly === true,
+      expectedRecipient:
+        invites && input.payload.expectedRecipient
+          ? String(input.payload.expectedRecipient)
+          : undefined,
       contactVersion:
-        typeof input.payload.contactVersion === "number"
+        invites && typeof input.payload.contactVersion === "number"
           ? input.payload.contactVersion
           : undefined,
       expectedVersion: input.expectedVersion,
       linkedContactId: String(input.payload.linkedContactId || "") || undefined,
+      coachInvite: true,
     });
-    const undoUntil = new Date(Date.now() + 8_000).toISOString();
-    if (result.outboxMessageId) {
-      const { error: deferError } = await serviceClient()
-        .from("outbox_messages")
-        .update({
-          send_at: undoUntil,
-          next_attempt_at: undoUntil,
-          event_key: "manual.portal_invite",
-        })
-        .eq("id", result.outboxMessageId)
-        .eq("status", "queued");
-      if (deferError) throw deferError;
+    const { outboxMessageId, sendAt: undoUntil } = result;
+    if (outboxMessageId && undoUntil) {
       context.waitUntil(
-        new Promise((resolve) => setTimeout(resolve, 8_250)).then(() =>
-          dispatchOutbox({ ids: [result.outboxMessageId!] }),
+        new Promise((resolve) =>
+          setTimeout(
+            resolve,
+            Math.max(0, Date.parse(undoUntil) - Date.now()) + 250,
+          ),
+        ).then(() =>
+          dispatchOutbox({ ids: [outboxMessageId], mode: "manual" }),
         ),
       );
     }
     return json({
       resource: result.student,
-      outboxMessageId: result.outboxMessageId,
-      undoUntil,
-      recommendations: [],
-      auditEventId: await audit(
-        studioId,
-        "student",
-        input.entityId,
-        "portal.invited",
-        null,
-        {
-          accountType: result.accountType,
-          recipient: result.recipient,
-          username: result.username,
-        },
-      ),
-      queuedSideEffects: result.outboxMessageId
-        ? ["credential_email_after_undo_window", "outbox_worker_fallback"]
-        : [],
-    });
-  }
-
-  if (
-    domain === "students" &&
-    ["set_credentials", "send_login_instructions"].includes(input.command) &&
-    input.entityId
-  ) {
-    const studioId = await requireCoach();
-    const result = await provisionPortalAccount(serviceClient(), {
-      studioId,
-      studentId: input.entityId,
-      accountType:
-        input.payload.accountType === "guardian" ? "guardian" : "student",
-      resetExisting: true,
-      expectedVersion: input.expectedVersion,
-      linkedContactId: String(input.payload.linkedContactId || "") || undefined,
-    });
-    const undoUntil = new Date(Date.now() + 8_000).toISOString();
-    if (result.outboxMessageId) {
-      const { error: deferError } = await serviceClient()
-        .from("outbox_messages")
-        .update({
-          send_at: undoUntil,
-          next_attempt_at: undoUntil,
-          event_key: "manual.portal_invite",
-        })
-        .eq("id", result.outboxMessageId)
-        .eq("status", "queued");
-      if (deferError) throw deferError;
-      context.waitUntil(
-        new Promise((resolve) => setTimeout(resolve, 8_250)).then(() =>
-          dispatchOutbox({ ids: [result.outboxMessageId!] }),
-        ),
-      );
-    }
-    return json({
-      resource: result.student,
-      outboxMessageId: result.outboxMessageId,
+      outboxMessageId,
       undoUntil,
       recommendations: [],
       auditEventId: await audit(

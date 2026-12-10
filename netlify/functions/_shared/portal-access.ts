@@ -81,6 +81,7 @@ export async function provisionPortalAccount(
     contactVersion?: number;
     manualVerifiedInvite?: boolean;
     newIdentityOnly?: boolean;
+    coachInvite?: boolean;
   },
 ) {
   const [{ data: student, error: studentError }, { data: studio }] =
@@ -328,6 +329,9 @@ export async function provisionPortalAccount(
     };
 
   const loginUrl = portalActionUrl(portalOrigin(), "login");
+  const sendAt = options.coachInvite
+    ? new Date(Date.parse(queuedAt) + 8_000).toISOString()
+    : queuedAt;
   const studioName = studio?.name || "Coach'D";
   const relationshipLabel = linkedContact
     ? linkedContact.relationship_label ||
@@ -357,8 +361,14 @@ export async function provisionPortalAccount(
         "If you need help, contact the studio instead of forwarding this email.",
       ].join("\n"),
       status: "queued",
-      send_at: queuedAt,
-      event_key: "portal.credentials",
+      send_at: sendAt,
+      ...(options.coachInvite
+        ? {
+            delivery_mode: "manual",
+            next_attempt_at: sendAt,
+            event_key: "manual.portal_invite",
+          }
+        : { event_key: "portal.credentials" }),
       dedupe_key: `portal-credentials:${account.id}:${Date.now()}`,
       priority: 100,
     })
@@ -374,6 +384,7 @@ export async function provisionPortalAccount(
     outboxMessageId: outbox?.id,
     deliveryStatus: outbox?.status || "queued",
     queuedAt: outbox?.created_at || queuedAt,
+    sendAt,
     alreadyExisted: Boolean(currentAccount),
     student: updatedStudent,
   };

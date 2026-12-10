@@ -33,8 +33,15 @@ insert into credit_internal.package_beneficiaries(package_id,student_id)
 values(pg_temp.hh(50),pg_temp.hh(21));
 insert into public.package_credit_entries(package_id,kind,quantity,reason)
 values(pg_temp.hh(50),'purchase',2,'Historical evidence');
-insert into public.outbox_messages(studio_id,student_id,channel,recipient,subject,body,status,event_key)
-values(pg_temp.hh(10),pg_temp.hh(20),'email','e2e-household-guardian@example.test','Your portal login','Synthetic message','queued','manual.portal_invite');
+insert into public.outbox_messages(studio_id,student_id,channel,recipient,subject,body,status,event_key,delivery_mode,coach_held_at)
+select pg_temp.hh(10),pg_temp.hh(20),'email','e2e-household-guardian@example.test',subject,'Synthetic message','queued',event_key,mode,hold
+from (values
+  ('Your portal login','manual.portal_invite','manual',null::timestamptz),
+  ('Approved invoice','invoice.issued','transactional',null),
+  ('Held history','booking.reminder.student','held',null),
+  ('Coach hold','booking.reminder.student','automated',now()),
+  ('Future automatic reminder','booking.reminder.student','automated',null)
+) as fixtures(subject,event_key,mode,hold);
 
 select set_config('request.jwt.claim.sub',pg_temp.hh(1)::text,true);
 create temporary table household_fixture(kind text primary key, id uuid not null);
@@ -99,6 +106,11 @@ select public.sync_future_contact_details(pg_temp.hh(20),'e2e-household-guardian
   'e2e-household-contact-updated@example.test','E2E guardian','E2E guardian',null,null,'household');
 select is((select recipient from public.outbox_messages where student_id=pg_temp.hh(20) and event_key='manual.portal_invite'),
   'e2e-household-guardian@example.test','Editing contact email cannot reroute credential messages');
+select is((select count(*) from public.outbox_messages where student_id=pg_temp.hh(20)
+  and subject in ('Approved invoice','Held history','Coach hold') and recipient='e2e-household-guardian@example.test' and version=1),
+  3::bigint,'Approved, historical and coach-held mail preserve their original reviewed recipient');
+select is((select recipient from public.outbox_messages where student_id=pg_temp.hh(20) and subject='Future automatic reminder'),
+  'e2e-household-contact-updated@example.test','Eligible future automated mail can still use the updated contact');
 select is((select student_id from public.packages where id=pg_temp.hh(50)),pg_temp.hh(20),'Package ownership survives');
 select is((select count(*) from credit_internal.package_beneficiaries where package_id=pg_temp.hh(50)),1::bigint,'Explicit beneficiaries survive');
 select is((select sum(quantity) from public.package_credit_entries where package_id=pg_temp.hh(50)),2::bigint,'Original credit balance survives');

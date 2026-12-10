@@ -340,4 +340,95 @@ if (files.includes(outboxMigration)) {
   );
 }
 
+const householdMigration = "20261210190000_sh_b_administrative_households.sql";
+if (files.includes(householdMigration)) {
+  const production = "690e26aa8f0e95e08af1ee7a2047b424890af730";
+  const productionFiles = execFileSync(
+    "git",
+    ["ls-tree", "-r", "--name-only", production, "supabase/migrations"],
+    { encoding: "utf8" },
+  )
+    .trim()
+    .split(/\r?\n/)
+    .map((path) => path.split("/").at(-1));
+  assert.deepEqual(files, [...productionFiles, householdMigration]);
+  for (const file of productionFiles) {
+    const path = `supabase/migrations/${file}`;
+    assert.equal(
+      digest(readFileSync(path, "utf8").replaceAll("\r\n", "\n")),
+      digest(execFileSync("git", ["show", `${production}:${path}`])),
+    );
+  }
+  const productionVersions = productionFiles.map((file) => file.split("_")[0]);
+  cli(
+    "db",
+    "reset",
+    "--local",
+    "--no-seed",
+    "--version",
+    productionVersions.at(-1),
+  );
+  assert.deepEqual(history(), productionVersions);
+
+  const actor = "eb200000-0000-4000-8000-000000000001";
+  const studio = "eb200000-0000-4000-8000-000000000002";
+  const learner = "eb200000-0000-4000-8000-000000000003";
+  const manual = "eb200000-0000-4000-8000-000000000004";
+  const held = "eb200000-0000-4000-8000-000000000005";
+  query(`
+    grant select, update on public.outbox_messages to service_role;
+    insert into auth.users(id,email) values('${actor}','e2e-sh-b-coach@example.test');
+    insert into public.studios(id,name,slug) values('${studio}','Synthetic SH-B transition','e2e-sh-b-transition');
+    insert into public.memberships(studio_id,user_id,role,display_name) values('${studio}','${actor}','coach','Synthetic coach');
+    insert into public.students(id,studio_id,full_name,email) values('${learner}','${studio}','Synthetic learner','old@example.test');
+    insert into public.outbox_messages(id,studio_id,student_id,channel,recipient,subject,body,status,delivery_mode,event_key) values
+      ('${manual}','${studio}','${learner}','email','old@example.test','Reviewed invitation','Synthetic body','queued','manual','manual.portal_invite'),
+      ('${held}','${studio}','${learner}','email','old@example.test','Held history','Synthetic body','queued','held','booking.reminder.student');
+  `);
+  const legacyClaim = () =>
+    query(`begin;set local role service_role;
+    select id from public.claim_intentional_email('manual',5,array['${manual}','${held}']::uuid[]);rollback;`);
+  const beforeOutbox = () =>
+    query(
+      `select jsonb_agg(to_jsonb(m) order by id) from public.outbox_messages m where id in ('${manual}','${held}');`,
+    );
+  const originalOutbox = beforeOutbox();
+  const mailContracts = () =>
+    query(`select md5(string_agg(pg_get_functiondef(p.oid),'' order by p.oid::regprocedure::text))
+    from pg_proc p where p.proname in ('claim_intentional_email','claim_forward_email','coach_outbox_action',
+      'preserve_historical_outbox','set_studio_email_category','collect_notification_batch');`);
+  const originalContracts = mailContracts();
+  assert.equal(legacyClaim(), manual);
+
+  cli("migration", "up", "--local");
+  assert.deepEqual(history(), [
+    ...productionVersions,
+    householdMigration.split("_")[0],
+  ]);
+  assert.equal(beforeOutbox(), originalOutbox);
+  assert.equal(mailContracts(), originalContracts);
+  assert.equal(legacyClaim(), manual);
+
+  const asCoach = (readOrWrite) =>
+    query(`begin;set local role authenticated;
+    set local "request.jwt.claim.sub" = '${actor}';${readOrWrite}commit;`);
+  assert.match(
+    asCoach(`select public.coach_manage_household('${studio}','create',jsonb_build_object(
+    'name','Reviewed household','students',jsonb_build_array('${learner}')))->>'id';`),
+    /^[0-9a-f-]{36}$/,
+  );
+  assert.equal(
+    asCoach(`select public.household_access_states('${learner}')->'items';`),
+    "[]",
+  );
+  query(
+    `select public.sync_future_contact_details('${learner}','old@example.test','new@example.test','Synthetic learner','Synthetic learner');`,
+  );
+  assert.equal(beforeOutbox(), originalOutbox);
+  assert.equal(legacyClaim(), manual);
+  console.log(
+    "Exact PR #145 schema upgraded in place. Legacy account read, mail claims and held rows survived SH-B writes and app rollback.",
+  );
+}
+
 // The next CI step resets this entire disposable DB before pgTAP/concurrency.

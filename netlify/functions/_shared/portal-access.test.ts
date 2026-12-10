@@ -30,6 +30,7 @@ describe("portal invitation credentials", () => {
     });
     vi.stubGlobal("fetch", network);
     const relationship = vi.fn();
+    const queue = vi.fn();
     const contact = {
       id: "contact",
       version: 2,
@@ -82,8 +83,9 @@ describe("portal invitation credentials", () => {
             write = true;
             return q;
           },
-          insert: () => {
+          insert: (value: unknown) => {
             write = true;
+            if (table === "outbox_messages") queue(value);
             return q;
           },
           upsert: (value: unknown) => {
@@ -107,6 +109,7 @@ describe("portal invitation credentials", () => {
       contactVersion: 2,
       expectedVersion: 5,
       resetExisting: false,
+      coachInvite: true,
     });
     expect(relationship).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -117,6 +120,19 @@ describe("portal invitation credentials", () => {
         can_manage_lessons: false,
         can_manage_profile: false,
       }),
+    );
+    expect(queue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        recipient: contact.email,
+        event_key: "manual.portal_invite",
+        delivery_mode: "manual",
+        status: "queued",
+        send_at: result.sendAt,
+        next_attempt_at: result.sendAt,
+      }),
+    );
+    expect(Date.parse(result.sendAt!) - Date.parse(result.queuedAt!)).toBe(
+      8_000,
     );
     expect(result.student.version).toBe(6);
     expect(network).not.toHaveBeenCalled();

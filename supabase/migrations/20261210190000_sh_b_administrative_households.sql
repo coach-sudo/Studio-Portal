@@ -368,6 +368,9 @@ begin
     where student_id = p_student_id
       and lower(recipient) = lower(trim(p_old_email))
       and status in ('draft', 'approved', 'queued', 'failed')
+      and delivery_mode = 'automated'
+      and coach_held_at is null
+      and delivery_provider_started_at is null
       and coalesce(event_key,'') not in ('portal.credentials','manual.portal_invite','account.recovery')
       and lower(subject) not like '%portal login%'
       and coalesce(send_at, now()) >= now();
