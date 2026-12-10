@@ -389,6 +389,16 @@ test("long account and billing content fits with actions still available", async
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText(longContact);
   await expectContained(page, '[role="dialog"], .workflow-content');
+  await dialog.evaluate((element) =>
+    Promise.all(
+      element
+        .getAnimations({ subtree: true })
+        .filter((animation) =>
+          Number.isFinite(animation.effect?.getComputedTiming().endTime),
+        )
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
   await expect(
     (
       await new AxeBuilder({ page }).include('[role="dialog"]').analyze()

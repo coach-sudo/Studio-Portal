@@ -908,6 +908,11 @@
   color: var(--muted);
 }
 
+.shb-account-drawer > header p,
+.shb-account-drawer .option-fieldset legend {
+  color: var(--ink);
+}
+
 @media (max-width: 440px) {
   .household-contact-row .household-contact-actions > button {
     flex: 1 1 auto;
