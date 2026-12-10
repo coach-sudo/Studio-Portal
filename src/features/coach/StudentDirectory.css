@@ -808,3 +808,113 @@
   border-bottom-color: currentColor;
   font-weight: 650;
 }
+
+.student-account-layout > *,
+.student-billing-workspace > *,
+.household-learner > *,
+.household-contact-details > div,
+.household-history li,
+.household-form > *,
+.account-action-row > * {
+  min-inline-size: 0;
+}
+
+:is(
+  .student-account-layout,
+  .student-billing-workspace,
+  .household-record-page,
+  .household-form,
+  .shb-account-drawer
+) {
+  overflow-wrap: anywhere;
+}
+
+:is(
+    .student-account-layout,
+    .student-billing-workspace,
+    .household-record-page,
+    .household-form
+  )
+  :is(button, .button-link, .status, summary) {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.student-account-layout > .section:has(.household-contact-row),
+.student-account-layout > .disclosure-section {
+  grid-column: 1 / -1;
+}
+
+.student-account-layout > .section .button-link {
+  margin-block-start: 0.75rem;
+}
+
+.account-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 1rem;
+}
+
+.account-contact-details {
+  margin-block-start: 0.65rem;
+}
+
+.account-contact-details summary {
+  cursor: pointer;
+}
+
+.account-contact-details dl,
+.account-contact-details > a {
+  margin-block-start: 0.65rem;
+}
+
+.contact-responsibilities,
+.household-commitments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+}
+
+.contact-responsibilities li {
+  font-size: 0.875em;
+  font-weight: var(--weight-medium);
+}
+
+.household-history {
+  list-style: none;
+  padding: 0;
+}
+
+.household-history li {
+  border-inline-start: 2px solid var(--line);
+  padding-inline-start: 0.8rem;
+}
+
+.household-history span {
+  display: block;
+}
+
+.household-form :is(select, input:not([type="checkbox"])) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.household-change-note {
+  color: var(--muted);
+}
+
+@media (max-width: 440px) {
+  .household-contact-row .household-contact-actions > button {
+    flex: 1 1 auto;
+  }
+
+  .student-account-layout .section > header,
+  .student-billing-workspace .section > header {
+    flex-wrap: wrap;
+  }
+}

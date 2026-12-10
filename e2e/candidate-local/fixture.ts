@@ -22,6 +22,9 @@ export async function installFixture(
     coach?: string;
     resumeSession?: boolean;
     studentWorkspaces?: boolean;
+    studentEmail?: string;
+    guardianEmail?: string;
+    secondGuardianLearner?: string;
   } = {},
 ) {
   const identity = role === "student" ? ids.learner : ids[role];
@@ -67,7 +70,7 @@ export async function installFixture(
     user_id: ids.learner,
     full_name: names.student || "E2E Candidate Student",
     preferred_name: names.student || "E2E Candidate Student",
-    email: "student@example.test",
+    email: names.studentEmail ?? "student@example.test",
     status: "active",
     focus_area: "Audition preparation",
     portal_enabled: true,
@@ -101,7 +104,7 @@ export async function installFixture(
     student_id: ids.student,
     user_id: ids.guardian,
     full_name: names.guardian || "Candidate Guardian",
-    email: "guardian@example.test",
+    email: names.guardianEmail ?? "guardian@example.test",
     relationship_type: "guardian",
     relationship_label: names.relationship || "Parent",
     is_primary_payer: true,
@@ -132,8 +135,8 @@ export async function installFixture(
     {
       ...student,
       id: relatedStudentId,
-      full_name: "Riley Morgan",
-      preferred_name: "Riley",
+      full_name: names.secondGuardianLearner ?? "Riley Morgan",
+      preferred_name: names.secondGuardianLearner ?? "Riley",
       email: "riley@example.test",
       user_id: null,
       is_minor: true,
@@ -197,6 +200,7 @@ export async function installFixture(
     summaryFailure: false,
     empty: false,
     revoked: false,
+    secondLearnerRevoked: false,
     canViewFinance: true,
     summaryDelay: 0,
     allowLocalMutation: false,
@@ -300,7 +304,14 @@ export async function installFixture(
     if (table === "students")
       return names.studentWorkspaces && role === "coach"
         ? [student, ...additionalStudents]
-        : [student];
+        : [
+            student,
+            ...(role === "guardian" &&
+            names.secondGuardianLearner &&
+            !state.secondLearnerRevoked
+              ? [additionalStudents[0]]
+              : []),
+          ];
     if (table === "notes") return state.notes;
     if (table === "booking_services") return state.bookingServices;
     if (table === "bookings") return state.bookings;
@@ -331,7 +342,17 @@ export async function installFixture(
         { ...contact, can_view_finance: state.canViewFinance },
         ...(names.studentWorkspaces && role === "coach"
           ? additionalContacts
-          : []),
+          : role === "guardian" &&
+              names.secondGuardianLearner &&
+              !state.secondLearnerRevoked
+            ? [
+                {
+                  ...additionalContacts[0],
+                  can_view_finance: false,
+                  can_view_work: false,
+                },
+              ]
+            : []),
       ];
     if (table === "portal_accounts")
       return [{ user_id: identity, account_type: role }];
@@ -495,7 +516,7 @@ export async function installFixture(
         const permitted =
           ["student", "guardian"].includes(role) && !state.revoked;
         const access = {
-          id: student.id,
+          id: String(student.id),
           fullName: student.full_name,
           preferredName: student.preferred_name,
           isMinor: false,
@@ -505,12 +526,28 @@ export async function installFixture(
           canManageProfile: true,
           canManageLessons: true,
         };
+        const items = permitted ? [access] : [];
+        if (
+          permitted &&
+          role === "guardian" &&
+          names.secondGuardianLearner &&
+          !state.secondLearnerRevoked
+        )
+          items.push({
+            ...access,
+            id: relatedStudentId,
+            fullName: names.secondGuardianLearner,
+            preferredName: names.secondGuardianLearner,
+            isMinor: true,
+            canViewFinance: false,
+            canViewWork: false,
+          });
         return reply(route, {
-          items: permitted ? [access] : [],
+          items,
           selected:
-            permitted && (!requested || requested === student.id)
-              ? access
-              : null,
+            (requested
+              ? items.find((item) => item.id === requested)
+              : items[0]) ?? null,
           hasMore: false,
         });
       }

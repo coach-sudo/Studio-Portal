@@ -2,10 +2,10 @@ import {
   householdRecordPath,
   useCoachHouseholds,
 } from "../../data/coachHouseholds";
+import { ContactResponsibilities } from "./ContactResponsibilities";
 import { ImpactSummary } from "./AdministrativeHousehold";
 import { ContextPhoto } from "../../components/ContextPhoto";
-import { CoachBillingContact } from "../finance/CoachBillingContact";
-import { CoachBillingSummary } from "../finance/CoachBillingSummary";
+import { invoiceBilling } from "../../domain/invoiceBilling";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { loadHouseholdAccess } from "../../data/studioOperations";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
@@ -41,14 +41,12 @@ import {
 
 function PortalInvite({
   accountType,
-  label,
   email,
   identity,
   busy,
   onInvite,
 }: {
   accountType: "student" | "guardian";
-  label: string;
   email?: string;
   identity?: AccountState;
   busy: boolean;
@@ -62,15 +60,9 @@ function PortalInvite({
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="credential-form">
-      <div>
-        <strong>{label}</strong>
-        <small>
-          {identity?.login_email
-            ? "Recovery goes to the verified login email."
-            : email ||
-              "Add a contact email in Student information before inviting this learner."}
-        </small>
-      </div>
+      {!identity && !email && (
+        <small>Add a contact email to invite this learner.</small>
+      )}
       <div className="form-actions">
         <button
           type="button"
@@ -91,6 +83,7 @@ function PortalInvite({
       </div>
       {confirm && (
         <Drawer
+          className="shb-account-drawer"
           title={
             identity ? "Confirm secure recovery" : "Confirm student invitation"
           }
@@ -100,8 +93,8 @@ function PortalInvite({
             <p>{identity?.login_email ?? email}</p>
             <p>
               {identity
-                ? "The identity owner will receive a link to set a password."
-                : "A first-time sign-in invitation will be sent to this address."}
+                ? "The account owner will receive a password reset link."
+                : "This address will receive a first-time sign-in invitation."}
             </p>
             <div className="form-actions">
               <button type="button" onClick={() => setConfirm(false)}>
@@ -374,9 +367,6 @@ export function LinkedContacts({
         )
       }
     >
-      <p className="section-intro">
-        Guardians and support people receive only the access you choose.
-      </p>
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
@@ -401,45 +391,45 @@ export function LinkedContacts({
                     to={`/coach/households/${contact.id}`}
                     state={workspace.returnState(relationshipId)}
                   >
-                    Connected relationship
+                    View relationship
                   </Link>
                 )}
                 <small>
                   {contact.relationshipLabel ||
-                    contact.relationshipType.replaceAll("_", " ")}{" "}
-                  · {contact.email}
-                  {contact.isPrimaryPayer ? " · Primary payer" : ""}
-                  {contact.isPrimarySchedulingContact
-                    ? " · Scheduling contact"
-                    : ""}
+                    contact.relationshipType.replaceAll("_", " ")}
                 </small>
+                <small>{contact.email}</small>
+                <ContactResponsibilities contact={contact} />
               </div>
               <div className="household-contact-status">
                 <Status tone={contact.portalEnabled ? "good" : "neutral"}>
                   Portal access {contact.portalEnabled ? "on" : "off"}
                 </Status>
-                <small>
-                  Invitation:{" "}
-                  {delivery?.status === "sent"
-                    ? "sent to delivery provider"
-                    : delivery?.status || "not created"}
-                </small>
-                <small>
-                  Account:{" "}
-                  {accessStates.data?.items.find(
-                    (a) => a.linked_contact_id === contact.id,
-                  )?.activation === "signed_in"
-                    ? "has signed in"
-                    : accessStates.data?.items.some(
-                          (a) => a.linked_contact_id === contact.id,
-                        )
-                      ? "provisioned; sign-in not yet recorded"
-                      : accessStates.isError
-                        ? "verification unavailable"
-                        : isDemo
-                          ? "demo account"
-                          : "not provisioned"}
-                </small>
+                <details className="account-contact-details">
+                  <summary>Sign-in details</summary>
+                  <small>
+                    Invitation:{" "}
+                    {delivery?.status === "sent"
+                      ? "Sent to provider"
+                      : delivery?.status || "None recorded"}
+                  </small>
+                  <small>
+                    Account:{" "}
+                    {accessStates.data?.items.find(
+                      (item) => item.linked_contact_id === contact.id,
+                    )?.activation === "signed_in"
+                      ? "Has signed in"
+                      : accessStates.data?.items.some(
+                            (item) => item.linked_contact_id === contact.id,
+                          )
+                        ? "Awaiting first sign-in"
+                        : accessStates.isError
+                          ? "Verification unavailable"
+                          : isDemo
+                            ? "Demo account"
+                            : "No linked sign-in"}
+                  </small>
+                </details>
               </div>
               <div className="household-contact-actions">
                 <button
@@ -468,11 +458,12 @@ export function LinkedContacts({
       {!contacts.length && !adding && (
         <EmptyState
           title="No linked contacts"
-          detail="Adult students can have support people too; access is never limited to minor guardians."
+          detail="Add a guardian, payer, or other support contact."
         />
       )}
       {(adding || editing) && (
         <Drawer
+          className="shb-account-drawer"
           title={
             editing
               ? `${managing ? "Manage Access" : "Edit contact"} · ${editing.fullName}`
@@ -602,10 +593,14 @@ export function LinkedContacts({
                 );
               })}
             </fieldset>
-            <details className="full disclosure-section" open={managing}>
+            <details className="full disclosure-section">
               <summary>Notification preferences</summary>
               <fieldset className="full option-fieldset">
                 <legend>Notifications</legend>
+                <p>
+                  Essential account, scheduling, and payment messages still
+                  apply.
+                </p>
                 <label className="check-row">
                   <input
                     name="canReceiveNotifications"
@@ -628,13 +623,6 @@ export function LinkedContacts({
                       }
                     />
                     {label}
-                    {["accountAccess", "scheduleChanges", "payments"].includes(
-                      key,
-                    ) && (
-                      <small>
-                        Critical messages cannot be disabled when applicable.
-                      </small>
-                    )}
                   </label>
                 ))}
               </fieldset>
@@ -991,12 +979,14 @@ export function Account({
         ? "Password setup pending"
         : "Has signed in"
       : identity
-        ? "Provisioned, sign-in not recorded"
+        ? "Awaiting first sign-in"
         : accounts.isError
           ? "Verification unavailable"
-          : student.portalUsername
-            ? "Linked sign-in"
-            : "No linked sign-in";
+          : !isDemo && accounts.isPending
+            ? "Checking account…"
+            : student.portalUsername
+              ? "Linked sign-in"
+              : "No linked sign-in";
   const [photoNotice, setPhotoNotice] = useState("");
   const toggle = (field: "portalEnabled" | "actorPageEligible") =>
     onSave({ [field]: !student[field] });
@@ -1034,14 +1024,13 @@ export function Account({
       setProfileBusy(false);
     }
   };
+  const billing = invoiceBilling(student, data.linkedContacts);
   return (
     <div className="student-account-layout">
       <Section title="Student account" marked>
         <dl className="household-account-facts">
-          <dt>Studio relationship</dt>
-          <dd>{student.status === "lead" ? "Interested" : student.status}</dd>
-          <dt>Contact email</dt>
-          <dd>{student.email || "No contact email"}</dd>
+          <dt>Account activation</dt>
+          <dd>{accountState}</dd>
           <dt>Login email</dt>
           <dd>
             {identity?.login_email ??
@@ -1049,30 +1038,74 @@ export function Account({
                 ? "Verification unavailable"
                 : "No linked login email")}
           </dd>
-          <dt>Username</dt>
-          <dd>
-            {identity?.login_username ||
-              student.portalUsername ||
-              "No username"}
-          </dd>
-          <dt>Account activation</dt>
-          <dd>{accountState}</dd>
-          <dt>Invitation delivery</dt>
-          <dd>
-            {invitation?.status === "sent"
-              ? "Sent to delivery provider"
-              : (invitation?.status ?? "No invitation recorded")}
-          </dd>
           <dt>Portal access</dt>
           <dd>{student.portalEnabled ? "Enabled" : "Off"}</dd>
           <dt>Booking</dt>
           <dd>
-            Studio booking rules and learner-specific scheduling permissions
-            apply.
+            {student.portalEnabled
+              ? "Uses studio booking rules"
+              : "Portal booking unavailable"}
+          </dd>
+        </dl>
+        <div className="account-action-row">
+          {(accounts.isSuccess || isDemo) && (
+            <PortalInvite
+              accountType="student"
+              email={student.email}
+              identity={identity}
+              busy={settingCredentials}
+              onInvite={onInvite}
+            />
+          )}
+          <SettingToggle
+            title="Student workspace"
+            detail="Portal access for this learner"
+            checked={student.portalEnabled}
+            onChange={() => toggle("portalEnabled")}
+          />
+        </div>
+        <details className="account-contact-details">
+          <summary>Account details</summary>
+          <dl className="household-account-facts">
+            <dt>Contact email</dt>
+            <dd>{student.email || "No contact email"}</dd>
+            <dt>Username</dt>
+            <dd>
+              {identity?.login_username ||
+                student.portalUsername ||
+                "No username"}
+            </dd>
+            <dt>Invitation delivery</dt>
+            <dd>
+              {invitation?.status === "sent"
+                ? "Sent to provider"
+                : (invitation?.status ?? "None recorded")}
+            </dd>
+            <dt>Studio relationship</dt>
+            <dd>{student.status === "lead" ? "Interested" : student.status}</dd>
+          </dl>
+          {!isDemo && (
+            <Link to="?setup=1" state={state}>
+              Review and reuse an existing contact
+            </Link>
+          )}
+        </details>
+      </Section>
+      <Section title="Responsibilities" marked>
+        <dl className="household-account-facts">
+          <dt>Authorized payer</dt>
+          <dd>{billing.issueError ? "Needs setup" : billing.recipient.name}</dd>
+          <dt>Primary scheduling contact</dt>
+          <dd>
+            {data.linkedContacts.find(
+              (contact) =>
+                contact.studentId === student.id &&
+                contact.isPrimarySchedulingContact,
+            )?.fullName ?? "None assigned"}
           </dd>
           {!isDemo && (
             <>
-              <dt>Administrative household</dt>
+              <dt>Household</dt>
               <dd>
                 <Link
                   id="account-household"
@@ -1091,13 +1124,17 @@ export function Account({
             </>
           )}
         </dl>
-        {!isDemo && (
-          <Link className="button-link" to="?setup=1" state={state}>
-            Review and reuse an existing contact
-          </Link>
-        )}
+        <Link
+          className="button-link"
+          to={`/coach/students/${student.id}/payments`}
+          state={state}
+        >
+          Open billing, invoices and payment history
+        </Link>
       </Section>
-      <Section title="Access & visibility" marked>
+      <LinkedContacts data={data} student={student} isDemo={isDemo} />
+      <details className="disclosure-section">
+        <summary>Profile and visibility</summary>
         <div className="settings-list">
           <div className="account-photo-setting">
             {student.profilePhotoUrl && (
@@ -1142,50 +1179,21 @@ export function Account({
             </p>
           )}
           <SettingToggle
-            title="Student workspace"
-            detail="Allow this student or guardian to access shared lessons, practice, and materials."
-            checked={student.portalEnabled}
-            onChange={() => toggle("portalEnabled")}
-          />
-          <SettingToggle
             title="Actor page eligible"
             detail="Allow an approved public actor page for this student."
             checked={student.actorPageEligible}
             onChange={() => toggle("actorPageEligible")}
           />
-          {(accounts.isSuccess || isDemo) && (
-            <PortalInvite
-              accountType="student"
-              label="Student login"
-              email={student.email}
-              identity={identity}
-              busy={settingCredentials}
-              onInvite={onInvite}
-            />
-          )}
         </div>
-      </Section>
-      <LinkedContacts data={data} student={student} isDemo={isDemo} />
-      <div className="coach-account-billing">
-        <CoachBillingSummary
+      </details>
+      <details className="disclosure-section">
+        <summary>Communication</summary>
+        <StudentCommunication
           data={data}
           studentId={student.id}
           isDemo={isDemo}
         />
-        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
-        <Link
-          className="button-link"
-          to={`/coach/students/${student.id}/payments`}
-          state={state}
-        >
-          Open billing, invoices and payment history
-        </Link>
-      </div>
-      <StudentCommunication
-        data={data}
-        studentId={student.id}
-        isDemo={isDemo}
-      />
+      </details>
     </div>
   );
 }

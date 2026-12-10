@@ -919,6 +919,23 @@
   white-space: normal;
 }
 
+.family-home .family-initials {
+  flex: none;
+}
+
+.family-learner-name,
+.family-welcome p,
+.family-dashboard
+  :is(.family-schedule-links, .dashboard-attention, .dashboard-family-row) {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.student-shell > aside .identity > div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 900px) {
   .training-hero,
   .training-hero:has(> .dashboard-portrait) {

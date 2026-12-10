@@ -42,12 +42,19 @@ export function usePortalContexts(
   studentId: string | undefined,
   page: number,
   enabled: boolean,
+  navigationScope?: string,
 ) {
   const identity = useSearchIdentity();
   const client = useQueryClient(),
-    previous = useRef<string | null>(null);
+    previous = useRef<{ learner: string; access: string } | null>(null);
   const query = useQuery({
-    queryKey: ["portal-contexts", identity, studentId || null, page],
+    queryKey: [
+      "portal-contexts",
+      identity,
+      studentId || null,
+      page,
+      navigationScope,
+    ],
     queryFn: ({ signal }) => loadPortalContexts(studentId, page, signal),
     enabled: enabled && !!identity,
     staleTime: 0,
@@ -55,6 +62,7 @@ export function usePortalContexts(
     retry: false,
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
     refetchInterval: 15_000,
   });
   const accessFingerprint = JSON.stringify(query.data?.selected || null);
@@ -63,16 +71,20 @@ export function usePortalContexts(
       return;
     // Writing the already-authorized default student into the URL is not an
     // access change. Evicting its newly mounted queries strands their observers.
-    const selectedId = query.data?.selected?.id || studentId;
-    const next = `${identity}:${selectedId}:${query.isError ? "denied" : accessFingerprint}`;
-    if (previous.current && previous.current !== next && studentId) {
+    const learner = `${identity}:${studentId}`;
+    const access = query.isError ? "denied" : accessFingerprint;
+    if (
+      !query.data?.selected ||
+      (previous.current?.learner === learner &&
+        previous.current.access !== access)
+    ) {
       const matches = (q: { queryKey: readonly unknown[] }) =>
         q.queryKey[0] !== "portal-contexts" && q.queryKey.includes(studentId);
       void client
         .cancelQueries({ predicate: matches })
         .then(() => client.resetQueries({ predicate: matches }));
     }
-    previous.current = next;
+    previous.current = { learner, access };
   }, [
     identity,
     studentId,

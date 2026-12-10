@@ -232,7 +232,7 @@ export function GuardianHome({
             aria-current={all ? "page" : undefined}
             to={portalContextLink(base + "?household=all", studentId)}
           >
-            All students
+            All learners
           </Link>
           {learners.map((learner) => {
             const name = learner.preferredName || learner.fullName;
@@ -253,7 +253,7 @@ export function GuardianHome({
                 <span className="family-initials" aria-hidden="true">
                   {initials}
                 </span>
-                {name}
+                <span className="family-learner-name">{name}</span>
               </Link>
             );
           })}

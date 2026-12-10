@@ -11,3 +11,20 @@ Use the protected Coach’D staging preview and the synthetic Coach sign-in from
 Archiving requires an empty household and preserves its history. Restoring a household makes it available for future assignments. Student removal, identity relinking, and consent-based adult transitions use the existing reviewed procedures. Booking authority follows existing scheduling and booking rules. The release adds no separate per-student booking switch.
 
 The migration adds administrative household and membership tables, coach-scoped reads and mutations, and separates login email and queued credential delivery from contact changes. It requires no content backfill.
+
+## Focused second review
+
+- In a learner’s **Account**, try the main invitation or recovery action, review the payer and scheduling contact, and open **Manage Access**. Contact email and invitation delivery are under **Account details**.
+- In **Billing**, check the balance, credits, packages, and payer before opening lesson charges or payment history. In a named household, use **Billing** to check the same information by learner.
+- Review a membership change. Check the learner, destination, effective time, and visible commitments. Open additional details when needed, then check the movement and actor in **History**.
+- In the portal, review the independent student home and switch between authorized learners in **Family Hub**. Check a narrow viewport. Synthetic test evidence covers the revoked-learner case.
+
+## Perspectives for the remaining releases
+
+Each release reviews the applicable coach, independent student, guardian, household user, and authorized payer journeys.
+
+- **SH-C1 Billing** includes learner and guardian summaries, obligations, payment history, credits, packages, and authorized payment actions.
+- **SH-C2a Package offerings** includes finding, understanding, and purchasing eligible offers.
+- **SH-C2b Custom packages** includes personalized offers, terms, expiration, use, shared eligibility, acceptance, and renewal.
+- **SH-C2c Individualized pricing** shows applicable prices in authorized booking and purchasing flows. Private administrative pricing reasons stay in the coach workspace.
+- **SH-D Connected experience** unifies the earlier improvements across navigation, account, training, scheduling, billing, accessibility, and mobile.

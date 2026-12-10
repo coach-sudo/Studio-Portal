@@ -1,5 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { loadFinancialOverview } from "../../data/studentWorkspace";
+import { CoachBillingSummary } from "../finance/CoachBillingSummary";
+import { ContactResponsibilities } from "./ContactResponsibilities";
+import { invoiceBilling } from "../../domain/invoiceBilling";
 import { formatMoney } from "../../domain/finance";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { ArrowLeft, ArrowRight, Users } from "lucide-react";
@@ -20,6 +23,7 @@ import { RecordUnavailable } from "../../components/RecordRoute";
 import {
   householdRecordPath,
   useCoachHouseholds,
+  useHouseholdActivity,
   useManageHousehold,
   type HouseholdAction,
   type HouseholdEntry,
@@ -58,7 +62,7 @@ function HouseholdForm({
     if (!pending) onClose();
   };
   return (
-    <Drawer title={title} onClose={close}>
+    <Drawer title={title} className="shb-account-drawer" onClose={close}>
       <form
         className="workflow-content household-form"
         aria-busy={pending}
@@ -96,41 +100,61 @@ function HouseholdForm({
 }
 
 export function ImpactSummary({ impact }: { impact: HouseholdImpact }) {
+  const needsReview = impact.sharedPackages.filter((pack) => !pack.eligible);
   return (
     <div className="household-impact">
-      <h3>Existing responsibilities and commitments</h3>
-      {impact.affiliations.length > 0 && (
-        <ul>
-          {impact.affiliations.map((contact) => (
-            <li key={contact.id}>
-              {contact.full_name}
-              {contact.relationship_type === "guardian" && " · Guardian"}
-              {contact.is_primary_payer && " · Primary payer"}
-              {contact.is_primary_scheduling_contact && " · Scheduling contact"}
+      {(impact.openInvoices > 0 || impact.creditReservations > 0) && (
+        <ul className="household-commitments">
+          {impact.openInvoices > 0 && (
+            <li>
+              {impact.openInvoices} open{" "}
+              {impact.openInvoices === 1 ? "invoice" : "invoices"}
             </li>
-          ))}
+          )}
+          {impact.creditReservations > 0 && (
+            <li>
+              {impact.creditReservations} scheduled credit{" "}
+              {impact.creditReservations === 1 ? "reservation" : "reservations"}
+            </li>
+          )}
         </ul>
       )}
-      <p>
-        {impact.openInvoices} open invoices · {impact.creditReservations}{" "}
-        scheduled credit reservations
-      </p>
-      {impact.sharedPackages.length > 0 && (
-        <ul>
-          {impact.sharedPackages.map((pack) => (
-            <li key={`${pack.package_id}-${pack.student_id}`}>
-              {pack.beneficiary} ·{" "}
-              {pack.eligible
-                ? "Eligible shared-package beneficiary"
-                : "Shared-package eligibility needs review"}
-            </li>
-          ))}
-        </ul>
+      {needsReview.length > 0 && (
+        <p role="status">
+          Review shared-package eligibility for{" "}
+          {needsReview.map((pack) => pack.beneficiary).join(", ")}.
+        </p>
       )}
-      <p>
-        Existing permissions, payer assignments, lessons, and credits stay with
-        their current records.
-      </p>
+      {(impact.affiliations.length > 0 || impact.sharedPackages.length > 0) && (
+        <details>
+          <summary>Contacts and shared packages</summary>
+          {impact.affiliations.length > 0 && (
+            <ul>
+              {impact.affiliations.map((contact) => (
+                <li key={contact.id}>
+                  {contact.full_name}
+                  {contact.relationship_type === "guardian" && " · Guardian"}
+                  {contact.is_primary_payer && " · Primary payer"}
+                  {contact.is_primary_scheduling_contact &&
+                    " · Primary scheduling contact"}
+                </li>
+              ))}
+            </ul>
+          )}
+          {impact.sharedPackages.length > 0 && (
+            <ul>
+              {impact.sharedPackages.map((pack) => (
+                <li key={`${pack.package_id}-${pack.student_id}`}>
+                  {pack.beneficiary} ·{" "}
+                  {pack.eligible
+                    ? "Eligible shared-package beneficiary"
+                    : "Eligibility needs review"}
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
     </div>
   );
 }
@@ -154,23 +178,21 @@ function OutstandingBalance({ studentId }: { studentId: string }) {
       </p>
     );
   const balances = finance.data.balances.filter((item) => item.dueMinor > 0);
-  return (
+  return balances.length ? (
     <p>
-      {balances.length
-        ? "Outstanding balance " +
-          balances
-            .map((item) => formatMoney(item.dueMinor, item.currency))
-            .join(", ")
-        : "No outstanding balance recorded"}
+      Outstanding balance{" "}
+      {balances
+        .map((item) => formatMoney(item.dueMinor, item.currency))
+        .join(", ")}
     </p>
-  );
+  ) : null;
 }
 
 function CreationImpact({ data, student }: { data: Data; student: Student }) {
   const review = useCoachHouseholds(data.studioId, "impact", student.id, true);
   return (
-    <details>
-      <summary>Review {student.fullName}</summary>
+    <article className="household-creation-impact">
+      <h3>Review {student.fullName}</h3>
       {review.isError && (
         <button type="button" onClick={() => void review.refetch()}>
           Retry impact review
@@ -178,14 +200,16 @@ function CreationImpact({ data, student }: { data: Data; student: Student }) {
       )}
       {review.data ? (
         <>
-          <p>{review.data.membership?.name ?? "No current household"}</p>
-          <ImpactSummary impact={review.data} />
+          {review.data.membership && (
+            <p role="status">Already in {review.data.membership.name}.</p>
+          )}
           <OutstandingBalance studentId={student.id} />
+          <ImpactSummary impact={review.data} />
         </>
       ) : (
         !review.isError && <p role="status">Loading responsibilities…</p>
       )}
-    </details>
+    </article>
   );
 }
 
@@ -475,8 +499,12 @@ function ChangeMembership({
               )}
             </dd>
           </dl>
-          <ImpactSummary impact={review.data} />
           <OutstandingBalance studentId={student} />
+          <ImpactSummary impact={review.data} />
+          <p className="household-change-note">
+            Access, payer assignments, lessons, and credits stay with their
+            current records.
+          </p>
         </>
       )}
     </HouseholdForm>
@@ -643,7 +671,7 @@ export function AdministrativeHousehold({
     data.studioId,
     "directory",
     undefined,
-    !!assignment,
+    !!assignment || tab === "history",
   );
   const manage = useManageHousehold(data.studioId);
   const household = record.data;
@@ -718,6 +746,12 @@ export function AdministrativeHousehold({
           Accounts &amp; access
         </button>
         <button
+          aria-current={tab === "billing" ? "page" : undefined}
+          onClick={() => view("billing")}
+        >
+          Billing
+        </button>
+        <button
           aria-current={tab === "history" ? "page" : undefined}
           onClick={() => view("history")}
         >
@@ -726,66 +760,55 @@ export function AdministrativeHousehold({
       </nav>
       {notice && <p role="status">{notice}</p>}
       {tab === "history" ? (
-        <Section title="Membership and activity" marked>
-          {history.isPending && <p role="status">Loading history…</p>}
-          {history.isError && (
-            <button onClick={() => void history.refetch()}>
-              Retry history
-            </button>
-          )}
-          {history.data && (
-            <>
-              <h3>Recent memberships</h3>
-              {history.data.memberships.length ? (
-                <ul className="household-history">
-                  {history.data.memberships.map((item) => (
-                    <li key={item.id}>
-                      <strong>{item.full_name}</strong>
-                      <small>
-                        {formatStudioDateTime(
-                          item.started_at,
-                          data.settings.timezone,
-                        )}
-                        {item.ended_at
-                          ? ` to ${formatStudioDateTime(item.ended_at, data.settings.timezone)}`
-                          : " · Active"}
-                      </small>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>No membership changes yet.</p>
-              )}
-              <h3>Recent administrative activity</h3>
-              <ul className="household-history">
-                {history.data.activity.map((item) => (
-                  <li key={item.id}>
-                    <strong>
-                      {(
-                        {
-                          create: "Household created",
-                          rename: "Household renamed",
-                          archive: "Household archived",
-                          restore: "Household restored",
-                          add: "Learner added",
-                          move: "Learner moved here",
-                          move_out: "Learner moved out",
-                          end: "Membership ended",
-                        } as Record<string, string>
-                      )[item.action.split(".").pop() ?? ""] ??
-                        "Household updated"}
-                    </strong>
-                    <small>
-                      {formatStudioDateTime(
-                        item.created_at,
-                        data.settings.timezone,
+        <HouseholdHistory
+          data={data}
+          household={household}
+          directory={records.data ?? []}
+          history={history}
+        />
+      ) : tab === "billing" ? (
+        <Section title="Billing by learner" marked>
+          <div className="household-learners">
+            {household.members
+              .filter((member) => !member.removed)
+              .map((member) => {
+                const learner = data.students.find(
+                  (student) => student.id === member.student_id,
+                );
+                const payer = learner
+                  ? invoiceBilling(learner, data.linkedContacts)
+                  : undefined;
+                return (
+                  <article key={member.id} className="household-learner">
+                    <header>
+                      <h3>{member.full_name}</h3>
+                      {link(
+                        studentPath(member.student_id) + "/payments",
+                        `member-billing-${member.id}`,
+                        "Open learner billing",
                       )}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+                    </header>
+                    <CoachBillingSummary
+                      data={data}
+                      studentId={member.student_id}
+                      isDemo={false}
+                      showPackages
+                    />
+                    {payer && (
+                      <p>
+                        Authorized payer ·{" "}
+                        {payer.issueError
+                          ? "Needs setup"
+                          : payer.recipient.name}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            {!household.members.some((member) => !member.removed) && (
+              <p>No active learners.</p>
+            )}
+          </div>
         </Section>
       ) : tab === "access" ? (
         <HouseholdAccessSection data={data} household={household} link={link} />
@@ -924,6 +947,134 @@ export function AdministrativeHousehold({
   );
 }
 
+const historyLabels: Record<string, string> = {
+  "household.create": "Created",
+  "household.rename": "Renamed",
+  "household.archive": "Archived",
+  "household.restore": "Restored",
+  "household.add": "Joined",
+  "household.move": "Moved here",
+  "household.move_out": "Moved out",
+  "household.end": "Membership ended",
+};
+
+function HouseholdHistory({
+  data,
+  household,
+  directory,
+  history,
+}: {
+  data: Data;
+  household: HouseholdRecord;
+  directory: HouseholdEntry[];
+  history: ReturnType<typeof useCoachHouseholds<"history">>;
+}) {
+  const audit = useHouseholdActivity(data.studioId, household.id, true);
+  const membershipEvents = audit.data?.filter((item) =>
+    [
+      "household.create",
+      "household.add",
+      "household.move",
+      "household.move_out",
+      "household.end",
+    ].includes(item.action),
+  );
+  const houseName = (id?: string | null) =>
+    id
+      ? id === household.id
+        ? household.name
+        : (directory.find((row) => row.id === id)?.name ?? "Another household")
+      : "No household";
+  const date = (value: string) =>
+    formatStudioDateTime(value, data.settings.timezone);
+  const timeline = membershipEvents?.length
+    ? membershipEvents.map((event) => {
+        const ids = event.after?.studentIds?.length
+          ? event.after.studentIds
+          : [event.after?.studentId];
+        const names = ids.flatMap((id) => {
+          const name =
+            data.students.find((row) => row.id === id)?.fullName ??
+            history.data?.memberships.find((row) => row.student_id === id)
+              ?.full_name;
+          return name ? [name] : [];
+        });
+        return {
+          id: event.id,
+          name: names.join(", ") || "Household",
+          label: historyLabels[event.action],
+          at: event.after?.effectiveAt ?? event.created_at,
+          actor: event.actor,
+          movement:
+            event.action === "household.create"
+              ? undefined
+              : `${houseName(event.before?.householdId)} → ${houseName(event.after?.householdId)}`,
+        };
+      })
+    : history.data?.memberships.map((item) => ({
+        id: item.id,
+        name: item.full_name,
+        label: item.ended_at ? "Membership ended" : "Joined",
+        at: item.ended_at ?? item.started_at,
+        actor: undefined,
+        movement: undefined,
+      }));
+  return (
+    <Section title="Membership history" marked>
+      {history.isPending && <p role="status">Loading history…</p>}
+      {history.isError && (
+        <button onClick={() => void history.refetch()}>Retry history</button>
+      )}
+      {audit.isError && (
+        <p>
+          Detailed activity is unavailable.{" "}
+          <button onClick={() => void audit.refetch()}>Retry activity</button>
+        </p>
+      )}
+      {!!timeline?.length && (
+        <ol className="household-history">
+          {[...timeline]
+            .sort((a, b) => b.at.localeCompare(a.at))
+            .map((item) => (
+              <li key={item.id}>
+                <strong>
+                  {item.name} · {item.label}
+                </strong>
+                <small>
+                  {date(item.at)}
+                  {item.actor && ` · ${item.actor}`}
+                </small>
+                {item.movement && <span>{item.movement}</span>}
+              </li>
+            ))}
+        </ol>
+      )}
+      {history.data && !timeline?.length && <p>No membership changes yet.</p>}
+      {!!history.data?.activity.length && (
+        <details className="account-contact-details">
+          <summary>Administrative activity</summary>
+          <ul className="household-history">
+            {history.data.activity.map((item) => {
+              const actor = audit.data?.find(
+                (event) => event.id === item.id,
+              )?.actor;
+              return (
+                <li key={item.id}>
+                  <strong>{historyLabels[item.action] ?? "Updated"}</strong>
+                  <small>
+                    {date(item.created_at)}
+                    {actor && ` · ${actor}`}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+    </Section>
+  );
+}
+
 function HouseholdAccessSection({
   household,
   data,
@@ -961,42 +1112,11 @@ function HouseholdAccessSection({
                     <div key={contact.id}>
                       <strong>{contact.fullName}</strong>
                       <span>{contact.email}</span>
+                      <ContactResponsibilities contact={contact} />
                       <small>
-                        {[
-                          contact.userId
-                            ? "Linked sign-in"
-                            : "No linked sign-in",
-                          contact.relationshipType === "guardian"
-                            ? "Guardian"
-                            : "",
-                          contact.isPrimaryPayer ? "Primary payer" : "",
-                          contact.isPrimarySchedulingContact
-                            ? "Scheduling contact"
-                            : "",
-                          contact.canReceiveNotifications
-                            ? "Communication recipient"
-                            : "",
-                          contact.portalEnabled
-                            ? "Portal enabled"
-                            : "Portal off",
-                          contact.portalEnabled && contact.canViewSchedule
-                            ? "Schedule"
-                            : "",
-                          contact.portalEnabled && contact.canManageLessons
-                            ? "Manage lessons"
-                            : "",
-                          contact.portalEnabled && contact.canViewWork
-                            ? "Training & materials"
-                            : "",
-                          contact.portalEnabled && contact.canManageProfile
-                            ? "Profile"
-                            : "",
-                          contact.portalEnabled && contact.canViewFinance
-                            ? "Financial information"
-                            : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                        {contact.portalEnabled
+                          ? "Portal access on"
+                          : "Portal access off"}
                       </small>
                       {link(
                         `${base}/contacts/${contact.id}`,

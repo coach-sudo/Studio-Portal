@@ -54,6 +54,7 @@
 
 .workspace-toolbar-context select {
   min-width: 0;
+  max-inline-size: 100%;
   width: 100%;
   min-height: 44px;
 }
@@ -120,5 +121,11 @@
     max-width: none;
     margin-block-start: var(--space-1);
     padding-inline: var(--space-1);
+  }
+}
+
+@media (max-width: 420px) {
+  .student-shell .workspace-toolbar-context label {
+    display: grid;
   }
 }

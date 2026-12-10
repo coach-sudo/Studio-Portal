@@ -72,6 +72,62 @@ export const householdRecordPath = (id: string) =>
 export type HouseholdRecord = NonNullable<z.infer<typeof profile>>;
 export type HouseholdEntry = z.infer<typeof directory>[number];
 export type HouseholdImpact = z.infer<typeof impact>;
+const auditState = z.object({
+  studentId: z.string().nullish(),
+  studentIds: z.array(z.string()).nullish(),
+  householdId: z.string().nullish(),
+  effectiveAt: z.string().nullish(),
+});
+
+export function useHouseholdActivity(
+  studioId: string,
+  householdId: string,
+  enabled: boolean,
+) {
+  const identity = usePrivateIdentity();
+  return useQuery({
+    queryKey: [queryScope, identity, studioId, "activity", householdId],
+    enabled: enabled && !!identity && !!studioId,
+    queryFn: async ({ signal }) => {
+      if (!supabase) throw new Error("Studio unavailable.");
+      const { data, error } = await supabase
+        .from("audit_events")
+        .select("id,actor_id,action,created_at,before_state,after_state")
+        .eq("studio_id", studioId)
+        .eq("entity_type", "household")
+        .eq("entity_id", householdId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(50)
+        .abortSignal(signal);
+      if (error) throw error;
+      const actors = [
+        ...new Set(
+          data.flatMap((item) => (item.actor_id ? [item.actor_id] : [])),
+        ),
+      ];
+      const staff = actors.length
+        ? await supabase
+            .from("memberships")
+            .select("user_id,display_name")
+            .eq("studio_id", studioId)
+            .eq("role", "coach")
+            .in("user_id", actors)
+            .abortSignal(signal)
+        : undefined;
+      return data.map((item) => ({
+        id: item.id,
+        action: item.action,
+        created_at: item.created_at,
+        actor: staff?.data?.find((person) => person.user_id === item.actor_id)
+          ?.display_name,
+        before: auditState.safeParse(item.before_state).data,
+        after: auditState.safeParse(item.after_state).data,
+      }));
+    },
+  });
+}
+
 export type HouseholdAction =
   "create" | "rename" | "archive" | "restore" | "add" | "move" | "end";
 

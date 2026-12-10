@@ -40,9 +40,6 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
-.coach-account-billing {
-  grid-column: 1 / -1;
-}
 .student-billing-controls input[type="search"] {
   width: 100%;
 }
@@ -50,15 +47,13 @@
   width: min(100%, 960px);
   max-width: 960px;
 }
-.lesson-invoice-grid,
-.student-billing-grid {
+.lesson-invoice-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
   align-items: start;
   gap: 20px;
 }
 .lesson-invoice-summary,
-.student-billing-sidebar,
 .lesson-invoice-payer {
   display: grid;
   gap: 12px;
@@ -68,21 +63,19 @@
 }
 .coach-billing-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-bottom: 20px;
+  margin-bottom: 0.75rem;
 }
 .coach-billing-metrics > div {
   display: grid;
   align-content: start;
   gap: 5px;
-  padding: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  padding-block: 0.4rem;
+  min-inline-size: 0;
 }
-.coach-billing-metrics > div:first-child {
-  background: light-dark(#e5efe1, #19372d);
+.coach-billing-metrics.with-packages {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
 .coach-billing-metrics strong {
   font-size: clamp(1.15rem, 3vw, 1.8rem);
@@ -95,6 +88,30 @@
 .student-billing-controls label {
   display: grid;
   gap: 5px;
+}
+.billing-primary-actions,
+.billing-active-packages li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+.billing-active-packages {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.billing-active-packages li {
+  justify-content: space-between;
+  border-block-end: 1px solid var(--line);
+  padding-block: 0.5rem;
+}
+.student-billing-workspace
+  :is(.lesson-invoice-rows li, .billing-lesson-actions, .table-list > article)
+  > * {
+  min-inline-size: 0;
+}
+.student-billing-workspace .lesson-invoice-rows li {
+  flex-wrap: wrap;
 }
 .student-billing-workspace .lesson-invoice-rows li {
   align-items: start;
@@ -160,12 +177,8 @@
   block-size: 18px;
   flex: 0 0 auto;
 }
-.student-billing-workspace .student-billing-grid .section {
-  margin-block: 0;
-}
 @media (max-width: 740px) {
-  .lesson-invoice-grid,
-  .student-billing-grid {
+  .lesson-invoice-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
