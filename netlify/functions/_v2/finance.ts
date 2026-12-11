@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
+import { z } from "zod";
 import { json } from "../_shared/http";
 import {
   derivePackageValues,
@@ -44,6 +45,70 @@ export async function handleFinanceCommands(
     if (result.error) throw result.error;
     return result.data;
   };
+
+  if (domain === "finance" && input.command === "package_offer_quotes") {
+    const { studentId, definitionIds } = z
+      .object({
+        studentId: z.uuid(),
+        definitionIds: z.array(z.uuid()).min(1).max(50),
+      })
+      .parse(input.payload);
+    const [{ data: auth }, { data: student }, access] = await Promise.all([
+      db.auth.getUser(),
+      db
+        .from("students")
+        .select("studio_id")
+        .eq("id", studentId)
+        .is("deleted_at", null)
+        .maybeSingle(),
+      db.rpc("can_view_student_finance", { target_student: studentId }),
+    ]);
+    if (
+      !auth.user ||
+      !student ||
+      access.error ||
+      !access.data ||
+      !(await canManagePackagePayment(
+        auth.user.id,
+        studentId,
+        student.studio_id,
+      ))
+    )
+      throw new Error("FORBIDDEN");
+    const { data: definitions, error } = await db
+      .from("package_definitions")
+      .select("*,package_billing_options!inner(id)")
+      .in("id", [...new Set(definitionIds)])
+      .eq("studio_id", student.studio_id)
+      .eq("active", true)
+      .eq("visibility", "public")
+      .eq("direct_purchase", true)
+      .eq("pricing_status", "current")
+      .eq("package_billing_options.active", true)
+      .not("package_billing_options.stripe_price_id", "is", null);
+    if (error) throw error;
+    const service = serviceClient();
+    const quotes = await Promise.allSettled(
+      definitions.map(async (definition) => {
+        const quote = await quotePackageDefinition(
+          service,
+          definition,
+          studentId,
+        );
+        return {
+          id: definition.id,
+          priceMinor: quote.price_minor,
+          currency: quote.currency,
+          discountMinor: quote.discount_minor,
+        };
+      }),
+    );
+    return json({
+      resource: quotes.flatMap((quote) =>
+        quote.status === "fulfilled" ? [quote.value] : [],
+      ),
+    });
+  }
 
   const resumePackageCheckout = async (
     stripe: Stripe,

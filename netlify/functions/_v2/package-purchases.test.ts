@@ -2,6 +2,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleFinanceCommands } from "./finance";
 
+const quoteStudent = "00000000-0000-4000-8000-000000000001";
+const quoteOffering = "00000000-0000-4000-8000-000000000002";
+
 const mocks = vi.hoisted(() => ({
   service: vi.fn(),
   retrieve: vi.fn(),
@@ -87,10 +90,15 @@ function fixture(
     rpc: vi.fn(async (name: string, args: any) => {
       if (name === "is_studio_coach") return { data: false, error: null };
       if (name === "training_lesson_checkout")
-        return { data: { studentIds: canPay ? ["student"] : [] }, error: null };
+        return {
+          data: { studentIds: canPay ? ["student", quoteStudent] : [] },
+          error: null,
+        };
       if (name === "can_view_student_finance")
         return {
-          data: args.target_student === "student" && financeAccess,
+          data:
+            ["student", quoteStudent].includes(args.target_student) &&
+            financeAccess,
           error: null,
         };
       if (name === "claim_package_purchase") {
@@ -152,6 +160,14 @@ function fixture(
         eq(column: string, value: unknown) {
           filters.push([table, column, value]);
           return query;
+        },
+        in(column: string, values: string[]) {
+          filters.push([table, column, values]);
+          return query;
+        },
+        async not(column: string, operator: string, value: unknown) {
+          filters.push([table, `${column}:${operator}`, value]);
+          return { data: [{ ...rows[table], id: quoteOffering }], error: null };
         },
         is() {
           return query;
@@ -220,21 +236,75 @@ function fixture(
           name === "cancel_package_subscription" ? "subscription" : undefined,
         idempotencyKey: "purchase-key",
         expectedVersion: 0,
-        payload: {
-          packageId: "existing-package",
-          packageDefinitionId: "definition",
-          definitionId: "definition",
-          studentId: "student",
-          renewalMode: "one_time",
-          expectedPriceMinor: amount,
-          expectedCurrency: "USD",
-        },
+        payload:
+          name === "package_offer_quotes"
+            ? {
+                studentId: quoteStudent,
+                definitionIds: [quoteOffering],
+              }
+            : {
+                packageId: "existing-package",
+                packageDefinitionId: "definition",
+                definitionId: "definition",
+                studentId: "student",
+                renewalMode: "one_time",
+                expectedPriceMinor: amount,
+                expectedCurrency: "USD",
+              },
       },
       audit,
       requireCoach,
     } as never);
   return { writes, filters, command, requireCoach, rpc: db.rpc };
 }
+
+it("returns only the learner's canonical public offer quote when its pricing service is hidden", async () => {
+  const { command, filters, writes } = fixture();
+  const response = await command("finance", "package_offer_quotes");
+  expect(await response?.json()).toEqual({
+    resource: [
+      {
+        id: quoteOffering,
+        priceMinor: 28800,
+        currency: "USD",
+        discountMinor: 3200,
+      },
+    ],
+  });
+  expect(filters).toEqual(
+    expect.arrayContaining([
+      ["package_definitions", "studio_id", "studio"],
+      ["package_definitions", "visibility", "public"],
+      ["package_definitions", "active", true],
+      ["package_definitions", "direct_purchase", true],
+      ["package_definitions", "pricing_status", "current"],
+      [
+        "package_definitions",
+        "package_billing_options.stripe_price_id:is",
+        null,
+      ],
+      ["student_pricing_rules", "student_id", quoteStudent],
+    ]),
+  );
+  expect(response?.headers.get("cache-control")).toBe("no-store");
+  expect(writes).toEqual([]);
+});
+
+it.each([
+  [false, true],
+  [true, false],
+])(
+  "denies package quotes without finance access and payer authority (%s,%s)",
+  async (finance, payer) => {
+    const { command, filters } = fixture(true, false, finance, payer);
+    await expect(command("finance", "package_offer_quotes")).rejects.toThrow(
+      "FORBIDDEN",
+    );
+    expect(filters.some(([table]) => table === "package_definitions")).toBe(
+      false,
+    );
+  },
+);
 
 beforeEach(() => {
   vi.resetAllMocks();

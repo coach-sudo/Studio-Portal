@@ -43,7 +43,8 @@ async function sendPaymentSettings(
 export function StudentPaymentSettings({
   studentId,
   studentName,
-  billingEmail,
+  contactEmail,
+  canEditContact,
   guardian,
   permitted,
   checking,
@@ -51,7 +52,8 @@ export function StudentPaymentSettings({
 }: {
   studentId: string;
   studentName: string;
-  billingEmail?: string;
+  contactEmail?: string;
+  canEditContact: boolean;
   guardian: boolean;
   permitted: boolean;
   checking: boolean;
@@ -122,13 +124,17 @@ export function StudentPaymentSettings({
         <div className="settings-list">
           <div className="data-summary">
             <div>
-              <strong>Billing contact</strong>
+              <strong>Your contact email</strong>
+              <small>{contactEmail || "No contact email on file."}</small>
+              {canEditContact && (
+                <Link to={{ search, hash: "#profile-timezone" }} state={state}>
+                  Edit your contact details
+                </Link>
+              )}
               <small>
-                {billingEmail || "Add your billing email in your profile."}
+                For a billing address or invoice recipient change, contact the
+                studio.
               </small>
-              <Link to={{ search, hash: "#profile-timezone" }} state={state}>
-                Edit contact details
-              </Link>
             </div>
           </div>
           {checking ? (
@@ -213,9 +219,7 @@ export function StudentPaymentSettings({
             </>
           ) : (
             <p>
-              {billingEmail
-                ? "The studio can confirm who is responsible for lesson payments."
-                : "Save your billing email to complete your contact information. Your studio can help confirm payment responsibility."}
+              The studio can confirm who is responsible for lesson payments.
             </p>
           )}
         </div>

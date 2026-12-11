@@ -1042,7 +1042,7 @@ test("calendar package renewal requires the user to choose a cadence", async ({
   await expect(
     page.getByRole("heading", { name: "Recurring packages" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Choose package" }).first().click();
+  await page.getByRole("button", { name: "Buy package" }).first().click();
   const dialog = page.getByRole("dialog");
   const checkout = dialog.getByRole("button", {
     name: "Continue to secure checkout",

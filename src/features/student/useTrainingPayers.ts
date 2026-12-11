@@ -4,6 +4,7 @@ import { useSearchIdentity } from "../../data/globalSearch";
 
 interface Payers {
   ready: boolean;
+  packageCheckoutReady?: boolean;
   studentIds: string[];
   attempts: {
     id: string;
