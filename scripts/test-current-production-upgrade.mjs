@@ -402,10 +402,7 @@ if (files.includes(householdMigration)) {
   assert.equal(legacyClaim(), manual);
 
   cli("migration", "up", "--local");
-  assert.deepEqual(history(), [
-    ...productionVersions,
-    householdMigration.split("_")[0],
-  ]);
+  assert.deepEqual(history(), versions);
   assert.equal(beforeOutbox(), originalOutbox);
   assert.equal(mailContracts(), originalContracts);
   assert.equal(legacyClaim(), manual);
