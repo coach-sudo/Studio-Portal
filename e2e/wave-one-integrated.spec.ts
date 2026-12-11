@@ -202,7 +202,8 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
       fullPage: true,
     });
     await openPayments(f.secondStudent);
-    await expect(outstanding).toContainText("No recorded amount due");
+    await expect(outstanding).toContainText("USD");
+    await expect(outstanding).toContainText("0.00");
     await expect(metric("Unused Credits")).toHaveText("0");
     await expect(metric("Available to Book")).toHaveText("0");
     await expect(metric("Reserved for Upcoming Lessons")).toHaveText("0");
