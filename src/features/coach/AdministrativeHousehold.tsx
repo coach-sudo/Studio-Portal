@@ -771,6 +771,7 @@ export function AdministrativeHousehold({
         />
       ) : tab === "billing" ? (
         <HouseholdBillingBalances
+          allMembers
           nameFilter
           showLessonCredits
           learners={household.members

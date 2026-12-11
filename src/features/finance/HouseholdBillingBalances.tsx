@@ -14,6 +14,7 @@ type Overview = Awaited<ReturnType<typeof loadFinancialOverview>>;
 export function HouseholdBillingBalances({
   learners,
   title = "Billing by learner",
+  allMembers = false,
   nameFilter,
   showLessonCredits = false,
   renderPayer,
@@ -22,6 +23,7 @@ export function HouseholdBillingBalances({
 }: {
   learners: BillingLearner[];
   title?: string;
+  allMembers?: boolean;
   nameFilter?: boolean;
   showLessonCredits?: boolean;
   renderPayer?: (learner: BillingLearner) => ReactNode;
@@ -98,7 +100,9 @@ export function HouseholdBillingBalances({
               ? "Selected learner amount due"
               : matching.length > page.visible.length
                 ? "Amount due for learners shown"
-                : "Household amount due"}
+                : allMembers
+                  ? "Household amount due"
+                  : "Amount due for authorized learners"}
           </strong>
           <div className="billing-amounts total-amounts" role="status">
             {pending

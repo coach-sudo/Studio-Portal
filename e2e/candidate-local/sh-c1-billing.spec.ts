@@ -68,6 +68,9 @@ test("household billing keeps currencies, history and finance access scoped to l
     }),
   });
   await expect(group.getByRole("status").first()).toContainText("USD 60.00");
+  await expect(
+    group.getByText("Amount due for authorized learners"),
+  ).toBeVisible();
   await expect(group.getByRole("status").first()).toContainText("EUR 40.00");
   await expect(group.getByText("Account credit USD 25.00")).toBeVisible();
   expect(historyRequests).toBe(0);
