@@ -25,6 +25,7 @@ export async function installFixture(
     studentEmail?: string;
     guardianEmail?: string;
     secondGuardianLearner?: string;
+    secondGuardianFinance?: boolean;
   } = {},
 ) {
   const identity = role === "student" ? ids.learner : ids[role];
@@ -539,7 +540,7 @@ export async function installFixture(
             fullName: names.secondGuardianLearner,
             preferredName: names.secondGuardianLearner,
             isMinor: true,
-            canViewFinance: false,
+            canViewFinance: names.secondGuardianFinance ?? false,
             canViewWork: false,
           });
         return reply(route, {

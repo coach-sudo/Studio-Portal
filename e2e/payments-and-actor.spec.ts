@@ -19,7 +19,7 @@ test("@journey Journey 08: a student can review receipts while their designated 
     page.getByText(`${runtime.runId} Four-session package`).first(),
   ).toBeVisible();
   await expect(page.getByText(`${runtime.runId} fixture payment`)).toBeHidden();
-  await page.locator("summary", { hasText: "Receipts & adjustments" }).focus();
+  await page.locator("summary", { hasText: "Payment history" }).focus();
   await page.keyboard.press("Enter");
   await expect(
     page.getByText(`${runtime.runId} fixture payment`),

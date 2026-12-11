@@ -36,3 +36,10 @@ export const formatMoney = (minor: number, currency = "USD") =>
   new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
     minor / 100,
   );
+
+export const formatCurrencyAmount = (minor: number, currency: string) =>
+  new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+    currencyDisplay: "code",
+  }).format(minor / 100);

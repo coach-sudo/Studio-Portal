@@ -48,7 +48,7 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
       .locator("strong");
   const outstanding = page
     .getByLabel("Billing summary")
-    .getByText("Outstanding", { exact: true })
+    .getByText("Amount due", { exact: true })
     .locator("..")
     .locator("strong");
   const verifyTotals = async (due: string) => {
@@ -98,7 +98,8 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
       reviewRequired: false,
       balances: [{ currency: "USD", dueMinor: Number(due) * 100 }],
     });
-    await expect(outstanding).toHaveText(`$${Number(due).toFixed(2)}`);
+    await expect(outstanding).toContainText("USD");
+    await expect(outstanding).toContainText(Number(due).toFixed(2));
     expect(
       f.sql(
         `select -coalesce(sum(quantity),0) from package_credit_entries where package_id='${pkg}' and lesson_id is not null`,
@@ -201,7 +202,8 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
       fullPage: true,
     });
     await openPayments(f.secondStudent);
-    await expect(outstanding).toHaveText("$0.00");
+    await expect(outstanding).toContainText("USD");
+    await expect(outstanding).toContainText("0.00");
     await expect(metric("Unused Credits")).toHaveText("0");
     await expect(metric("Available to Book")).toHaveText("0");
     await expect(metric("Reserved for Upcoming Lessons")).toHaveText("0");

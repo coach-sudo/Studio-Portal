@@ -21,7 +21,11 @@ import {
   Status,
 } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
-import { formatMoney, packageSummary } from "../../domain/finance";
+import {
+  formatCurrencyAmount,
+  formatMoney,
+  packageSummary,
+} from "../../domain/finance";
 import { directLessonReceipt } from "../../domain/directLessonReceipt";
 import {
   recentLessonDuration,
@@ -33,12 +37,14 @@ import {
   packageBenefitLines,
   isCalendarRenewal,
 } from "../../domain/packagePresentation";
-import { formatStudioDate } from "../../domain/presentation";
+import { formatStudioDate, studioDateKey } from "../../domain/presentation";
+import { useInvoices } from "../../data/invoices";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
 import { type Snapshot } from "./StudentPortal.shared";
 import { InvoiceWorkspace } from "../finance/InvoiceWorkspace";
+import { OpenInvoiceList } from "../finance/OpenInvoiceList";
 import { StudentFinancialSummary } from "../../components/StudentFinancialSummary";
 import { HouseholdInvoiceSummary } from "./HouseholdInvoiceSummary";
 import { LessonCreditWallet } from "./LessonCreditWallet";
@@ -49,14 +55,20 @@ export function Payments({
   data,
   isDemo,
   canManageLessons = false,
+  canViewSchedule = true,
   household,
 }: {
   data: Snapshot;
   isDemo: boolean;
   canManageLessons?: boolean;
-  household?: Pick<PortalContext, "id" | "fullName" | "preferredName">[];
+  canViewSchedule?: boolean;
+  household?: Pick<
+    PortalContext,
+    "id" | "fullName" | "preferredName" | "canViewSchedule"
+  >[];
 }) {
   const student = data.students[0];
+  const invoices = useInvoices(isDemo, data.invoices, true);
   const [params] = useSearchParams();
   const workspace = useWorkspaceNavigation("/portal/payments");
   const lessonId = params.get("lesson");
@@ -92,12 +104,17 @@ export function Payments({
             participant.status !== "cancelled",
         )),
   );
-  const payments = data.payments.filter(
-    (item) =>
-      item.studentId === student?.id &&
-      !item.accountCredit &&
-      (item.kind === "payment" || item.kind === "refund"),
-  );
+  const payments = data.payments
+    .filter(
+      (item) =>
+        item.studentId === student?.id &&
+        !item.accountCredit &&
+        (item.kind === "payment" || item.kind === "refund"),
+    )
+    .sort(
+      (a, b) =>
+        b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+    );
   const packages = data.packages.filter(
     (item) => item.studentId === student?.id,
   );
@@ -117,9 +134,13 @@ export function Payments({
   const payer = useTrainingPayers(
     student?.id ?? "",
     student ? [student.id] : [],
-    !isDemo &&
-      Boolean(student && (sourceDefinitions.length || packages.length)),
+    !isDemo && Boolean(student),
   );
+  const isAuthorizedPayer =
+    isDemo ||
+    Boolean(
+      student && !payer.isError && payer.data?.studentIds.includes(student.id),
+    );
   const canManagePackagePayment =
     isDemo || Boolean(student && payer.data?.studentIds.includes(student.id));
   const purchasableDefinitions = sourceDefinitions
@@ -300,7 +321,7 @@ export function Payments({
         </div>
         {!recurringOnly && student && (
           <div className="payment-header-actions">
-            {!paying && (
+            {!paying && isAuthorizedPayer && (isDemo || payer.data?.ready) && (
               <Link
                 className="button-link primary"
                 to={lessonPaymentPath(student.id)}
@@ -416,12 +437,12 @@ export function Payments({
         !recurringOnly &&
         student &&
         household &&
-        household.length > 1 && (
+        household.length > 1 &&
+        !isDemo && (
           <HouseholdInvoiceSummary
             students={household}
             data={data}
             studentId={student.id}
-            isDemo={isDemo}
           />
         )}
       {student && (
@@ -429,9 +450,35 @@ export function Payments({
           {!paying && !recurringOnly && !isDemo && (
             <StudentFinancialSummary studentId={student.id} learnerView />
           )}
+          {!paying && !recurringOnly && (
+            <OpenInvoiceList
+              invoices={
+                invoices.error
+                  ? undefined
+                  : invoices.data?.filter(
+                      (invoice) => invoice.student_id === student.id,
+                    )
+              }
+              today={studioDateKey(new Date(), data.settings.timezone)}
+              invoiceLink={(invoice) =>
+                portalContextLink(
+                  `/portal/payments?invoice=${encodeURIComponent(invoice.id)}`,
+                  student.id,
+                )
+              }
+              allLink={portalContextLink(
+                "/portal/payments?section=invoices",
+                student.id,
+              )}
+            />
+          )}
           <details
             className="disclosure-section"
-            open={params.has("invoice") || undefined}
+            open={
+              params.has("invoice") ||
+              params.get("section") === "invoices" ||
+              undefined
+            }
           >
             <summary>Invoices</summary>
             <InvoiceWorkspace
@@ -445,8 +492,8 @@ export function Payments({
       )}
       {!paying && !recurringOnly && (
         <details className="disclosure-section">
-          <summary>Receipts & adjustments ({payments.length})</summary>
-          <Section title="Receipts & adjustments">
+          <summary>Payment history ({payments.length})</summary>
+          <Section title="Receipts and refunds">
             <ListControls
               {...paymentPage}
               total={payments.length}
@@ -464,12 +511,11 @@ export function Payments({
                     <FileText />
                     <div>
                       <strong>
-                        {entry.reason && !/\bcredits?\b/i.test(entry.reason)
-                          ? entry.reason
-                          : entry.kind === "refund"
-                            ? "Refund"
-                            : "Payment"}
+                        {entry.kind === "refund" ? "Refund" : "Payment"}
                       </strong>
+                      {entry.reason && !/\bcredits?\b/i.test(entry.reason) && (
+                        <small>{entry.reason}</small>
+                      )}
                       <small>
                         {formatStudioDate(
                           entry.createdAt,
@@ -484,7 +530,7 @@ export function Payments({
                             ? `Receipt ${entry.externalReference.slice("lesson-payment:".length)}`
                             : "Studio ledger"}
                       </small>
-                      {directReceipt && student && (
+                      {directReceipt && student && canViewSchedule && (
                         <Link
                           to={portalContextLink(
                             `/portal/lessons/${directReceipt.lessonId}`,
@@ -496,8 +542,7 @@ export function Payments({
                       )}
                     </div>
                     <strong className="payment-history-amount">
-                      {entry.kind === "refund" ? "+" : "−"}
-                      {formatMoney(entry.amountMinor, entry.currency)}
+                      {formatCurrencyAmount(entry.amountMinor, entry.currency)}
                     </strong>
                   </article>
                 );
@@ -557,7 +602,7 @@ export function Payments({
                       {isDemo &&
                         `${packageSummary(pkg, data.creditEntries).remainingCredits} lessons remaining · `}
 
-                      {formatMoney(pkg.priceMinor, pkg.currency)}
+                      {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
                       {pkg.expiresAt &&
                         ` · ${expired ? "expired" : "expires"} ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`}
                       {subscription &&
@@ -640,7 +685,10 @@ export function Payments({
                         : ""}
                       {definition.sessionCount} sessions ·{" "}
                       {definition.sessionDurationMinutes} minutes each ·{" "}
-                      {formatMoney(definition.priceMinor, definition.currency)}
+                      {formatCurrencyAmount(
+                        definition.priceMinor,
+                        definition.currency,
+                      )}
                     </small>
                     <ul className="package-benefits">
                       {packageBenefitLines(definition, true).map((benefit) => (
@@ -733,9 +781,9 @@ export function Payments({
             )}
             {renewalMode === "balance_threshold" && (
               <p className="portal-notice">
-                By continuing, you authorize Coach’D to charge the saved
-                payment method when the package reaches the selected number of
-                lessons remaining. You can turn this off later.
+                By continuing, you authorize Coach’D to charge the saved payment
+                method when the package reaches the selected number of lessons
+                remaining. You can turn this off later.
               </p>
             )}
             {notice && (

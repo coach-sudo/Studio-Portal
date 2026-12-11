@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { CircleDollarSign } from "lucide-react";
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   Dialog,
   ListControls,
@@ -14,6 +14,7 @@ import { studioCommand } from "../../data/bookingCommands";
 import { useInvoices } from "../../data/invoices";
 import {
   formatMoney,
+  formatCurrencyAmount,
   packageSummary,
   studentBalanceMinor,
 } from "../../domain/finance";
@@ -23,7 +24,7 @@ import {
   recentLessonDuration,
   sortPackageDefinitions,
 } from "../../domain/packageSelection";
-import { formatStudioDate } from "../../domain/presentation";
+import { formatStudioDate, studioDateKey } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 
@@ -41,6 +42,7 @@ import { CoachBillingContact } from "../finance/CoachBillingContact";
 import { creditApplicationResultSchema } from "../../domain/creditCoverage";
 import { creditApplicationMessage } from "../../domain/creditCoveragePresentation";
 import { CoachBillingSummary } from "../finance/CoachBillingSummary";
+import { OpenInvoiceList } from "../finance/OpenInvoiceList";
 import { packageOffer } from "../../domain/packagePricing";
 import { reserveDemoCredits } from "../../domain/credits";
 
@@ -48,17 +50,21 @@ export function Payments({
   data,
   student,
   isDemo,
+  pricing,
 }: {
   data: Data;
   student: Student;
   isDemo: boolean;
+  pricing?: ReactNode;
 }) {
   const fields = useId();
+  const { state } = useLocation();
   const [params, setParams] = useSearchParams();
   const selectedPayment = params.get("payment");
   const selectedPackage = params.get("package") || undefined;
   const creditsDisclosure = useRef<HTMLDetailsElement>(null);
   const [openComposer, setOpenComposer] = useState(false);
+  const composeInvoice = openComposer || params.has("prepareInvoice");
   const [recording, setRecording] = useState(false);
   const [paymentLessonId, setPaymentLessonId] = useState("");
   const [lessonSearch, setLessonSearch] = useState("");
@@ -305,6 +311,7 @@ export function Payments({
           studentId={student.id}
           isDemo={isDemo}
         />
+        <CoachBillingContact data={data} student={student} isDemo={isDemo} />
         <div className="header-actions billing-primary-actions">
           <button className="primary" onClick={() => setOpenComposer(true)}>
             Send invoice
@@ -333,15 +340,264 @@ export function Payments({
           </button>
         </div>
       </Section>
-      <CoachBillingContact data={data} student={student} isDemo={isDemo} />
+      <OpenInvoiceList
+        invoices={
+          invoices.error
+            ? undefined
+            : invoices.data?.filter(
+                (invoice) => invoice.student_id === student.id,
+              )
+        }
+        today={studioDateKey(new Date(), data.settings.timezone)}
+        invoiceLink={(invoice) => `?invoice=${encodeURIComponent(invoice.id)}`}
+        allLink="?section=invoices"
+      />
+
+      <section
+        className="billing-disclosure-list"
+        aria-label="Payment activity"
+      >
+        <h2>Payment activity</h2>
+        <details
+          className="disclosure-section"
+          open={
+            params.has("invoice") ||
+            params.get("section") === "invoices" ||
+            params.has("billLesson") ||
+            composeInvoice ||
+            undefined
+          }
+        >
+          <summary>Invoices</summary>
+          <InvoiceWorkspace
+            data={data}
+            isDemo={isDemo}
+            studentId={student.id}
+            openComposer={composeInvoice}
+            onComposerDismiss={() => {
+              setOpenComposer(false);
+              if (params.has("prepareInvoice"))
+                setParams(
+                  (current) => {
+                    current.delete("prepareInvoice");
+                    return current;
+                  },
+                  { replace: true, state },
+                );
+            }}
+          />
+        </details>
+        <details className="disclosure-section">
+          <summary>Lesson charges</summary>
+          <Section title="Lessons">
+            <div className="header-actions student-billing-controls">
+              <label htmlFor={`${fields}-lesson-search`}>
+                Search lessons
+                <input
+                  id={`${fields}-lesson-search`}
+                  type="search"
+                  value={lessonSearch}
+                  onChange={(event) => {
+                    setLessonSearch(event.target.value);
+                    lessonPage.setPage(1);
+                  }}
+                />
+              </label>
+              <label htmlFor={`${fields}-lesson-status`}>
+                Status
+                <select
+                  id={`${fields}-lesson-status`}
+                  value={lessonStatus}
+                  onChange={(event) => {
+                    setLessonStatus(event.target.value);
+                    lessonPage.setPage(1);
+                  }}
+                >
+                  <option value="">All statuses</option>
+                  {[...new Set(lessons.map(lessonBillingStatus))]
+                    .sort()
+                    .map((status) => (
+                      <option key={status}>{status}</option>
+                    ))}
+                </select>
+              </label>
+              <label htmlFor={`${fields}-lesson-sort`}>
+                Sort by
+                <select
+                  id={`${fields}-lesson-sort`}
+                  value={latestFirst ? "latest" : "earliest"}
+                  onChange={(event) => {
+                    setLatestFirst(event.target.value === "latest");
+                    lessonPage.setPage(1);
+                  }}
+                >
+                  <option value="earliest">Earliest first</option>
+                  <option value="latest">Latest first</option>
+                </select>
+              </label>
+            </div>
+            <ul className="lesson-invoice-rows">
+              {lessonPage.visible.map((lesson) => {
+                const status = lessonBillingStatus(lesson);
+                return (
+                  <li key={lesson.id}>
+                    <span>
+                      <strong>{lesson.topic}</strong>
+                      <small>
+                        {formatStudioDate(
+                          lesson.startsAt,
+                          data.settings.timezone,
+                        )}
+                      </small>
+                    </span>
+                    <div className="billing-lesson-actions">
+                      <Status
+                        tone={status === "Payment needed" ? "warn" : "neutral"}
+                      >
+                        {status}
+                      </Status>
+                      {canRecordDirectLessonPayment(lesson) &&
+                        lesson.priceMinor !== undefined && (
+                          <strong>
+                            {formatMoney(
+                              lesson.priceMinor - (lesson.paidMinor ?? 0),
+                              data.settings.currency,
+                            )}
+                          </strong>
+                        )}
+                      <Link
+                        className="button-link"
+                        to={`/coach/students/${student.id}/lessons/${lesson.id}`}
+                      >
+                        Open lesson
+                      </Link>
+                      {lesson.invoiceId && (
+                        <Link
+                          to={`?invoice=${encodeURIComponent(lesson.invoiceId)}`}
+                        >
+                          Open invoice
+                        </Link>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {!lessonPage.total && (
+              <EmptyState
+                title="No matching lessons"
+                detail="Change the search or status to see more lessons."
+              />
+            )}
+            <ListControls
+              page={lessonPage.page}
+              pageCount={lessonPage.pageCount}
+              pageSize={lessonPage.pageSize}
+              total={lessonPage.total}
+              onPage={lessonPage.setPage}
+              onPageSize={lessonPage.setPageSize}
+              label="lessons"
+            />
+          </Section>
+        </details>
+        <details
+          className="disclosure-section"
+          open={!!selectedPayment || undefined}
+        >
+          <summary>Payment history</summary>
+          <Section title="Recorded payments">
+            {selectedPayment && (
+              <button
+                onClick={() => {
+                  setParams((current) => {
+                    current.delete("payment");
+                    return current;
+                  });
+                  paymentPage.setPage(1);
+                }}
+              >
+                Show all payments
+              </button>
+            )}
+            <label
+              className="lesson-invoice-field"
+              htmlFor={`${fields}-payment-search`}
+            >
+              Search billing history
+              <input
+                id={`${fields}-payment-search`}
+                type="search"
+                value={paymentSearch}
+                onChange={(event) => {
+                  setPaymentSearch(event.target.value);
+                  paymentPage.setPage(1);
+                }}
+              />
+            </label>
+            <ListControls
+              page={paymentPage.page}
+              pageCount={paymentPage.pageCount}
+              pageSize={paymentPage.pageSize}
+              total={paymentPage.total}
+              onPage={paymentPage.setPage}
+              onPageSize={paymentPage.setPageSize}
+              label="payments"
+            />
+            <div className="table-list">
+              {paymentPage.visible.map((p) => (
+                <article key={p.id}>
+                  <CircleDollarSign />
+                  <div>
+                    <strong>{p.reason}</strong>
+                    <small>
+                      {p.accountCredit
+                        ? "Account credit"
+                        : p.kind === "refund"
+                          ? "Refund"
+                          : p.kind === "adjustment"
+                            ? "Adjustment"
+                            : "Payment"}{" "}
+                      · {formatStudioDate(p.createdAt, data.settings.timezone)}
+                    </small>
+                    {p.externalReference?.startsWith("lesson-payment:") && (
+                      <small>
+                        Receipt{" "}
+                        {p.externalReference.slice("lesson-payment:".length)}
+                      </small>
+                    )}
+                  </div>
+                  <strong>
+                    {formatCurrencyAmount(p.amountMinor, p.currency)}
+                  </strong>
+                </article>
+              ))}
+              {!paymentPage.total && (
+                <EmptyState
+                  title={
+                    payments.length
+                      ? "No matching entries"
+                      : "No ledger entries"
+                  }
+                  detail={
+                    payments.length
+                      ? "Change the search to see more entries."
+                      : "Payments and adjustments will appear here."
+                  }
+                />
+              )}
+            </div>
+          </Section>
+        </details>
+      </section>
       <Section
         title="Active packages"
+        flush
         aside={
           <button
             disabled={!availableDefinitions.length}
             onClick={() => setAssigning(true)}
           >
-            Assign package
+            Grant package credits
           </button>
         }
       >
@@ -362,222 +618,108 @@ export function Payments({
         </ul>
         {!activePackages.length && <p>No active packages.</p>}
       </Section>
-      <details className="disclosure-section">
-        <summary>Lesson charges</summary>
-        <Section title="Lessons">
-          <div className="header-actions student-billing-controls">
-            <label htmlFor={`${fields}-lesson-search`}>
-              Search lessons
-              <input
-                id={`${fields}-lesson-search`}
-                type="search"
-                value={lessonSearch}
-                onChange={(event) => {
-                  setLessonSearch(event.target.value);
-                  lessonPage.setPage(1);
-                }}
-              />
-            </label>
-            <label htmlFor={`${fields}-lesson-status`}>
-              Status
-              <select
-                id={`${fields}-lesson-status`}
-                value={lessonStatus}
-                onChange={(event) => {
-                  setLessonStatus(event.target.value);
-                  lessonPage.setPage(1);
-                }}
-              >
-                <option value="">All statuses</option>
-                {[...new Set(lessons.map(lessonBillingStatus))]
-                  .sort()
-                  .map((status) => (
-                    <option key={status}>{status}</option>
-                  ))}
-              </select>
-            </label>
-            <label htmlFor={`${fields}-lesson-sort`}>
-              Sort by
-              <select
-                id={`${fields}-lesson-sort`}
-                value={latestFirst ? "latest" : "earliest"}
-                onChange={(event) => {
-                  setLatestFirst(event.target.value === "latest");
-                  lessonPage.setPage(1);
-                }}
-              >
-                <option value="earliest">Earliest first</option>
-                <option value="latest">Latest first</option>
-              </select>
-            </label>
-          </div>
-          <ul className="lesson-invoice-rows">
-            {lessonPage.visible.map((lesson) => {
-              const status = lessonBillingStatus(lesson);
-              return (
-                <li key={lesson.id}>
-                  <span>
-                    <strong>{lesson.topic}</strong>
-                    <small>
-                      {formatStudioDate(
-                        lesson.startsAt,
-                        data.settings.timezone,
-                      )}
-                    </small>
-                  </span>
-                  <div className="billing-lesson-actions">
-                    <Status
-                      tone={status === "Payment needed" ? "warn" : "neutral"}
-                    >
-                      {status}
-                    </Status>
-                    {canRecordDirectLessonPayment(lesson) &&
-                      lesson.priceMinor !== undefined && (
-                        <strong>
-                          {formatMoney(
-                            lesson.priceMinor - (lesson.paidMinor ?? 0),
-                            data.settings.currency,
-                          )}
-                        </strong>
-                      )}
-                    <Link
-                      className="button-link"
-                      to={`/coach/students/${student.id}/lessons/${lesson.id}`}
-                    >
-                      Open lesson
-                    </Link>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-          {!lessonPage.total && (
-            <EmptyState
-              title="No matching lessons"
-              detail="Change the search or status to see more lessons."
-            />
-          )}
-          <ListControls
-            page={lessonPage.page}
-            pageCount={lessonPage.pageCount}
-            pageSize={lessonPage.pageSize}
-            total={lessonPage.total}
-            onPage={lessonPage.setPage}
-            onPageSize={lessonPage.setPageSize}
-            label="lessons"
+      <section className="billing-disclosure-list" aria-label="Billing tools">
+        <h2>Billing tools</h2>
+        <details
+          className="disclosure-section"
+          ref={creditsDisclosure}
+          open={
+            params.get("section") === "credits" ||
+            !!selectedPackage ||
+            undefined
+          }
+        >
+          <summary>Manage credits</summary>
+          <CreditAccount
+            data={data}
+            studentId={student.id}
+            isDemo={isDemo}
+            initialPackageId={selectedPackage}
           />
-        </Section>
-      </details>
-      <details
-        className="disclosure-section"
-        open={!!selectedPayment || undefined}
-      >
-        <summary>Payment history</summary>
-        <Section title="Recorded payments">
-          {selectedPayment && (
-            <button
-              onClick={() => {
-                setParams((current) => {
-                  current.delete("payment");
-                  return current;
-                });
-                paymentPage.setPage(1);
-              }}
-            >
-              Show all payments
-            </button>
-          )}
-          <label
-            className="lesson-invoice-field"
-            htmlFor={`${fields}-payment-search`}
-          >
-            Search billing history
-            <input
-              id={`${fields}-payment-search`}
-              type="search"
-              value={paymentSearch}
-              onChange={(event) => {
-                setPaymentSearch(event.target.value);
-                paymentPage.setPage(1);
-              }}
-            />
-          </label>
-          <ListControls
-            page={paymentPage.page}
-            pageCount={paymentPage.pageCount}
-            pageSize={paymentPage.pageSize}
-            total={paymentPage.total}
-            onPage={paymentPage.setPage}
-            onPageSize={paymentPage.setPageSize}
-            label="payments"
-          />
-          <div className="table-list">
-            {paymentPage.visible.map((p) => (
-              <article key={p.id}>
-                <CircleDollarSign />
-                <div>
-                  <strong>{p.reason}</strong>
-                  <small>
-                    {formatStudioDate(p.createdAt, data.settings.timezone)}
-                  </small>
-                  {p.externalReference?.startsWith("lesson-payment:") && (
-                    <small>
-                      Receipt{" "}
-                      {p.externalReference.slice("lesson-payment:".length)}
-                    </small>
-                  )}
+        </details>
+        <details className="disclosure-section">
+          <summary>Billing settings and forecasts</summary>
+          <StudentFinancialSetup data={data} student={student} />
+        </details>
+        <details className="disclosure-section">
+          <summary>Payment reminders</summary>
+          <PaymentReminderSteps data={data} student={student} isDemo={isDemo} />
+        </details>
+        <details className="disclosure-section" id="payment-arrangements">
+          <summary>Package history and adjustments</summary>
+          <div className="two-section-grid">
+            <Section
+              title="Packages"
+              marked
+              aside={
+                <div className="header-actions">
+                  <button onClick={() => setAdjustingBalance(true)}>
+                    Adjust dollar balance
+                  </button>
                 </div>
-                <strong>{formatMoney(p.amountMinor, p.currency)}</strong>
-              </article>
-            ))}
-            {!paymentPage.total && (
-              <EmptyState
-                title={
-                  payments.length ? "No matching entries" : "No ledger entries"
-                }
-                detail={
-                  payments.length
-                    ? "Change the search to see more entries."
-                    : "Payments and adjustments will appear here."
-                }
+              }
+            >
+              <ListControls
+                page={packagePage.page}
+                pageCount={packagePage.pageCount}
+                pageSize={packagePage.pageSize}
+                total={pkgs.length}
+                onPage={packagePage.setPage}
+                onPageSize={packagePage.setPageSize}
+                label="packages"
               />
-            )}
+              <div className="table-list">
+                {packagePage.visible.map((pkg) => (
+                  <article key={pkg.id}>
+                    <CircleDollarSign />
+                    <div>
+                      <strong>{pkg.name}</strong>
+                      <small>
+                        {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
+                      </small>
+                    </div>
+                    <Status tone="good">
+                      {packageSummary(pkg, data.creditEntries).remainingCredits}{" "}
+                      remaining
+                    </Status>
+                    <small>
+                      {pkg.expiresAt
+                        ? `Expires ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`
+                        : "No expiration"}
+                    </small>
+                  </article>
+                ))}
+                {!pkgs.length && (
+                  <EmptyState
+                    title="No package"
+                    detail="This student is currently pay as you go."
+                  />
+                )}
+              </div>
+            </Section>
+            <Section title="Payments & adjustments">
+              <div className="metric-strip compact-metrics">
+                <div>
+                  <small>Dollar account credit</small>
+                  <strong>
+                    {formatMoney(
+                      Math.max(
+                        0,
+                        studentBalanceMinor(
+                          student.id,
+                          data.payments,
+                          data.settings.currency,
+                        ),
+                      ),
+                    )}
+                  </strong>
+                </div>
+              </div>
+            </Section>
           </div>
-        </Section>
-      </details>
-      <details
-        className="disclosure-section"
-        open={
-          params.has("invoice") ||
-          params.has("billLesson") ||
-          openComposer ||
-          undefined
-        }
-      >
-        <summary>Invoices</summary>
-        <InvoiceWorkspace
-          data={data}
-          isDemo={isDemo}
-          studentId={student.id}
-          openComposer={openComposer}
-          onComposerDismiss={() => setOpenComposer(false)}
-        />
-      </details>
-      <details
-        className="disclosure-section"
-        ref={creditsDisclosure}
-        open={
-          params.get("section") === "credits" || !!selectedPackage || undefined
-        }
-      >
-        <summary>Manage credits</summary>
-        <CreditAccount
-          data={data}
-          studentId={student.id}
-          isDemo={isDemo}
-          initialPackageId={selectedPackage}
-        />
-      </details>
+        </details>
+        {pricing}
+      </section>
       {recording &&
         (paymentLesson ? (
           <CoachLessonPaymentDialog
@@ -617,89 +759,10 @@ export function Payments({
             </label>
           </Dialog>
         ))}
-      <details className="disclosure-section">
-        <summary>Financial configuration and forecasts</summary>
-        <StudentFinancialSetup data={data} student={student} />
-      </details>
-      <details className="disclosure-section">
-        <summary>Payment reminders</summary>
-        <PaymentReminderSteps data={data} student={student} isDemo={isDemo} />
-      </details>
-      <details className="disclosure-section" id="payment-arrangements">
-        <summary>Package history and balance adjustments</summary>
-        <div className="two-section-grid">
-          <Section
-            title="Packages"
-            marked
-            aside={
-              <div className="header-actions">
-                <button onClick={() => setAdjustingBalance(true)}>
-                  Adjust dollar balance
-                </button>
-              </div>
-            }
-          >
-            <ListControls
-              page={packagePage.page}
-              pageCount={packagePage.pageCount}
-              pageSize={packagePage.pageSize}
-              total={pkgs.length}
-              onPage={packagePage.setPage}
-              onPageSize={packagePage.setPageSize}
-              label="packages"
-            />
-            <div className="table-list">
-              {packagePage.visible.map((pkg) => (
-                <article key={pkg.id}>
-                  <CircleDollarSign />
-                  <div>
-                    <strong>{pkg.name}</strong>
-                    <small>{formatMoney(pkg.priceMinor, pkg.currency)}</small>
-                  </div>
-                  <Status tone="good">
-                    {packageSummary(pkg, data.creditEntries).remainingCredits}{" "}
-                    remaining
-                  </Status>
-                  <small>
-                    {pkg.expiresAt
-                      ? `Expires ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`
-                      : "No expiration"}
-                  </small>
-                </article>
-              ))}
-              {!pkgs.length && (
-                <EmptyState
-                  title="No package"
-                  detail="This student is currently pay as you go."
-                />
-              )}
-            </div>
-          </Section>
-          <Section title="Payments & adjustments">
-            <div className="metric-strip compact-metrics">
-              <div>
-                <small>Dollar account credit</small>
-                <strong>
-                  {formatMoney(
-                    Math.max(
-                      0,
-                      studentBalanceMinor(
-                        student.id,
-                        data.payments,
-                        data.settings.currency,
-                      ),
-                    ),
-                  )}
-                </strong>
-              </div>
-            </div>
-          </Section>
-        </div>
-      </details>
       {assigning && (
         <Dialog
-          title="Assign package"
-          description="This grants the package’s complete lesson-credit balance to this student."
+          title="Grant package credits"
+          description={`Credits become available to ${student.preferredName || student.fullName} immediately. This action records no payment.`}
           onClose={() => setAssigning(false)}
         >
           <form className="workflow-form" onSubmit={assign}>
@@ -729,7 +792,7 @@ export function Payments({
                 Cancel
               </button>
               <button className="primary" disabled={assignBusy}>
-                {assignBusy ? "Assigning…" : "Assign credits"}
+                {assignBusy ? "Granting…" : "Grant credits"}
               </button>
             </div>
           </form>

@@ -103,9 +103,7 @@ describe("content disclosure and decision context", () => {
         !item.accountCredit &&
         (item.kind === "payment" || item.kind === "refund"),
     );
-    const summary = screen.getByText(
-      `Receipts & adjustments (${receipts.length})`,
-    );
+    const summary = screen.getByText(`Payment history (${receipts.length})`);
     const details = summary.closest("details")!;
     expect(details).not.toHaveAttribute("open");
     await user.click(summary);

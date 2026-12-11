@@ -7,7 +7,10 @@ import { loadStudentAvailableCredit } from "../../data/studentWorkspace";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { Link, useLocation } from "react-router-dom";
 import { creditTotals } from "../../domain/credits";
-import { formatMoney, studentBalanceMinor } from "../../domain/finance";
+import {
+  formatCurrencyAmount,
+  studentBalanceMinor,
+} from "../../domain/finance";
 import type { Student } from "../../domain/model";
 import { formatStudioDateTime } from "../../domain/presentation";
 import {
@@ -82,6 +85,7 @@ export function StudentContextLinks({
         },
       ]
     : summary?.finance.balances || [];
+  const billingPage = pathname.replace(/\/$/, "") === `${base}/payments`;
   const credit = [
     lessonCredit > 0
       ? `${lessonCredit} lesson ${lessonCredit === 1 ? "credit" : "credits"}`
@@ -90,12 +94,12 @@ export function StudentContextLinks({
       .filter((item) => item.dollarCreditMinor > 0)
       .map(
         (item) =>
-          `${formatMoney(item.dollarCreditMinor, item.currency)} credit`,
+          `${formatCurrencyAmount(item.dollarCreditMinor, item.currency)} credit`,
       ),
   ].filter(Boolean);
   const due = balances
     .filter((item) => item.dueMinor > 0)
-    .map((item) => formatMoney(item.dueMinor, item.currency));
+    .map((item) => formatCurrencyAmount(item.dueMinor, item.currency));
   const needsReview = Boolean(summary?.finance.reviewRequired);
   const nextLessonTime =
     lesson && formatStudioDateTime(lesson.startsAt, data.settings.timezone);
@@ -154,21 +158,21 @@ export function StudentContextLinks({
           )}
         </li>
       )}
-      {due.length > 0 && (
+      {!billingPage && due.length > 0 && (
         <li>
           <Link to={`${base}/payments`} state={state}>
             <strong>{due.join(", ")}</strong> due
           </Link>
         </li>
       )}
-      {credit.length > 0 && (
+      {!billingPage && credit.length > 0 && (
         <li>
           <Link to={`${base}/payments`} state={state}>
             {credit.join(", ")}
           </Link>
         </li>
       )}
-      {needsReview && (
+      {!billingPage && needsReview && (
         <li>
           <Link to={`${base}/payments`} state={state}>
             Billing needs review
