@@ -47,6 +47,7 @@
 
 .contextual-billing-rows > article > .contextual-billing-actions {
   display: flex;
+  gap: 0.25rem 0.75rem;
 }
 
 .billing-amounts {
