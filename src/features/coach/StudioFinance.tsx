@@ -787,24 +787,36 @@ function PackageDefinitionDialog({
         <fieldset className="full option-fieldset">
           <legend>Lesson counts</legend>
           <div className="package-choice-grid">
-            {[1, 4, 6, 8, 10, 12].map((count) => (
-              <label className="choice-chip" key={count}>
-                <input
-                  type="checkbox"
-                  disabled={editing || saving}
-                  checked={form.sessionCounts.includes(count)}
-                  onChange={(event) =>
-                    setForm({
-                      ...form,
-                      sessionCounts: toggleCount(count, event.target.checked),
-                    })
-                  }
-                />
-                {count}
-              </label>
-            ))}
+            {[
+              ...new Set([
+                1,
+                4,
+                6,
+                8,
+                10,
+                12,
+                ...(value ? [value.sessionCount] : []),
+              ]),
+            ]
+              .sort((left, right) => left - right)
+              .map((count) => (
+                <label className="choice-chip" key={count}>
+                  <input
+                    type="checkbox"
+                    disabled={editing || saving}
+                    checked={form.sessionCounts.includes(count)}
+                    onChange={(event) =>
+                      setForm({
+                        ...form,
+                        sessionCounts: toggleCount(count, event.target.checked),
+                      })
+                    }
+                  />
+                  {count}
+                </label>
+              ))}
           </div>
-          {!value && (
+          {!editing && (
             <label>
               Custom count
               <input

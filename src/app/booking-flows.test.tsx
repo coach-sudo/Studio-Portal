@@ -129,9 +129,9 @@ describe("interactive booking flows", () => {
     const user = userEvent.setup();
     renderApp("/coach/finance?view=packages");
     await user.click(
-      await screen.findByRole("button", { name: "Add package" }),
+      await screen.findByRole("button", { name: "New offering" }),
     );
-    const dialog = screen.getByRole("dialog", { name: "Create packages" });
+    const dialog = screen.getByRole("dialog", { name: "New offering" });
     await user.click(
       within(dialog).getByRole("checkbox", {
         name: /Private Acting Coaching/i,
@@ -142,7 +142,7 @@ describe("interactive booking flows", () => {
       "Four 60-minute sessions",
     );
     await user.click(
-      within(dialog).getByRole("button", { name: "Create 1 package" }),
+      within(dialog).getByRole("button", { name: "Save offering" }),
     );
     expect(
       await screen.findByText("Package catalog saved."),

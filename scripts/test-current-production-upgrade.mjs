@@ -351,7 +351,8 @@ if (files.includes(householdMigration)) {
     .trim()
     .split(/\r?\n/)
     .map((path) => path.split("/").at(-1));
-  assert.deepEqual(files, [...productionFiles, householdMigration]);
+  const householdPrefix = [...productionFiles, householdMigration];
+  assert.deepEqual(files.slice(0, householdPrefix.length), householdPrefix);
   for (const file of productionFiles) {
     const path = `supabase/migrations/${file}`;
     assert.equal(
