@@ -29,3 +29,9 @@ SH-C1 uses the existing invoice, payment, finance summary and credit contracts. 
 | SH-C2c  | Review cohesive student pricing and financial arrangements. Keep advanced pricing configuration separate from routine billing actions.                                                                     |
 | SH-C3   | Evaluate any proposed financial or redemption expansion through the roadmap’s separate policy approval.                                                                                                    |
 | SH-D    | Review hierarchy and terminology across the coach, student, guardian, and payer workspaces. Assess mobile efficiency and reduce repeated cards, oversized sections, excess copy, and redundant navigation. |
+
+### Mandatory SH-C2b gate for pending lesson coverage
+
+Reproduce the reported case with nine future payable lessons and an eleven-credit Buy 10, Get 1 Free package. Review and confirm the exact nine lessons and the single pending package amount that will cover them. Verify the nine amounts are excluded from the ordinary payable total exactly once while coverage is pending and that no spendable credits exist yet. Settle the package and verify eleven credits are issued once, nine are reserved for the confirmed lessons, and two remain unassigned. Verify failures and cancellation unwind pending coverage without rewriting financial history.
+
+The SH-C2a investigation found an open package-only invoice and nine upcoming lessons without invoice links. The invoice records the package purchase. It has no stored allocation of these lessons. An early balance adjustment would infer financial intent from coincident records. SH-C2b must supply explicit, reviewed pending coverage.

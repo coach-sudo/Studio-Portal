@@ -253,7 +253,27 @@ export function Payments({
         },
         reason: "Student started package checkout",
       });
-      window.location.assign(result.resource.url);
+      if (result.resource.url) {
+        window.location.assign(result.resource.url);
+        return;
+      }
+      const status = result.resource.status;
+      if (status === "expired" || status === "failed") {
+        oneTimeCheckout.current = undefined;
+        setNotice(
+          status === "expired"
+            ? "Checkout expired. Start again when you�re ready."
+            : "Payment failed. You can try again.",
+        );
+      } else {
+        setPurchaseDefinition(undefined);
+        setNotice(
+          status === "fulfilled"
+            ? "This package payment is complete."
+            : "Your payment is processing. Check Payments for updates.",
+        );
+      }
+      setCheckoutBusy(false);
     } catch (reason) {
       setNotice(
         reason instanceof Error

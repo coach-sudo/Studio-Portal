@@ -7,12 +7,15 @@ const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
   create: vi.fn(),
   checkout: vi.fn(),
+  retrieveCheckout: vi.fn(),
 }));
 vi.mock("../_shared/supabase", () => ({ serviceClient: mocks.service }));
 vi.mock("stripe", () => ({
   default: class {
     prices = { retrieve: mocks.retrieve, create: mocks.create };
-    checkout = { sessions: { create: mocks.checkout } };
+    checkout = {
+      sessions: { create: mocks.checkout, retrieve: mocks.retrieveCheckout },
+    };
   },
 }));
 
@@ -28,7 +31,7 @@ function fixture(
     values: Record<string, unknown>;
   }> = [];
   const filters: Array<[string, string, unknown]> = [];
-  const persistedPackages = new Map<string, Record<string, unknown>>();
+  let attempt: Record<string, unknown> | undefined;
   const rows: Record<string, Record<string, unknown>> = {
     packages: {
       id: "existing-package",
@@ -55,6 +58,7 @@ function fixture(
       price_minor: 36000,
       currency: "USD",
       session_count: 4,
+      version: 1,
       pricing_service_id: "service",
       discount_type: "percent",
       discount_basis_points: 1000,
@@ -89,6 +93,38 @@ function fixture(
           data: args.target_student === "student" && financeAccess,
           error: null,
         };
+      if (name === "claim_package_purchase") {
+        if (!attempt && (args.p_quote || args.p_package)) {
+          const packageId = args.p_package || "purchase";
+          if (args.p_quote) {
+            writes.push({
+              table: "packages",
+              action: "insert",
+              values: {
+                student_id: args.p_student,
+                price_minor: args.p_quote.price_minor,
+                currency: args.p_quote.currency,
+                stripe_price_id: args.p_price,
+                credit_quantity: 4,
+              },
+            });
+          }
+          attempt = {
+            id: "attempt",
+            student_id: args.p_student,
+            package_id: packageId,
+            definition_id: args.p_definition,
+            session_id: null,
+            status: "awaiting_payment",
+            stripe_price_id: args.p_price || "price-original",
+            return_url: args.p_return_url,
+            provider_expires_at: Math.floor(Date.now() / 1000) + 7200,
+          };
+        }
+        return { data: attempt ?? null, error: null };
+      }
+      if (name === "record_package_purchase_event")
+        return { data: "paid_pending_fulfillment", error: null };
       return {
         data: {
           package: {
@@ -109,15 +145,12 @@ function fixture(
     }),
     from(table: string) {
       let inserted: Record<string, unknown> | undefined;
-      let packageKey: string | undefined;
       const query = {
         select() {
           return query;
         },
         eq(column: string, value: unknown) {
           filters.push([table, column, value]);
-          if (table === "packages" && column === "id")
-            packageKey = String(value);
           return query;
         },
         is() {
@@ -142,13 +175,9 @@ function fixture(
           writes.push({ table, action: "insert", values });
           return query;
         },
-        upsert(values: Record<string, unknown>) {
-          const key = String(values.id);
-          if (!persistedPackages.has(key)) {
-            inserted = values;
-            persistedPackages.set(key, values);
-            writes.push({ table, action: "insert", values });
-          }
+        update(values: Record<string, unknown>) {
+          if (table === "package_purchase_attempts" && attempt)
+            Object.assign(attempt, values);
           return query;
         },
         delete() {
@@ -157,16 +186,13 @@ function fixture(
         },
         async single() {
           return {
-            data: inserted
-              ? { id: "purchase", ...inserted }
-              : ((packageKey ? persistedPackages.get(packageKey) : undefined) ??
-                rows[table]),
+            data: inserted ? { id: "purchase", ...inserted } : rows[table],
             error: null,
           };
         },
         async maybeSingle() {
           return {
-            data: table === "packages" ? (inserted ?? null) : rows[table],
+            data: table === "package_purchase_attempts" ? attempt : rows[table],
             error:
               pricingError && table === "student_pricing_rules"
                 ? new Error("Pricing unavailable")
@@ -233,6 +259,7 @@ beforeEach(() => {
   mocks.checkout.mockResolvedValue({
     id: "checkout",
     url: "https://checkout.example.test",
+    status: "open",
   });
 });
 
@@ -260,14 +287,16 @@ describe("new package purchases and assignments", () => {
       expect(mocks.create).toHaveBeenCalledWith(
         expect.objectContaining({ unit_amount: amount }),
         {
-          idempotencyKey: expect.stringMatching(/^package:[a-f0-9]{64}:price$/),
+          idempotencyKey: expect.stringMatching(
+            /^package-price:[a-f0-9]{64}:price$/,
+          ),
         },
       );
       expect(mocks.checkout).toHaveBeenCalledWith(
         expect.objectContaining({
           line_items: [{ price: "price-quoted", quantity: 1 }],
         }),
-        { idempotencyKey: expect.stringMatching(/^package:[a-f0-9]{64}$/) },
+        { idempotencyKey: "package-purchase:attempt" },
       );
       expect(filters).toContainEqual([
         "booking_services",
@@ -310,6 +339,24 @@ describe("new package purchases and assignments", () => {
     expect(writes).toEqual([
       expect.objectContaining({ table: "packages", action: "insert" }),
     ]);
+  });
+  it("does not collect again when the provider reports an existing paid session", async () => {
+    const { command, rpc } = fixture();
+    await command();
+    mocks.retrieveCheckout.mockResolvedValue({
+      id: "checkout",
+      status: "complete",
+      payment_status: "paid",
+    });
+    const response = await command();
+    expect(await response?.json()).toMatchObject({
+      resource: { status: "paid_pending_fulfillment", url: null },
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "record_package_purchase_event",
+      expect.objectContaining({ p_attempt: "attempt" }),
+    );
+    expect(mocks.checkout).toHaveBeenCalledOnce();
   });
   it("requires payer authority for the existing-package Checkout command", async () => {
     const denied = fixture(true, false, true, false);

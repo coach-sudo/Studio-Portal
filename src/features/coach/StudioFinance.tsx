@@ -10,7 +10,11 @@ import {
   Status,
 } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
-import { formatMoney, packageSummary } from "../../domain/finance";
+import {
+  formatCurrencyAmount,
+  formatMoney,
+  packageSummary,
+} from "../../domain/finance";
 import type {
   DiscountCode,
   PackageDefinition,
@@ -25,6 +29,7 @@ import { useStudioStore } from "../../state/StudioStore";
 
 import { studentName } from "./StudioOperations.shared";
 import { FinanceCenter } from "./FinanceCenter";
+import "./StudioFinanceCatalog.css";
 
 type PackageBuilderPayload = {
   id?: string;
@@ -59,6 +64,9 @@ export function FinanceView({
     store = useStudioStore(),
     queryClient = useQueryClient(),
     [dialog, setDialog] = useState<PackageDefinition | "new">(),
+    [duplicate, setDuplicate] = useState(false),
+    [savingOffering, setSavingOffering] = useState(false),
+    [offeringError, setOfferingError] = useState(""),
     [discountDialog, setDiscountDialog] = useState<DiscountCode | "new">(),
     [notice, setNotice] = useState("");
   const saveDiscount = async (value: DiscountCode) => {
@@ -105,6 +113,9 @@ export function FinanceView({
     }
   };
   const save = async (value: PackageBuilderPayload) => {
+    if (savingOffering) return;
+    setSavingOffering(true);
+    setOfferingError("");
     try {
       if (isDemo) {
         store.transact((draft) => {
@@ -188,7 +199,7 @@ export function FinanceView({
           command: existing ? "update" : "bulk_create",
           entityId: existing?.id,
           expectedVersion: existing?.version ?? 0,
-          payload: commandPayload as unknown as Record<string, unknown>,
+          payload: { ...commandPayload, preserveLegacyRenewals: true },
           reason: "Coach configured lesson package",
         });
         await invalidateStudioDomains(queryClient, ["finance"]);
@@ -201,12 +212,19 @@ export function FinanceView({
             : "Package combinations created with server-calculated prices.",
         );
     } catch (reason) {
-      setNotice(
+      setOfferingError(
         reason instanceof Error
           ? reason.message
-          : "Package could not be saved.",
+          : "Offering could not be saved.",
       );
+    } finally {
+      setSavingOffering(false);
     }
+  };
+  const editOffering = (value: PackageDefinition | "new", copy = false) => {
+    setOfferingError("");
+    setDuplicate(copy);
+    setDialog(value);
   };
   return (
     <div>
@@ -224,68 +242,25 @@ export function FinanceView({
               title="Package catalog"
               marked
               aside={
-                <button onClick={() => setDialog("new")}>Add package</button>
+                <button onClick={() => editOffering("new")}>
+                  New offering
+                </button>
               }
             >
-              <div className="table-list">
-                {data.packageDefinitions.map((definition) => {
-                  const offer = packageOffer(definition, data);
-                  return (
-                    <article key={definition.id}>
-                      <CircleDollarSign />
-                      <div>
-                        <strong>{definition.name}</strong>
-                        <small>
-                          {definition.sessionCount} ×{" "}
-                          {definition.sessionDurationMinutes} minutes ·{" "}
-                          {offer
-                            ? formatMoney(offer.priceMinor, offer.currency)
-                            : "Price unavailable"}
-                        </small>
-                      </div>
-                      <Status
-                        tone={
-                          definition.active
-                            ? definition.visibility === "public"
-                              ? "good"
-                              : "warn"
-                            : "neutral"
-                        }
-                      >
-                        {definition.active ? definition.visibility : "archived"}
-                      </Status>
-                      {definition.giftable &&
-                        definition.visibility === "public" && (
-                          <a
-                            className="button-link"
-                            href={`/gift/${definition.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Gift link
-                          </a>
-                        )}
-                      {definition.visibility === "public" &&
-                        definition.directPurchase && (
-                          <a
-                            className="button-link"
-                            href={`/package/${definition.id}`}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Direct link
-                          </a>
-                        )}
-                      <button onClick={() => setDialog(definition)}>
-                        Edit
-                      </button>
-                    </article>
-                  );
-                })}
+              <div className="package-catalog">
+                {data.packageDefinitions.map((definition) => (
+                  <CatalogOffering
+                    key={definition.id}
+                    definition={definition}
+                    data={data}
+                    onEdit={() => editOffering(definition)}
+                    onDuplicate={() => editOffering(definition, true)}
+                  />
+                ))}
                 {!data.packageDefinitions.length && (
                   <EmptyState
-                    title="No package products"
-                    detail="Create reusable 4-, 6-, 8-, 10-, or custom-session packages here."
+                    title="No offerings yet"
+                    detail="Create a reusable lesson package to get started."
                   />
                 )}
               </div>
@@ -374,8 +349,13 @@ export function FinanceView({
       {dialog && (
         <PackageDefinitionDialog
           value={dialog === "new" ? undefined : dialog}
+          duplicate={duplicate}
+          saving={savingOffering}
+          error={offeringError}
           data={data}
-          onClose={() => setDialog(undefined)}
+          onClose={() => {
+            if (!savingOffering) setDialog(undefined);
+          }}
           onSave={(value) => void save(value)}
         />
       )}
@@ -388,6 +368,116 @@ export function FinanceView({
         />
       )}
     </div>
+  );
+}
+
+function CatalogOffering({
+  definition,
+  data,
+  onEdit,
+  onDuplicate,
+}: {
+  definition: PackageDefinition;
+  data: StudioSnapshot;
+  onEdit: () => void;
+  onDuplicate: () => void;
+}) {
+  const offer = packageOffer(definition, data);
+  const isPublic = definition.active && definition.visibility === "public";
+  const needsReview =
+    !offer ||
+    offer.pricingServiceVersion !== definition.pricingServiceVersion ||
+    ["changed", "failed", "syncing"].includes(definition.pricingStatus ?? "");
+  const services = data.bookingServices.filter((service) =>
+    definition.eligibleServiceIds.includes(service.id),
+  );
+  return (
+    <article>
+      <div className="package-catalog-heading">
+        <strong>{definition.name}</strong>
+        <Status tone={isPublic ? "good" : "neutral"}>
+          {definition.active ? (isPublic ? "Public" : "Private") : "Archived"}
+        </Status>
+      </div>
+      <div className="package-catalog-heading">
+        <span>
+          {definition.sessionCount} credits /{" "}
+          {definition.sessionDurationMinutes} min
+        </span>
+        <strong>
+          {offer
+            ? formatCurrencyAmount(offer.priceMinor, offer.currency)
+            : "Price unavailable"}
+        </strong>
+      </div>
+      {needsReview && <Status tone="warn">Pricing needs review</Status>}
+      <details>
+        <summary>Offering details</summary>
+        {definition.description && <p>{definition.description}</p>}
+        {offer && definition.sessionCount > 0 && (
+          <p>
+            {formatCurrencyAmount(
+              Math.round(offer.priceMinor / definition.sessionCount),
+              offer.currency,
+            )}{" "}
+            per credit
+            {offer.discountMinor > 0 &&
+              ` (${formatCurrencyAmount(offer.discountMinor, offer.currency)} savings)`}
+          </p>
+        )}
+        <p>
+          {definition.expirationDays
+            ? `Expires after ${definition.expirationDays} days`
+            : "No set expiration"}
+        </p>
+        <p>
+          {services.map((service) => service.name).join(", ") ||
+            "Service eligibility unspecified"}
+          {definition.deliveryFormat &&
+            ` / ${definition.deliveryFormat === "in_person" ? "In person" : "Google Meet"}`}
+        </p>
+        <p>
+          {definition.directPurchase
+            ? "Direct purchase enabled"
+            : "Direct purchase disabled"}{" "}
+          / {definition.giftable ? "Gift eligible" : "Gifts disabled"}
+        </p>
+        {definition.recurringEligible && (
+          <p>Legacy renewal options configured</p>
+        )}
+      </details>
+      <div className="package-catalog-actions">
+        <button onClick={onEdit} aria-label={`Edit ${definition.name}`}>
+          Edit
+        </button>
+        <button
+          onClick={onDuplicate}
+          aria-label={`Duplicate ${definition.name} as a private draft`}
+        >
+          Duplicate
+        </button>
+        {isPublic && definition.giftable && (
+          <a
+            className="button-link"
+            href={`/gift/${definition.id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Gift link
+          </a>
+        )}
+        {isPublic && definition.directPurchase && (
+          <a
+            className="button-link"
+            href={`/package/${definition.id}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Direct link
+          </a>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -558,17 +648,24 @@ function DiscountDialog({
 
 function PackageDefinitionDialog({
   value,
+  duplicate,
+  saving,
+  error,
   data,
   onClose,
   onSave,
 }: {
   value?: PackageDefinition;
+  duplicate: boolean;
+  saving: boolean;
+  error: string;
   data: StudioSnapshot;
   onClose: () => void;
   onSave: (value: PackageBuilderPayload) => void;
 }) {
+  const editing = Boolean(value && !duplicate);
   const [form, setForm] = useState<PackageBuilderPayload>(() => ({
-    id: value?.id,
+    id: editing ? value?.id : undefined,
     serviceIds: value?.pricingServiceId
       ? [value.pricingServiceId]
       : value?.eligibleServiceIds.slice(0, 1) || [],
@@ -577,19 +674,19 @@ function PackageDefinitionDialog({
       (value?.deliveryFormat || value?.meetingProviders[0] || "google_meet") as
         "google_meet" | "in_person",
     ],
-    name: value?.name || "",
+    name: duplicate ? `${value?.name ?? "Offering"} (copy)` : value?.name || "",
     description: value?.description || "",
     benefitText: value?.benefitText || "",
-    expirationDays: value?.expirationDays || 180,
+    expirationDays: value ? value.expirationDays : 180,
     discountType: value?.discountType || "none",
     discountMinor: value?.discountMinor || 0,
     discountBasisPoints: value?.discountBasisPoints || 0,
-    visibility: value?.visibility || "private",
-    directPurchase: value?.directPurchase ?? true,
-    giftable: value?.giftable ?? true,
+    visibility: duplicate ? "private" : value?.visibility || "private",
+    directPurchase: !duplicate && (value?.directPurchase ?? false),
+    giftable: !duplicate && (value?.giftable ?? false),
     renewalModes: ["one_time"],
     balanceThreshold: 1,
-    active: value?.active ?? true,
+    active: duplicate || (value?.active ?? true),
   }));
   const toggle = <T extends string>(items: T[], item: T, checked: boolean) =>
     checked
@@ -622,8 +719,13 @@ function PackageDefinitionDialog({
     form.deliveryFormats.length;
   return (
     <Drawer
-      title={value ? "Edit and recalculate package" : "Create packages"}
-      description="Offers follow current service rates. Existing purchases and renewals keep their price."
+      title={
+        duplicate
+          ? "Duplicate offering"
+          : editing
+            ? "Edit offering"
+            : "New offering"
+      }
       onClose={onClose}
     >
       <form
@@ -636,7 +738,16 @@ function PackageDefinitionDialog({
             !form.deliveryFormats.length
           )
             return;
-          onSave(form);
+          onSave(
+            duplicate
+              ? {
+                  ...form,
+                  visibility: "private",
+                  directPurchase: false,
+                  giftable: false,
+                }
+              : form,
+          );
         }}
       >
         <fieldset className="full option-fieldset">
@@ -647,7 +758,7 @@ function PackageDefinitionDialog({
               <label className="check-row" key={service.id}>
                 <input
                   type="checkbox"
-                  disabled={Boolean(value)}
+                  disabled={editing || saving}
                   checked={form.serviceIds.includes(service.id)}
                   onChange={(event) =>
                     setForm({
@@ -680,7 +791,7 @@ function PackageDefinitionDialog({
               <label className="choice-chip" key={count}>
                 <input
                   type="checkbox"
-                  disabled={Boolean(value)}
+                  disabled={editing || saving}
                   checked={form.sessionCounts.includes(count)}
                   onChange={(event) =>
                     setForm({
@@ -721,7 +832,7 @@ function PackageDefinitionDialog({
             <label className="check-row" key={format}>
               <input
                 type="checkbox"
-                disabled={Boolean(value)}
+                disabled={editing || saving}
                 checked={form.deliveryFormats.includes(format)}
                 onChange={(event) =>
                   setForm({
@@ -807,21 +918,42 @@ function PackageDefinitionDialog({
         <div className="full package-price-preview" role="status">
           <div>
             <small>Example base price</small>
-            <strong>{formatMoney(preview.basePriceMinor)}</strong>
+            <strong>
+              {formatCurrencyAmount(
+                preview.basePriceMinor,
+                previewService?.currency ?? "USD",
+              )}
+            </strong>
           </div>
           <div>
             <small>Savings</small>
-            <strong>{formatMoney(preview.discountMinor)}</strong>
+            <strong>
+              {formatCurrencyAmount(
+                preview.discountMinor,
+                previewService?.currency ?? "USD",
+              )}
+            </strong>
           </div>
           <div>
             <small>Calculated total</small>
-            <strong>{formatMoney(preview.priceMinor)}</strong>
+            <strong>
+              {formatCurrencyAmount(
+                preview.priceMinor,
+                previewService?.currency ?? "USD",
+              )}
+            </strong>
           </div>
           <p>
-            {combinationCount || 0} package{combinationCount === 1 ? "" : "s"}{" "}
-            will be {value ? "recalculated" : "created"}. Final prices are
-            verified on the server.
+            {previewCount} credits /{" "}
+            {formatCurrencyAmount(
+              Math.round(preview.priceMinor / previewCount),
+              previewService?.currency ?? "USD",
+            )}{" "}
+            per credit
           </p>
+          {combinationCount > 1 && (
+            <p>First of {combinationCount} combinations</p>
+          )}
         </div>
         <label>
           Name override
@@ -853,6 +985,7 @@ function PackageDefinitionDialog({
         <label>
           Visibility
           <select
+            disabled={duplicate}
             value={form.visibility}
             onChange={(event) =>
               setForm({
@@ -890,56 +1023,15 @@ function PackageDefinitionDialog({
             discounts remain authoritative.
           </small>
         </label>
-        <fieldset className="full option-fieldset">
-          <legend>Purchase and renewal choices</legend>
-          {(
-            [
-              ["one_time", "One-time purchase"],
-              ["weekly", "Every week"],
-              ["biweekly", "Every two weeks"],
-              ["monthly", "Monthly"],
-              ["balance_threshold", "When credits run low"],
-            ] as const
-          ).map(([mode, label]) => (
-            <label className="check-row" key={mode}>
-              <input
-                type="checkbox"
-                checked={form.renewalModes.includes(mode)}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    renewalModes: toggle(
-                      form.renewalModes,
-                      mode,
-                      event.target.checked,
-                    ),
-                  })
-                }
-              />
-              {label}
-            </label>
-          ))}
-          {form.renewalModes.includes("balance_threshold") && (
-            <label>
-              Renew at this balance
-              <input
-                type="number"
-                min="0"
-                max="20"
-                value={form.balanceThreshold}
-                onChange={(event) =>
-                  setForm({
-                    ...form,
-                    balanceThreshold: Number(event.target.value),
-                  })
-                }
-              />
-            </label>
-          )}
-        </fieldset>
+        {editing && value?.recurringEligible && (
+          <p className="full">
+            Existing renewal agreements use their agreed terms.
+          </p>
+        )}
         <label className="check-row">
           <input
             type="checkbox"
+            disabled={duplicate}
             checked={form.directPurchase}
             onChange={(event) =>
               setForm({ ...form, directPurchase: event.target.checked })
@@ -950,6 +1042,7 @@ function PackageDefinitionDialog({
         <label className="check-row">
           <input
             type="checkbox"
+            disabled={duplicate}
             checked={form.giftable}
             onChange={(event) =>
               setForm({ ...form, giftable: event.target.checked })
@@ -967,14 +1060,21 @@ function PackageDefinitionDialog({
           />
           Active package
         </label>
+        {error && (
+          <p className="full" role="alert">
+            {error}
+          </p>
+        )}
         <div className="form-actions full">
-          <button type="button" onClick={onClose}>
+          <button type="button" onClick={onClose} disabled={saving}>
             Cancel
           </button>
-          <button className="primary" disabled={!combinationCount}>
-            {value
-              ? "Recalculate package"
-              : `Create ${combinationCount || ""} package${combinationCount === 1 ? "" : "s"}`}
+          <button className="primary" disabled={!combinationCount || saving}>
+            {saving
+              ? "Saving..."
+              : duplicate
+                ? "Save private draft"
+                : "Save offering"}
           </button>
         </div>
       </form>

@@ -39,6 +39,98 @@ export async function handleFinanceCommands(
     return payers.studentIds.includes(studentId);
   };
 
+  const claimPackagePurchase = async (args: Record<string, unknown>) => {
+    const result = await serviceClient().rpc("claim_package_purchase", args);
+    if (result.error) throw result.error;
+    return result.data;
+  };
+
+  const resumePackageCheckout = async (
+    stripe: Stripe,
+    attempt: {
+      id: string;
+      session_id: string | null;
+      status: string;
+      stripe_price_id: string;
+      stripe_customer_id: string | null;
+      package_id: string;
+      student_id: string;
+      definition_id: string | null;
+      provider_expires_at: number;
+      return_url: string;
+    },
+  ) => {
+    let session: Stripe.Checkout.Session | undefined;
+    let status = attempt.status;
+    if (status === "awaiting_payment") {
+      if (attempt.session_id) {
+        session = await stripe.checkout.sessions.retrieve(attempt.session_id);
+      } else {
+        if (attempt.provider_expires_at <= Math.floor(Date.now() / 1000) + 1800)
+          throw new Error(
+            "VERSION_CONFLICT: This Checkout needs payment reconciliation before another attempt.",
+          );
+        session = await stripe.checkout.sessions.create(
+          {
+            mode: "payment",
+            expires_at: attempt.provider_expires_at,
+            line_items: [{ price: attempt.stripe_price_id, quantity: 1 }],
+            client_reference_id: `${attempt.student_id}:${attempt.package_id}`,
+            success_url: `${attempt.return_url}&checkout=processing`,
+            cancel_url: `${attempt.return_url}&checkout=cancelled`,
+            ...(attempt.stripe_customer_id
+              ? { customer: attempt.stripe_customer_id }
+              : {}),
+            metadata: {
+              billing_kind: "package_purchase",
+              package_purchase_attempt_id: attempt.id,
+              student_id: attempt.student_id,
+              package_id: attempt.package_id,
+              package_definition_id: attempt.definition_id ?? "",
+            },
+          },
+          { idempotencyKey: `package-purchase:${attempt.id}` },
+        );
+        const bound = await serviceClient()
+          .from("package_purchase_attempts")
+          .update({ session_id: session.id })
+          .eq("id", attempt.id)
+          .or(`session_id.is.null,session_id.eq.${session.id}`)
+          .select("id")
+          .maybeSingle();
+        if (bound.error) throw bound.error;
+        if (!bound.data)
+          throw new Error("VERSION_CONFLICT: Checkout session changed.");
+      }
+      if (session.status !== "open") {
+        const reconciled = await serviceClient().rpc(
+          "record_package_purchase_event",
+          {
+            p_attempt: attempt.id,
+            p_session: session.id,
+            p_event:
+              session.status === "expired"
+                ? "checkout.session.expired"
+                : "checkout.session.completed",
+            p_object: session,
+          },
+        );
+        if (reconciled.error) throw reconciled.error;
+        status = reconciled.data;
+      }
+    }
+    return json({
+      resource: {
+        id: session?.id ?? attempt.session_id,
+        status,
+        url: session?.status === "open" ? session.url : null,
+      },
+      recommendations: [],
+      auditEventId: null,
+      queuedSideEffects: ["stripe_webhook"],
+    });
+  };
+
   if (
     domain === "credits" &&
     [
@@ -236,13 +328,22 @@ export async function handleFinanceCommands(
         if (before.version !== existingVersion)
           throw new Error(`VERSION_CONFLICT:${existingVersion}`);
       }
+      const catalogUpdate = payload.preserveLegacyRenewals === true;
+      if (catalogUpdate && before?.recurring_eligible)
+        values.recurring_eligible = true;
+      const archiveOnly = Boolean(catalogUpdate && before && !values.active);
       const requiresStripe =
-        Boolean(values.direct_purchase) ||
-        renewalModes.some((mode) => mode !== "one_time");
+        !archiveOnly &&
+        (Boolean(values.direct_purchase) ||
+          renewalModes.some((mode) => mode !== "one_time"));
       const definitionId = existingId || crypto.randomUUID();
       const saveValues = {
         ...values,
-        pricing_status: requiresStripe ? "syncing" : "current",
+        pricing_status: archiveOnly
+          ? before.pricing_status
+          : requiresStripe
+            ? "syncing"
+            : "current",
       } as Record<string, unknown>;
       const save = existingId
         ? service
@@ -262,6 +363,7 @@ export async function handleFinanceCommands(
         .maybeSingle();
       if (saveError) throw saveError;
       if (!definition) throw new Error(`VERSION_CONFLICT:${existingVersion}`);
+      if (archiveOnly) return { before, definition };
       let oneTimePriceId: string | null = null;
       try {
         let productId: string | undefined;
@@ -296,10 +398,13 @@ export async function handleFinanceCommands(
               name: String(values.name),
               description: String(values.description) || undefined,
             });
-          await service
-            .from("package_billing_options")
-            .update({ active: false, updated_at: new Date().toISOString() })
-            .eq("definition_id", definitionId);
+          if (!catalogUpdate) {
+            const retired = await service
+              .from("package_billing_options")
+              .update({ active: false, updated_at: new Date().toISOString() })
+              .eq("definition_id", definitionId);
+            if (retired.error) throw retired.error;
+          }
           for (const mode of renewalModes) {
             const recurring =
               mode === "weekly"
@@ -323,7 +428,7 @@ export async function handleFinanceCommands(
               },
             });
             if (mode === "one_time") oneTimePriceId = price.id;
-            await service.from("package_billing_options").upsert(
+            const synced = await service.from("package_billing_options").upsert(
               {
                 studio_id: studioId,
                 definition_id: definitionId,
@@ -338,9 +443,10 @@ export async function handleFinanceCommands(
               },
               { onConflict: "definition_id,renewal_mode" },
             );
+            if (synced.error) throw synced.error;
           }
         } else {
-          await service.from("package_billing_options").upsert(
+          const synced = await service.from("package_billing_options").upsert(
             {
               studio_id: studioId,
               definition_id: definitionId,
@@ -351,6 +457,7 @@ export async function handleFinanceCommands(
             },
             { onConflict: "definition_id,renewal_mode" },
           );
+          if (synced.error) throw synced.error;
         }
         const { data: current, error: currentError } = await service
           .from("package_definitions")
@@ -754,22 +861,65 @@ export async function handleFinanceCommands(
       });
       if (access.error || !access.data) throw new Error("FORBIDDEN");
     }
+    const { data: student, error: studentError } = await (
+      selectedStudent
+        ? studentQuery.eq("id", selectedStudent)
+        : studentQuery.limit(1)
+    )
+      .is("deleted_at", null)
+      .single();
+    const { data: authData, error: actorError } = await db.auth.getUser();
+    if (
+      studentError ||
+      !student ||
+      actorError ||
+      !authData.user ||
+      !(await canManagePackagePayment(
+        authData.user.id,
+        student.id,
+        student.studio_id,
+      ))
+    )
+      throw new Error("FORBIDDEN");
+    const stripeKey = Netlify.env.get("STRIPE_SECRET_KEY");
+    if (!stripeKey) throw new Error("Stripe is not configured.");
+    const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" });
+    const oneTime = requestedMode === "one_time";
+    const returnParams = new URLSearchParams({ student: student.id });
+    const lessonId = input.payload.lessonId;
+    if (typeof lessonId === "string" && /^[a-f0-9-]{36}$/i.test(lessonId)) {
+      returnParams.set("pay", "lesson");
+      returnParams.set("lesson", lessonId);
+    }
+    const origin = portalOrigin(ctx.context);
+    const claim = {
+      p_actor: authData.user.id,
+      p_student: student.id,
+      p_definition: definitionId,
+      p_package: null,
+      p_version: null,
+      p_key: input.idempotencyKey,
+      p_quote: null,
+      p_price: null,
+      p_return_url: `${origin}/portal/payments?${returnParams}`,
+    };
+    if (oneTime) {
+      const existing = await claimPackagePurchase(claim);
+      if (existing) return resumePackageCheckout(stripe, existing);
+    }
     const [
-      { data: student, error: studentError },
       { data: definition, error: definitionError },
       { data: billingOption, error: optionError },
     ] = await Promise.all([
-      (selectedStudent
-        ? studentQuery.eq("id", selectedStudent)
-        : studentQuery.limit(1)
-      ).single(),
       db
         .from("package_definitions")
         .select("*")
         .eq("id", definitionId)
+        .eq("studio_id", student.studio_id)
         .eq("active", true)
         .eq("visibility", "public")
         .eq("direct_purchase", true)
+        .eq("pricing_status", "current")
         .single(),
       db
         .from("package_billing_options")
@@ -780,38 +930,18 @@ export async function handleFinanceCommands(
         .maybeSingle(),
     ]);
     if (
-      studentError ||
       definitionError ||
-      !student ||
       !definition ||
-      student.studio_id !== definition.studio_id ||
       optionError ||
       !billingOption?.stripe_price_id
     )
       throw new Error(
         "VALIDATION_FAILED: This package is not available for direct purchase.",
       );
-    const { data: authData, error: actorError } = await db.auth.getUser();
-    if (
-      actorError ||
-      !authData.user ||
-      !(await canManagePackagePayment(
-        authData.user.id,
-        student.id,
-        student.studio_id,
-      ))
-    )
-      throw new Error("FORBIDDEN");
     const service = serviceClient();
     const quote = await quotePackageDefinition(service, definition, student.id);
     assertPackageQuote(quote, input.payload);
-    const stripeKey = Netlify.env.get("STRIPE_SECRET_KEY");
-    if (!stripeKey) throw new Error("Stripe is not configured.");
-    const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" });
-    const oneTime = requestedMode === "one_time";
-    // One request key names one local lot and one provider session even after
-    // transport failure. Scope it to the verified actor and the exact offer.
-    const attempt = createHash("sha256")
+    const checkoutKey = createHash("sha256")
       .update(
         JSON.stringify([
           authData.user.id,
@@ -821,19 +951,21 @@ export async function handleFinanceCommands(
         ]),
       )
       .digest("hex");
-    const attemptPackageId = `${attempt.slice(0, 8)}-${attempt.slice(8, 12)}-${attempt.slice(12, 16)}-${attempt.slice(16, 20)}-${attempt.slice(20, 32)}`;
-    const checkoutKey = oneTime ? `package:${attempt}` : input.idempotencyKey;
     const stripePriceId = await packageStripePrice(
       stripe,
       billingOption.stripe_price_id,
       quote,
-      checkoutKey,
+      `package-price:${checkoutKey}`,
     );
-    const expiresAt = definition.expiration_days
-      ? new Date(
-          Date.now() + Number(definition.expiration_days) * 86400000,
-        ).toISOString()
-      : null;
+    if (oneTime) {
+      const attempt = await claimPackagePurchase({
+        ...claim,
+        p_version: definition.version,
+        p_quote: quote,
+        p_price: stripePriceId,
+      });
+      return resumePackageCheckout(stripe, attempt);
+    }
     const creditAccount = await db
       .from("student_credit_accounts")
       .select("auto_apply")
@@ -841,59 +973,28 @@ export async function handleFinanceCommands(
       .maybeSingle();
     if (creditAccount.error) throw creditAccount.error;
     const autoApply = creditAccount.data?.auto_apply === true;
-    const values = {
-      student_id: student.id,
-      definition_id: definition.id,
-      name: definition.name,
-      price_minor: quote.price_minor,
-      currency: quote.currency,
-      expires_at: expiresAt,
-      stripe_price_id: stripePriceId,
-      credit_quantity: definition.session_count,
-      auto_apply: autoApply,
-    };
-    const packages = service.from("packages");
-    const inserted = oneTime
-      ? await packages
-          .upsert(
-            { id: attemptPackageId, ...values },
-            { onConflict: "id", ignoreDuplicates: true },
-          )
-          .select()
-          .maybeSingle()
-      : await packages.insert(values).select().single();
-    if (inserted.error) throw inserted.error;
-    const recovered =
-      oneTime && !inserted.data
-        ? await service
-            .from("packages")
-            .select("*")
-            .eq("id", attemptPackageId)
-            .single()
-        : inserted;
-    if (recovered.error) throw recovered.error;
-    const pkg = recovered.data;
-    if (
-      !pkg ||
-      pkg.student_id !== student.id ||
-      pkg.definition_id !== definition.id ||
-      Number(pkg.price_minor) !== Number(quote.price_minor) ||
-      pkg.currency !== quote.currency ||
-      pkg.credit_quantity !== definition.session_count ||
-      pkg.stripe_price_id !== stripePriceId
-    )
-      throw new Error(
-        "VALIDATION_FAILED: Package changed; review the current quote.",
-      );
+    const { data: pkg, error: packageError } = await service
+      .from("packages")
+      .insert({
+        student_id: student.id,
+        definition_id: definition.id,
+        name: definition.name,
+        price_minor: quote.price_minor,
+        currency: quote.currency,
+        expires_at: definition.expiration_days
+          ? new Date(
+              Date.now() + Number(definition.expiration_days) * 86400000,
+            ).toISOString()
+          : null,
+        stripe_price_id: stripePriceId,
+        credit_quantity: definition.session_count,
+        auto_apply: autoApply,
+      })
+      .select()
+      .single();
+    if (packageError || !pkg) throw packageError || new Error("NOT_FOUND");
     let packageSubscriptionId: string | undefined;
     try {
-      const origin = portalOrigin(ctx.context);
-      const returnParams = new URLSearchParams({ student: student.id });
-      const lessonId = input.payload.lessonId;
-      if (typeof lessonId === "string" && /^[a-f0-9-]{36}$/i.test(lessonId)) {
-        returnParams.set("pay", "lesson");
-        returnParams.set("lesson", lessonId);
-      }
       const scheduled = ["weekly", "biweekly", "monthly"].includes(
         requestedMode,
       );
@@ -920,9 +1021,7 @@ export async function handleFinanceCommands(
         if (subscriptionError) throw subscriptionError;
         packageSubscriptionId = subscription.id;
       }
-      const integrationBytes = oneTime
-        ? Buffer.from(attempt.slice(32, 48), "hex")
-        : crypto.getRandomValues(new Uint8Array(8));
+      const integrationBytes = crypto.getRandomValues(new Uint8Array(8));
       const integrationIdentifier = `coachd_pkg_${Array.from(integrationBytes, (value) => String.fromCharCode(97 + (value % 26))).join("")}`;
       const checkout = await stripe.checkout.sessions.create(
         {
@@ -960,16 +1059,13 @@ export async function handleFinanceCommands(
             package_id: pkg.id,
             package_definition_id: definition.id,
             package_subscription_id: packageSubscriptionId || "",
-            billing_kind:
-              requestedMode === "one_time"
-                ? "package_purchase"
-                : "package_subscription",
+            billing_kind: "package_subscription",
             renewal_mode: requestedMode,
             auto_apply: String(pkg.auto_apply),
             idempotency_key: input.idempotencyKey,
           },
         },
-        { idempotencyKey: checkoutKey },
+        { idempotencyKey: input.idempotencyKey },
       );
       return json({
         resource: { id: checkout.id, url: checkout.url },
@@ -978,9 +1074,6 @@ export async function handleFinanceCommands(
         queuedSideEffects: ["stripe_webhook"],
       });
     } catch (error) {
-      // A timeout can occur after Stripe has accepted the one-time request.
-      // Retain that lot for webhook fulfillment or retry with the same key.
-      if (oneTime) throw error;
       if (packageSubscriptionId)
         await service
           .from("package_subscriptions")
@@ -1076,33 +1169,20 @@ export async function handleFinanceCommands(
     const stripeKey = Netlify.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("Stripe is not configured.");
     const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" });
-    const origin = portalOrigin();
-    const checkoutKey = createHash("sha256")
-      .update(JSON.stringify([identity.user.id, pkg.id, input.idempotencyKey]))
-      .digest("hex");
-    const checkout = await stripe.checkout.sessions.create(
-      {
-        mode: "payment",
-        line_items: [{ price: pkg.stripe_price_id, quantity: 1 }],
-        client_reference_id: `${pkg.student_id}:${pkg.id}`,
-        success_url: `${origin}/portal/payments?checkout=processing`,
-        cancel_url: `${origin}/portal/payments?checkout=cancelled`,
-        metadata: {
-          student_id: pkg.student_id,
-          package_id: pkg.id,
-          idempotency_key: input.idempotencyKey,
-        },
-      },
-      {
-        idempotencyKey: `existing-package:${checkoutKey}`,
-      },
-    );
-    return json({
-      resource: { id: checkout.id, url: checkout.url },
-      recommendations: [],
-      auditEventId: null,
-      queuedSideEffects: ["stripe_webhook"],
+    const url = new URL("/portal/payments", portalOrigin(ctx.context));
+    url.searchParams.set("student", student.id);
+    const attempt = await claimPackagePurchase({
+      p_actor: identity.user.id,
+      p_student: student.id,
+      p_definition: null,
+      p_package: pkg.id,
+      p_version: null,
+      p_key: input.idempotencyKey,
+      p_quote: null,
+      p_price: null,
+      p_return_url: url.toString(),
     });
+    return resumePackageCheckout(stripe, attempt);
   }
 
   return null;
