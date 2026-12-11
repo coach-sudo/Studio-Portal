@@ -209,7 +209,7 @@ test.describe("Stateful operational acceptance", () => {
       await page.goto(`/coach/students/${ids.operationalStudent}/payments`);
       await page
         .locator("summary")
-        .filter({ hasText: "Financial configuration and forecasts" })
+        .filter({ hasText: "Billing settings and forecasts" })
         .click();
       await expect(
         // Credits now cover any service: the unpaid non-service lesson also counts.
@@ -727,7 +727,7 @@ test.describe("Stateful operational acceptance", () => {
       await page.goto(`/coach/students/${ids.operationalStudent}/payments`);
       await page
         .locator("summary")
-        .filter({ hasText: "Financial configuration and forecasts" })
+        .filter({ hasText: "Billing settings and forecasts" })
         .click();
       await expect(
         page.getByRole("heading", { name: "Financial setup" }),
@@ -819,7 +819,7 @@ test("@mobile @mobile-only @a11y Operational mobile surfaces retain hierarchy, r
     if (name === "payments") {
       await page
         .locator("summary")
-        .filter({ hasText: "Financial configuration and forecasts" })
+        .filter({ hasText: "Billing settings and forecasts" })
         .click();
       await expectFinancialInset(page);
     }

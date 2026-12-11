@@ -963,23 +963,22 @@ export function StudentWorkspace() {
             <Route
               path="payments"
               element={
-                <>
-                  <Payments
-                    key={student.id}
-                    data={data}
-                    student={student}
-                    isDemo={isDemo}
-                  />
-                  <StudentPricing
-                    key={student.id}
-                    data={data}
-                    student={student}
-                    isDemo={isDemo}
-                    onSave={(updates) => {
-                      void saveStudent(updates);
-                    }}
-                  />
-                </>
+                <Payments
+                  key={student.id}
+                  data={data}
+                  student={student}
+                  isDemo={isDemo}
+                  pricing={
+                    <StudentPricing
+                      data={data}
+                      student={student}
+                      isDemo={isDemo}
+                      onSave={(updates) => {
+                        void saveStudent(updates);
+                      }}
+                    />
+                  }
+                />
               }
             />
             <Route

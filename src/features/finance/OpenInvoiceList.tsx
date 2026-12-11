@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { Section, Status } from "../../components/Primitives";
-import { formatMoney } from "../../domain/finance";
+import { formatCurrencyAmount } from "../../domain/finance";
 import { invoiceDue, type Invoice } from "../../domain/invoices";
 import { formatStudioDate } from "../../domain/presentation";
 import "./ContextualBilling.css";
@@ -46,15 +46,16 @@ export function OpenInvoiceList({
               </small>
             </div>
             <div className="contextual-billing-actions">
+              {invoice.due_date < today ? (
+                <Status tone="warn">Overdue</Status>
+              ) : null}
               {invoice.checkout_key ? (
                 <Status tone="neutral">Payment processing</Status>
-              ) : invoice.due_date < today ? (
-                <Status tone="warn">Past due</Status>
               ) : invoice.status === "partially_paid" ? (
                 <Status tone="neutral">Partially paid</Status>
               ) : null}
               <strong>
-                {formatMoney(invoiceDue(invoice), invoice.currency)}
+                {formatCurrencyAmount(invoiceDue(invoice), invoice.currency)}
               </strong>
               <Link
                 state={state}

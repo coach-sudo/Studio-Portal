@@ -67,19 +67,20 @@ test("household billing keeps currencies, history and finance access scoped to l
       exact: true,
     }),
   });
-  await expect(group.getByRole("status").first()).toContainText("$60.00 USD");
-  await expect(group.getByRole("status").first()).toContainText("€40.00 EUR");
-  await expect(group.getByText("Account credit · $25.00 USD")).toBeVisible();
+  await expect(group.getByRole("status").first()).toContainText("USD 60.00");
+  await expect(group.getByRole("status").first()).toContainText("EUR 40.00");
+  await expect(group.getByText("Account credit USD 25.00")).toBeVisible();
   expect(historyRequests).toBe(0);
   await group.getByLabel("Currency").selectOption("EUR");
   await group
     .getByRole("combobox", { name: "Learner", exact: true })
     .selectOption(second);
+  await expect(group.getByText("Selected learner amount due")).toBeVisible();
   await expect(
     group.getByRole("link", { name: "View payments for Jordan Morgan" }),
   ).toHaveCount(0);
   await group.getByText("Household payment history", { exact: true }).click();
-  await expect(group.getByText("€12.00", { exact: true })).toBeVisible();
+  await expect(group.getByText("EUR 12.00", { exact: true })).toBeVisible();
   await expect(group.getByText(/Refund ·/)).toBeVisible();
   await expect(group.getByRole("link", { name: /Choose lessons/ })).toHaveCount(
     0,
@@ -105,7 +106,7 @@ test("household billing keeps currencies, history and finance access scoped to l
     }),
   ).toBeVisible();
   await expect(group).toHaveCount(0);
-  await expect(page.getByText("€12.00", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("EUR 12.00", { exact: true })).toHaveCount(0);
 });
 
 test("independent billing opens an exact partially paid invoice and shows account credit", async ({
@@ -172,8 +173,8 @@ test("independent billing opens an exact partially paid invoice and shows accoun
   const open = page.locator("section").filter({
     has: page.getByRole("heading", { name: "Open invoices", exact: true }),
   });
-  await expect(open).toContainText("$60.00");
-  await expect(open).toContainText("Past due");
+  await expect(open).toContainText("USD 60.00");
+  await expect(open).toContainText("Overdue");
   await expect(page.getByText("OTHER-LEARNER")).toHaveCount(0);
   await open.getByRole("link", { name: "Open invoice SHC1-0042" }).click();
   await expect(page).toHaveURL(new RegExp("invoice=" + invoiceId));

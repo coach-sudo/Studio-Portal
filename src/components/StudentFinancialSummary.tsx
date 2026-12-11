@@ -1,5 +1,5 @@
 import { useStudentFinancialOverview } from "../hooks/useStudentFinancialOverview";
-import { formatMoney } from "../domain/finance";
+import { formatCurrencyAmount, formatMoney } from "../domain/finance";
 import { Section } from "./Primitives";
 import "./StudentFinancialSummary.css";
 
@@ -12,6 +12,8 @@ export function StudentFinancialSummary({
 }) {
   const query = useStudentFinancialOverview(studentId);
   const summary = query.isError ? undefined : query.data;
+  const money =
+    (summary?.balances.length ?? 0) > 1 ? formatCurrencyAmount : formatMoney;
   return (
     <Section title="Account summary">
       {summary ? (
@@ -29,12 +31,12 @@ export function StudentFinancialSummary({
                 <strong>
                   {summary.reviewRequired
                     ? "Review required"
-                    : formatMoney(balance.dueMinor, balance.currency)}
+                    : money(balance.dueMinor, balance.currency)}
                 </strong>
                 {summary.reviewRequired && (
                   <small>
                     Known recorded amount:{" "}
-                    {formatMoney(balance.dueMinor, balance.currency)}
+                    {money(balance.dueMinor, balance.currency)}
                   </small>
                 )}
               </div>
@@ -59,10 +61,7 @@ export function StudentFinancialSummary({
                   <strong>
                     {balance.dollarCreditMinor < 0
                       ? "Review required"
-                      : formatMoney(
-                          balance.dollarCreditMinor,
-                          balance.currency,
-                        )}
+                      : money(balance.dollarCreditMinor, balance.currency)}
                   </strong>
                 </div>
               ))}

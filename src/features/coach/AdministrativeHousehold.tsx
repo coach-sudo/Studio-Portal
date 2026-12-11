@@ -698,7 +698,9 @@ export function AdministrativeHousehold({
     setParams(next, { state });
   };
   return (
-    <div className="page student-record-page household-record-page">
+    <div
+      className={`page student-record-page household-record-page${tab === "billing" ? " household-billing-page" : ""}`}
+    >
       <header className="student-record-header">
         <button className="back-button" onClick={workspace.back}>
           <ArrowLeft aria-hidden="true" />
@@ -722,7 +724,7 @@ export function AdministrativeHousehold({
             {household.archived_at ? "Archived" : "Active"}
           </Status>
         </div>
-        <div className="form-actions">
+        <div className="form-actions household-record-actions">
           <button onClick={() => setEditing("rename")}>Edit name</button>
           <button
             onClick={() =>
@@ -777,7 +779,7 @@ export function AdministrativeHousehold({
               id: member.student_id,
               name: member.full_name,
             }))}
-          renderActions={(member) => {
+          renderPayer={(member) => {
             const learner = data.students.find(
               (student) => student.id === member.id,
             );
@@ -785,26 +787,28 @@ export function AdministrativeHousehold({
               ? invoiceBilling(learner, data.linkedContacts)
               : undefined;
             return (
-              <>
-                {payer && (
-                  <small>
-                    Authorized payer ·{" "}
-                    {payer.issueError ? "Needs setup" : payer.recipient.name}
-                  </small>
-                )}
-                {link(
-                  studentPath(member.id) + "/payments",
-                  `member-billing-${member.id}`,
-                  "Open learner billing",
-                )}
-                {link(
-                  studentPath(member.id) + "/payments?prepareInvoice=1",
-                  `member-invoice-${member.id}`,
-                  "Prepare invoice",
-                )}
-              </>
+              payer && (
+                <small className="billing-payer">
+                  Payer ·{" "}
+                  {payer.issueError ? "Needs setup" : payer.recipient.name}
+                </small>
+              )
             );
           }}
+          renderActions={(member) => (
+            <>
+              {link(
+                studentPath(member.id) + "/payments",
+                `member-billing-${member.id}`,
+                "Open learner billing",
+              )}
+              {link(
+                studentPath(member.id) + "/payments?prepareInvoice=1",
+                `member-invoice-${member.id}`,
+                "Prepare invoice",
+              )}
+            </>
+          )}
           renderActivity={({ learners, currency }) => (
             <HouseholdPaymentHistory
               studioId={data.studioId}

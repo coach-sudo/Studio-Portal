@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { Section, usePagedList } from "../../components/Primitives";
 import { loadCreditCoverage } from "../../data/creditCoverage";
 import { loadFinancialOverview } from "../../data/studentWorkspace";
-import { formatMoney } from "../../domain/finance";
+import { formatCurrencyAmount } from "../../domain/finance";
 import { financialOverviewQuery } from "../../hooks/useStudentFinancialOverview";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import "./ContextualBilling.css";
@@ -16,6 +16,7 @@ export function HouseholdBillingBalances({
   title = "Billing by learner",
   nameFilter,
   showLessonCredits = false,
+  renderPayer,
   renderActions,
   renderActivity,
 }: {
@@ -23,6 +24,7 @@ export function HouseholdBillingBalances({
   title?: string;
   nameFilter?: boolean;
   showLessonCredits?: boolean;
+  renderPayer?: (learner: BillingLearner) => ReactNode;
   renderActions: (learner: BillingLearner) => ReactNode;
   renderActivity?: (scope: {
     learners: BillingLearner[];
@@ -77,23 +79,54 @@ export function HouseholdBillingBalances({
   ].sort();
 
   function amounts(snapshot: Overview) {
-    const visible = snapshot.balances.filter(
+    return snapshot.balances.filter(
       (row) => !currency || row.currency === currency,
     );
-    return visible.length
-      ? visible
-          .map(
-            (row) =>
-              formatMoney(row.dueMinor, row.currency) + " " + row.currency,
-          )
-          .join(" · ")
-      : currency
-        ? `No recorded amount due in ${currency}`
-        : "No recorded amount due";
   }
+  const visibleTotals = currencies.flatMap((code) =>
+    (!currency || code === currency) && totals.has(code)
+      ? [{ code, amount: totals.get(code)! }]
+      : [],
+  );
 
   return (
     <Section title={title}>
+      {!!matching.length && (
+        <div className="contextual-billing-total">
+          <strong>
+            {activeLearner
+              ? "Selected learner amount due"
+              : matching.length > page.visible.length
+                ? "Amount due for learners shown"
+                : "Household amount due"}
+          </strong>
+          <div className="billing-amounts total-amounts" role="status">
+            {pending
+              ? "Loading balances…"
+              : incomplete
+                ? "Some balances need review"
+                : visibleTotals.length
+                  ? visibleTotals.map(({ code, amount }) => (
+                      <span key={code}>
+                        {formatCurrencyAmount(amount, code)}
+                      </span>
+                    ))
+                  : "No recorded amount due"}
+          </div>
+          {queries.some((query) => query.isError) && (
+            <button
+              type="button"
+              onClick={() =>
+                queries.forEach((query) => {
+                  if (query.isError) void query.refetch();
+                })
+              }
+            >
+              Retry balances
+            </button>
+          )}
+        </div>
+      )}
       {unique.length > 1 && (
         <div className="contextual-billing-filters">
           {nameFilter && (
@@ -137,61 +170,47 @@ export function HouseholdBillingBalances({
         <p>No active learners.</p>
       ) : (
         <>
-          <div className="contextual-billing-total">
-            <strong>
-              {matching.length > page.visible.length
-                ? "Amount due for learners shown"
-                : "Amount due"}
-            </strong>
-            <span role="status">
-              {pending
-                ? "Loading balances…"
-                : incomplete
-                  ? "Some balances need review"
-                  : [...totals]
-                      .filter(([code]) => !currency || code === currency)
-                      .map(
-                        ([code, amount]) =>
-                          formatMoney(amount, code) + " " + code,
-                      )
-                      .join(" · ") || "No recorded amount due"}
-            </span>
-            {queries.some((query) => query.isError) && (
-              <button
-                type="button"
-                onClick={() =>
-                  queries.forEach((query) => {
-                    if (query.isError) void query.refetch();
-                  })
-                }
-              >
-                Retry balances
-              </button>
-            )}
-          </div>
           <div className="table-list contextual-billing-rows">
             {page.visible.map((learner, index) => {
               const snapshot = snapshots[index];
               const credit = credits[index];
+              const due = snapshot ? amounts(snapshot) : [];
               return (
                 <article key={learner.id}>
                   <div>
                     <strong>{learner.name}</strong>
-                    <small>
-                      {queries[index].isPending
-                        ? "Loading balance…"
-                        : !snapshot
-                          ? "Balance unavailable"
-                          : snapshot.reviewRequired
-                            ? `Needs review · Recorded: ${amounts(snapshot)}`
-                            : amounts(snapshot)}
-                    </small>
+                    {renderPayer?.(learner)}
+                    <div className="billing-amounts">
+                      {queries[index].isPending ? (
+                        "Loading balance…"
+                      ) : !snapshot ? (
+                        "Balance unavailable"
+                      ) : (
+                        <>
+                          {snapshot.reviewRequired && (
+                            <small>Recorded amounts need review</small>
+                          )}
+                          {due.length ? (
+                            due.map((row) => (
+                              <span key={row.currency}>
+                                {formatCurrencyAmount(
+                                  row.dueMinor,
+                                  row.currency,
+                                )}
+                              </span>
+                            ))
+                          ) : (
+                            <small>No recorded amount due</small>
+                          )}
+                        </>
+                      )}
+                    </div>
                     {snapshot && !currency && (
                       <small>
                         {snapshot.unpaidInvoices} open{" "}
-                        {snapshot.unpaidInvoices === 1 ? "invoice" : "invoices"}{" "}
-                        · {snapshot.activePackages} active{" "}
-                        {snapshot.activePackages === 1 ? "package" : "packages"}
+                        {snapshot.unpaidInvoices === 1 ? "invoice" : "invoices"}
+                        {!!snapshot.activePackages &&
+                          ` · ${snapshot.activePackages} active ${snapshot.activePackages === 1 ? "package" : "packages"}`}
                         {!!snapshot.pendingPayments && " · Payment processing"}
                         {!!snapshot.expiringPackages &&
                           " · Packages expiring soon"}
@@ -209,30 +228,23 @@ export function HouseholdBillingBalances({
                               : "Loading…"}
                       </small>
                     )}
-                    {!!snapshot?.balances.some(
-                      ({ dollarCreditMinor }) => dollarCreditMinor !== 0,
-                    ) && (
-                      <small>
-                        Account credit ·{" "}
-                        {snapshot.balances
-                          .filter(
-                            (row) =>
-                              (!currency || currency === row.currency) &&
-                              row.dollarCreditMinor !== 0,
-                          )
-                          .map((row) =>
-                            row.dollarCreditMinor < 0
-                              ? "Needs review"
-                              : formatMoney(
-                                  row.dollarCreditMinor,
-                                  row.currency,
-                                ) +
-                                " " +
-                                row.currency,
-                          )
-                          .join(" · ") || "None in selected currency"}
-                      </small>
-                    )}
+                    {snapshot?.balances
+                      .filter(
+                        (row) =>
+                          (!currency || currency === row.currency) &&
+                          row.dollarCreditMinor !== 0,
+                      )
+                      .map((row) => (
+                        <small key={row.currency}>
+                          {row.dollarCreditMinor < 0
+                            ? "Credit needs review"
+                            : "Account credit"}{" "}
+                          {formatCurrencyAmount(
+                            row.dollarCreditMinor,
+                            row.currency,
+                          )}
+                        </small>
+                      ))}
                   </div>
                   <div className="contextual-billing-actions">
                     {renderActions(learner)}

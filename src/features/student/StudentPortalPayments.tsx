@@ -21,7 +21,11 @@ import {
   Status,
 } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
-import { formatMoney, packageSummary } from "../../domain/finance";
+import {
+  formatCurrencyAmount,
+  formatMoney,
+  packageSummary,
+} from "../../domain/finance";
 import { directLessonReceipt } from "../../domain/directLessonReceipt";
 import {
   recentLessonDuration,
@@ -507,12 +511,11 @@ export function Payments({
                     <FileText />
                     <div>
                       <strong>
-                        {entry.reason && !/\bcredits?\b/i.test(entry.reason)
-                          ? entry.reason
-                          : entry.kind === "refund"
-                            ? "Refund"
-                            : "Payment"}
+                        {entry.kind === "refund" ? "Refund" : "Payment"}
                       </strong>
+                      {entry.reason && !/\bcredits?\b/i.test(entry.reason) && (
+                        <small>{entry.reason}</small>
+                      )}
                       <small>
                         {formatStudioDate(
                           entry.createdAt,
@@ -539,8 +542,7 @@ export function Payments({
                       )}
                     </div>
                     <strong className="payment-history-amount">
-                      {entry.kind === "refund" ? "+" : "−"}
-                      {formatMoney(entry.amountMinor, entry.currency)}
+                      {formatCurrencyAmount(entry.amountMinor, entry.currency)}
                     </strong>
                   </article>
                 );
@@ -600,7 +602,7 @@ export function Payments({
                       {isDemo &&
                         `${packageSummary(pkg, data.creditEntries).remainingCredits} lessons remaining · `}
 
-                      {formatMoney(pkg.priceMinor, pkg.currency)}
+                      {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
                       {pkg.expiresAt &&
                         ` · ${expired ? "expired" : "expires"} ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`}
                       {subscription &&
@@ -683,7 +685,10 @@ export function Payments({
                         : ""}
                       {definition.sessionCount} sessions ·{" "}
                       {definition.sessionDurationMinutes} minutes each ·{" "}
-                      {formatMoney(definition.priceMinor, definition.currency)}
+                      {formatCurrencyAmount(
+                        definition.priceMinor,
+                        definition.currency,
+                      )}
                     </small>
                     <ul className="package-benefits">
                       {packageBenefitLines(definition, true).map((benefit) => (

@@ -17,7 +17,11 @@ import { useSearchIdentity } from "../../data/globalSearch";
 import { useInvoices } from "../../data/invoices";
 import { lessonCreditDebit, reserveDemoCredits } from "../../domain/credits";
 import { packageOffer } from "../../domain/packagePricing";
-import { formatMoney, studentBalanceMinor } from "../../domain/finance";
+import {
+  formatCurrencyAmount,
+  formatMoney,
+  studentBalanceMinor,
+} from "../../domain/finance";
 import {
   lessonInvoiceFor,
   verifiedInvoiceLesson,
@@ -769,7 +773,9 @@ export function InvoiceWorkspace({
                       ? "Issued"
                       : inv.status.replaceAll("_", " ")}
                 </Status>
-                <strong>{formatMoney(invoiceDue(inv), inv.currency)}</strong>
+                <strong>
+                  {formatCurrencyAmount(invoiceDue(inv), inv.currency)}
+                </strong>
                 <button onClick={() => open(inv.id)}>View invoice</button>
               </article>
             ))}

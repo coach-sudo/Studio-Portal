@@ -12,3 +12,20 @@ Start with the exact protected Netlify deployment linked in the pull request. Si
 The staging workspace has provider delivery disabled. Review or cancel financial dialogs in staging. Household totals represent the learners shown when the member list spans multiple pages. A balance marked for review is excluded from a confirmed household total.
 
 SH-C1 uses the existing invoice, payment, finance summary and credit contracts. Pricing changes and new package sales workflows belong to later releases.
+
+## Focused coach re-review
+
+1. In household Billing, identify each currency in the amount due. Filter to one learner and check that the total label changes. A paginated list labels the amount as covering the learners shown.
+2. Open Jordan’s Billing at phone width. Find the amount due, overdue invoice, payer, available credits, and payment actions without opening a disclosure.
+3. Scan a refund and an overdue invoice. Each row identifies the transaction or status and displays the currency code.
+4. Open Payment history under Payment activity, then open a billing tool. Check that the collapsed rows are easy to scan and that their controls remain reachable.
+
+## Acceptance carried into later releases
+
+| Release | Design acceptance                                                                                                                                                                                          |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SH-C2a  | Review a cohesive catalog with compact offering administration and approachable management workflows.                                                                                                      |
+| SH-C2b  | Review contextual package creation and management. Bring package details, usage, credits, and payment history together and replace fragmented administration where appropriate.                            |
+| SH-C2c  | Review cohesive student pricing and financial arrangements. Keep advanced pricing configuration separate from routine billing actions.                                                                     |
+| SH-C3   | Evaluate any proposed financial or redemption expansion through the roadmap’s separate policy approval.                                                                                                    |
+| SH-D    | Review hierarchy and terminology across the coach, student, guardian, and payer workspaces. Assess mobile efficiency and reduce repeated cards, oversized sections, excess copy, and redundant navigation. |

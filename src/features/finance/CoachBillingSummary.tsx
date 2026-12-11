@@ -3,7 +3,10 @@ import { useStudentFinancialOverview } from "../../hooks/useStudentFinancialOver
 import { loadCreditCoverage } from "../../data/creditCoverage";
 import { useInvoices } from "../../data/invoices";
 import { creditTotals } from "../../domain/credits";
-import { formatMoney, studentBalanceMinor } from "../../domain/finance";
+import {
+  formatCurrencyAmount,
+  studentBalanceMinor,
+} from "../../domain/finance";
 import {
   invoiceDue,
   lessonInvoiceFor,
@@ -81,36 +84,37 @@ export function CoachBillingSummary({
 
   return (
     <div className="coach-billing-metrics" aria-label="Billing summary">
-      <div>
-        <small>Outstanding</small>
-        <strong>
-          {overview.isError
-            ? "Unavailable"
-            : overview.data?.reviewRequired
-              ? "Needs review"
-              : balances
-                ? balances
-                    .map((balance) =>
-                      formatMoney(balance.dueMinor, balance.currency),
-                    )
-                    .join(" · ") || formatMoney(0, currency)
-                : "Loading…"}
-        </strong>
-        {overview.data?.reviewRequired && !!balances?.length && (
-          <small>
-            Recorded ·{" "}
-            {balances
-              .map((balance) => formatMoney(balance.dueMinor, balance.currency))
-              .join(" · ")}
-          </small>
+      <div className="coach-billing-due">
+        <small>Amount due</small>
+        {overview.isError ? (
+          <strong>Unavailable</strong>
+        ) : (
+          <>
+            {overview.data?.reviewRequired && (
+              <small>Recorded amounts need review</small>
+            )}
+            <div className="billing-amounts total-amounts">
+              {balances?.length ? (
+                balances.map(({ dueMinor, currency }) => (
+                  <strong key={currency}>
+                    {formatCurrencyAmount(dueMinor, currency)}
+                  </strong>
+                ))
+              ) : balances ? (
+                <strong>No recorded amount due</strong>
+              ) : (
+                <strong>Loading…</strong>
+              )}
+            </div>
+          </>
         )}
         {!!overview.data?.pendingPayments && <small>Payment processing</small>}
         {invoices.error ? (
           <small>Invoice status unavailable</small>
         ) : (
           overdue.length > 0 && (
-            <small>
-              {overdue.length} past-due{" "}
+            <small className="billing-overdue">
+              {overdue.length} overdue{" "}
               {overdue.length === 1 ? "invoice" : "invoices"}
             </small>
           )
@@ -136,16 +140,16 @@ export function CoachBillingSummary({
         balances?.some(({ dollarCreditMinor }) => dollarCreditMinor !== 0) && (
           <div>
             <small>Account credit</small>
-            <strong>
+            <div className="billing-amounts">
               {balances
                 .filter(({ dollarCreditMinor }) => dollarCreditMinor !== 0)
-                .map(({ dollarCreditMinor, currency }) =>
-                  dollarCreditMinor < 0
-                    ? "Needs review"
-                    : formatMoney(dollarCreditMinor, currency),
-                )
-                .join(" · ")}
-            </strong>
+                .map(({ dollarCreditMinor, currency }) => (
+                  <strong key={currency}>
+                    {formatCurrencyAmount(dollarCreditMinor, currency)}
+                    {dollarCreditMinor < 0 && <small>Needs review</small>}
+                  </strong>
+                ))}
+            </div>
           </div>
         )}
     </div>
