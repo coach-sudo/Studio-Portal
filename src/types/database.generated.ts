@@ -3387,7 +3387,7 @@ export type Database = {
           id: string
           package_id: string
           provider_expires_at: number
-          quote: NonNullable<Json>
+          quote: Json
           request_key: string
           return_url: string
           session_id: string | null
@@ -3398,7 +3398,6 @@ export type Database = {
           studio_id: string
           updated_at: string
         }
-        ComputedFields: never
         Insert: {
           actor_id: string
           created_at?: string
@@ -3408,7 +3407,7 @@ export type Database = {
           id?: string
           package_id: string
           provider_expires_at: number
-          quote: NonNullable<Json>
+          quote: Json
           request_key: string
           return_url: string
           session_id?: string | null
@@ -3428,7 +3427,7 @@ export type Database = {
           id?: string
           package_id?: string
           provider_expires_at?: number
-          quote?: NonNullable<Json>
+          quote?: Json
           request_key?: string
           return_url?: string
           session_id?: string | null
