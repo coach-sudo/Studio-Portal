@@ -3179,6 +3179,7 @@ export type Database = {
           active: boolean
           base_price_minor: number | null
           benefit_text: string | null
+          contextual_student_id: string | null
           created_at: string
           currency: string
           delivery_format: string | null
@@ -3206,10 +3207,12 @@ export type Database = {
           version: number
           visibility: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           base_price_minor?: number | null
           benefit_text?: string | null
+          contextual_student_id?: string | null
           created_at?: string
           currency?: string
           delivery_format?: string | null
@@ -3241,6 +3244,7 @@ export type Database = {
           active?: boolean
           base_price_minor?: number | null
           benefit_text?: string | null
+          contextual_student_id?: string | null
           created_at?: string
           currency?: string
           delivery_format?: string | null
@@ -3269,6 +3273,13 @@ export type Database = {
           visibility?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "package_definitions_contextual_student_id_fkey"
+            columns: ["contextual_student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "package_definitions_pricing_service_id_fkey"
             columns: ["pricing_service_id"]
@@ -5814,6 +5825,17 @@ export type Database = {
         }
         Returns: string
       }
+      confirm_existing_package_invoice: {
+        Args: {
+          p_actor: string
+          p_invoice: string
+          p_key: string
+          p_selection: Json
+          p_studio: string
+          p_version: number
+        }
+        Returns: Json
+      }
       consume_calendar_oauth: {
         Args: { p_browser: string; p_state: string }
         Returns: Json
@@ -5857,6 +5879,15 @@ export type Database = {
         Args: { target_service: string; target_starts: string[] }
         Returns: string[]
       }
+      create_contextual_package_option: {
+        Args: {
+          p_actor: string
+          p_student: string
+          p_studio: string
+          p_value: Json
+        }
+        Returns: Json
+      }
       credit_coverage_work: { Args: { p_limit?: number }; Returns: Json }
       credit_reconciliation: { Args: never; Returns: Json }
       current_campaign_contacts: {
@@ -5885,6 +5916,18 @@ export type Database = {
         Returns: Json
       }
       extend_ongoing_series: { Args: never; Returns: number }
+      extend_package_expiration: {
+        Args: {
+          p_actor: string
+          p_key: string
+          p_package: string
+          p_proposed: string
+          p_reason: string
+          p_review: string
+          p_student: string
+        }
+        Returns: Json
+      }
       finalize_booking_cancellation: {
         Args: {
           correlation_id: string
@@ -6319,8 +6362,42 @@ export type Database = {
         Args: { p_student: string }
         Returns: Json
       }
+      resolve_invoice_package_lesson: {
+        Args: {
+          p_actor: string
+          p_apply: boolean
+          p_invoice: string
+          p_key: string
+          p_lesson: string
+          p_reason: string
+          p_studio: string
+          p_version: number
+        }
+        Returns: Json
+      }
       retry_lesson_bulk: {
         Args: { p_actor: string; p_job: string; p_key: string; p_token: string }
+        Returns: Json
+      }
+      review_existing_package_invoice: {
+        Args: { p_invoice: string; p_studio: string }
+        Returns: Json
+      }
+      review_invoice_package_allocations: {
+        Args: { p_invoice: string; p_studio: string }
+        Returns: Json
+      }
+      review_package_expiration_extension: {
+        Args: {
+          p_actor: string
+          p_package: string
+          p_proposed: string
+          p_student: string
+        }
+        Returns: Json
+      }
+      review_package_invoice_coverage: {
+        Args: { p_definition: string; p_student: string; p_studio: string }
         Returns: Json
       }
       save_calendar_oauth: {

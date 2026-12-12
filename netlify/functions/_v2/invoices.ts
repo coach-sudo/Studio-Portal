@@ -110,6 +110,14 @@ function startInvoiceDelivery(ctx: V2CommandContext, ids: string[]) {
     );
 }
 
+const packageAllocationSelection = z.object({
+  definitionVersion: z.number().int().positive(),
+  selected: z
+    .array(z.object({ id: z.uuid(), version: z.number().int().positive() }))
+    .max(100),
+  excluded: z.array(z.uuid()).max(100),
+});
+
 const lineSchema = z
   .object({
     id: z.string().uuid(),
@@ -122,8 +130,13 @@ const lineSchema = z
     endsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     lessonIds: z.array(z.string().uuid()).max(1),
     lessonVersion: z.number().int().positive().optional(),
+    packageCoverage: packageAllocationSelection.optional(),
   })
-  .refine((l) => l.endsOn >= l.startsOn, "Coverage end must follow its start.");
+  .refine((l) => l.endsOn >= l.startsOn, "Coverage end must follow its start.")
+  .refine(
+    (l) => !l.packageCoverage || (l.kind === "package" && l.quantity === 1),
+    "Coverage must belong to one package purchase.",
+  );
 const saveSchema = z
   .object({
     student_id: z.string().uuid(),
@@ -169,6 +182,83 @@ export async function handleInvoiceCommands(
     return handleTrainingCheckout(ctx);
   const { input, db, requireCoach, audit } = ctx,
     service = serviceClient();
+  if (input.command === "resolve_package_lesson") {
+    const studio = await requireCoach();
+    const value = z
+      .object({
+        invoiceId: z.uuid(),
+        lessonId: z.uuid(),
+        apply: z.boolean(),
+        reason: z.string().trim().min(3).max(500),
+      })
+      .parse(input.payload);
+    const { data, error } = await db.auth.getUser();
+    if (error || !data.user) throw new Error("FORBIDDEN");
+    const result = await service.rpc("resolve_invoice_package_lesson", {
+      p_invoice: value.invoiceId,
+      p_studio: studio,
+      p_actor: data.user.id,
+      p_lesson: value.lessonId,
+      p_version: input.expectedVersion,
+      p_apply: value.apply,
+      p_reason: value.reason,
+      p_key: "package-lesson-review:" + input.idempotencyKey,
+    });
+    if (result.error) throw result.error;
+    return json({ resource: result.data, queuedSideEffects: [] });
+  }
+  if (
+    input.command === "review_existing_package" ||
+    input.command === "confirm_existing_package"
+  ) {
+    const studio = await requireCoach();
+    const invoice = z.uuid().parse(input.payload.invoiceId);
+    if (input.command === "review_existing_package") {
+      const preview = await service.rpc("review_existing_package_invoice", {
+        p_invoice: invoice,
+        p_studio: studio,
+      });
+      if (preview.error) throw preview.error;
+      return json({ resource: preview.data });
+    }
+    const { data, error } = await db.auth.getUser();
+    if (error || !data.user) throw new Error("FORBIDDEN");
+    const result = await service.rpc("confirm_existing_package_invoice", {
+      p_invoice: invoice,
+      p_studio: studio,
+      p_actor: data.user.id,
+      p_version: input.expectedVersion,
+      p_selection: packageAllocationSelection.parse(input.payload.selection),
+      p_key: "package-invoice-coverage:" + input.idempotencyKey,
+    });
+    if (result.error) throw result.error;
+    return json({ resource: result.data, queuedSideEffects: [] });
+  }
+  if (input.command === "review_package_allocations") {
+    const studio = await requireCoach();
+    const { invoiceId } = z
+      .object({ invoiceId: z.uuid() })
+      .parse(input.payload);
+    const result = await service.rpc("review_invoice_package_allocations", {
+      p_invoice: invoiceId,
+      p_studio: studio,
+    });
+    if (result.error) throw result.error;
+    return json({ resource: result.data });
+  }
+  if (input.command === "review_package_coverage") {
+    const studioId = await requireCoach();
+    const value = z
+      .object({ studentId: z.uuid(), definitionId: z.uuid() })
+      .parse(input.payload);
+    const result = await service.rpc("review_package_invoice_coverage", {
+      p_student: value.studentId,
+      p_studio: studioId,
+      p_definition: value.definitionId,
+    });
+    if (result.error) throw result.error;
+    return json({ resource: result.data });
+  }
   if (input.command === "save") {
     const studioId = await requireCoach(),
       value = saveSchema.parse(input.payload);
@@ -195,8 +285,15 @@ export async function handleInvoiceCommands(
       throw new Error(
         `VALIDATION_FAILED: ${billing.issueError} Save a draft or set up the payer here.`,
       );
+    const packageCoverage = value.items.some((line) => line.packageCoverage);
+    const payerReview = {
+      studentVersion: billingContext.student.version,
+      contacts: Object.fromEntries(
+        billingContext.contacts.map(({ id, version }) => [id, version]),
+      ),
+    };
     if (
-      value.exactLessons &&
+      (value.exactLessons || packageCoverage) &&
       value.status === "open" &&
       (value.reviewedRecipient?.name !== billing.recipient.name ||
         value.reviewedRecipient?.email !== billing.recipient.email ||
@@ -229,6 +326,10 @@ export async function handleInvoiceCommands(
       const { lessonVersion, ...details } = line;
       items.push({
         ...details,
+        ...(line.packageCoverage &&
+          value.status === "open" && {
+            packageCoverage: { ...line.packageCoverage, payerReview },
+          }),
         ...(value.exactLessons && { lessonVersion }),
         creditMinor: 0,
         paidMinor: 0,
@@ -257,12 +358,7 @@ export async function handleInvoiceCommands(
         recipient: billing.recipient,
         ...(value.exactLessons &&
           value.status === "open" && {
-            payerReview: {
-              studentVersion: billingContext.student.version,
-              contacts: Object.fromEntries(
-                billingContext.contacts.map(({ id, version }) => [id, version]),
-              ),
-            },
+            payerReview,
           }),
       },
       p_key: `invoice:${input.idempotencyKey}`,

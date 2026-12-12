@@ -433,6 +433,7 @@ export interface PackageAccount extends Versioned {
 }
 export interface PackageDefinition extends Versioned {
   studioId: UUID;
+  contextualStudentId?: UUID;
   name: string;
   description: string;
   sessionCount: number;
@@ -734,7 +735,11 @@ export interface StudioSettings {
   };
   bookingCopy: { eyebrow: string; headline: string; intro: string };
   bookingPage: {
-    giftCoachIntro?: { bio?: string; headshotUrl?: string; websiteUrl?: string };
+    giftCoachIntro?: {
+      bio?: string;
+      headshotUrl?: string;
+      websiteUrl?: string;
+    };
     footerWebsiteUrl: string;
     footerWebsiteLabel: string;
     showCoachName: boolean;

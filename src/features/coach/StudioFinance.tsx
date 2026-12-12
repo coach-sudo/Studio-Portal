@@ -248,16 +248,20 @@ export function FinanceView({
               }
             >
               <div className="package-catalog">
-                {data.packageDefinitions.map((definition) => (
-                  <CatalogOffering
-                    key={definition.id}
-                    definition={definition}
-                    data={data}
-                    onEdit={() => editOffering(definition)}
-                    onDuplicate={() => editOffering(definition, true)}
-                  />
-                ))}
-                {!data.packageDefinitions.length && (
+                {data.packageDefinitions
+                  .filter((definition) => !definition.contextualStudentId)
+                  .map((definition) => (
+                    <CatalogOffering
+                      key={definition.id}
+                      definition={definition}
+                      data={data}
+                      onEdit={() => editOffering(definition)}
+                      onDuplicate={() => editOffering(definition, true)}
+                    />
+                  ))}
+                {!data.packageDefinitions.some(
+                  (definition) => !definition.contextualStudentId,
+                ) && (
                   <EmptyState
                     title="No offerings yet"
                     detail="Create a reusable lesson package to get started."

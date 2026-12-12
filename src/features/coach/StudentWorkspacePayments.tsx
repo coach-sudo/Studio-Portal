@@ -19,7 +19,7 @@ import {
   studentBalanceMinor,
 } from "../../domain/finance";
 import type { Lesson, Student } from "../../domain/model";
-import { invoiceDue } from "../../domain/invoices";
+import { invoiceDue, isCoveredByPackageInvoice } from "../../domain/invoices";
 import {
   recentLessonDuration,
   sortPackageDefinitions,
@@ -65,6 +65,7 @@ export function Payments({
   const creditsDisclosure = useRef<HTMLDetailsElement>(null);
   const [openComposer, setOpenComposer] = useState(false);
   const composeInvoice = openComposer || params.has("prepareInvoice");
+  const composePackage = params.has("addPackage");
   const [recording, setRecording] = useState(false);
   const [paymentLessonId, setPaymentLessonId] = useState("");
   const [lessonSearch, setLessonSearch] = useState("");
@@ -72,6 +73,15 @@ export function Payments({
   const [paymentSearch, setPaymentSearch] = useState("");
   const [latestFirst, setLatestFirst] = useState(false);
   const invoices = useInvoices(isDemo, data.invoices);
+  const billingStatus = (lesson: Lesson) =>
+    !invoices.error && isCoveredByPackageInvoice(lesson, invoices.data ?? [])
+      ? invoices.data?.some(
+          (invoice) =>
+            invoice.id === lesson.invoiceId && invoice.status === "paid",
+        )
+        ? "Review package coverage"
+        : "Package payment pending"
+      : lessonBillingStatus(lesson);
   const lessons = data.lessons
     .filter(
       (lesson) => lesson.studentId === student.id && lesson.status !== "draft",
@@ -87,7 +97,7 @@ export function Payments({
         lesson.topic
           .toLowerCase()
           .includes(lessonSearch.trim().toLowerCase()) &&
-        (!lessonStatus || lessonBillingStatus(lesson) === lessonStatus),
+        (!lessonStatus || billingStatus(lesson) === lessonStatus),
     ),
   );
   const payableInvoices = (invoices.error ? [] : (invoices.data ?? [])).filter(
@@ -121,7 +131,12 @@ export function Payments({
     preferredDuration = recentLessonDuration(data.lessons, student.id),
     availableDefinitions = sortPackageDefinitions(
       data.packageDefinitions
-        .filter((item) => item.active)
+        .filter(
+          (item) =>
+            item.active &&
+            (!item.contextualStudentId ||
+              item.contextualStudentId === student.id),
+        )
         .map((item) => packageOffer(item, data, student))
         .filter((item): item is Data["packageDefinitions"][number] =>
           Boolean(item),
@@ -131,6 +146,7 @@ export function Payments({
   const store = useStudioStore(),
     queryClient = useQueryClient(),
     [assigning, setAssigning] = useState(false),
+    [courtesyReason, setCourtesyReason] = useState(""),
     [definitionId, setDefinitionId] = useState(
       availableDefinitions[0]?.id ?? "",
     ),
@@ -212,12 +228,14 @@ export function Payments({
     const definition = availableDefinitions.find(
       (item) => item.id === definitionId,
     );
-    if (!definition || assigningNow.current) return;
+    if (!definition || assigningNow.current || courtesyReason.trim().length < 3)
+      return;
     const signature = JSON.stringify([
       student.id,
       definitionId,
       definition.priceMinor,
       definition.currency,
+      courtesyReason.trim(),
     ]);
     if (assignmentIntent.current?.signature !== signature)
       assignmentIntent.current = { signature, key: crypto.randomUUID() };
@@ -231,7 +249,7 @@ export function Payments({
             id: packageId,
             studentId: student.id,
             name: definition.name,
-            priceMinor: definition.priceMinor,
+            priceMinor: 0,
             currency: definition.currency,
             autoApply: autoApplyOnAssign,
             expiresAt: definition.expirationDays
@@ -247,7 +265,7 @@ export function Payments({
             packageId,
             kind: "adjustment",
             quantity: definition.sessionCount,
-            reason: "Coach assigned package",
+            reason: courtesyReason.trim(),
             createdAt: now(),
           });
           if (autoApplyOnAssign) reserveDemoCredits(draft, student.id);
@@ -263,7 +281,8 @@ export function Payments({
             expectedCurrency: definition.currency,
             studentId: student.id,
             autoApply: autoApplyOnAssign,
-            reason: "Coach assigned package",
+            courtesy: true,
+            reason: courtesyReason.trim(),
           },
           reason: "Coach assigned package",
         });
@@ -365,6 +384,7 @@ export function Payments({
             params.get("section") === "invoices" ||
             params.has("billLesson") ||
             composeInvoice ||
+            composePackage ||
             undefined
           }
         >
@@ -374,12 +394,15 @@ export function Payments({
             isDemo={isDemo}
             studentId={student.id}
             openComposer={composeInvoice}
+            openPackageComposer={composePackage}
             onComposerDismiss={() => {
               setOpenComposer(false);
-              if (params.has("prepareInvoice"))
+              if (params.has("prepareInvoice") || composePackage)
                 setParams(
                   (current) => {
                     current.delete("prepareInvoice");
+                    current.delete("addPackage");
+                    current.delete("offering");
                     return current;
                   },
                   { replace: true, state },
@@ -414,7 +437,7 @@ export function Payments({
                   }}
                 >
                   <option value="">All statuses</option>
-                  {[...new Set(lessons.map(lessonBillingStatus))]
+                  {[...new Set(lessons.map(billingStatus))]
                     .sort()
                     .map((status) => (
                       <option key={status}>{status}</option>
@@ -438,7 +461,7 @@ export function Payments({
             </div>
             <ul className="lesson-invoice-rows">
               {lessonPage.visible.map((lesson) => {
-                const status = lessonBillingStatus(lesson);
+                const status = billingStatus(lesson);
                 return (
                   <li key={lesson.id}>
                     <span>
@@ -593,12 +616,30 @@ export function Payments({
         title="Active packages"
         flush
         aside={
-          <button
-            disabled={!availableDefinitions.length}
-            onClick={() => setAssigning(true)}
-          >
-            Grant package credits
-          </button>
+          <div className="header-actions">
+            <button
+              onClick={() =>
+                setParams(
+                  (current) => {
+                    current.set("addPackage", "1");
+                    return current;
+                  },
+                  { state },
+                )
+              }
+            >
+              Add package
+            </button>
+            <button
+              disabled={!availableDefinitions.length}
+              onClick={() => {
+                setCourtesyReason("");
+                setAssigning(true);
+              }}
+            >
+              Grant courtesy credits
+            </button>
+          </div>
         }
       >
         <ul className="billing-active-packages">
@@ -646,78 +687,70 @@ export function Payments({
           <PaymentReminderSteps data={data} student={student} isDemo={isDemo} />
         </details>
         <details className="disclosure-section" id="payment-arrangements">
-          <summary>Package history and adjustments</summary>
-          <div className="two-section-grid">
-            <Section
-              title="Packages"
-              marked
-              aside={
-                <div className="header-actions">
-                  <button onClick={() => setAdjustingBalance(true)}>
-                    Adjust dollar balance
-                  </button>
-                </div>
-              }
-            >
-              <ListControls
-                page={packagePage.page}
-                pageCount={packagePage.pageCount}
-                pageSize={packagePage.pageSize}
-                total={pkgs.length}
-                onPage={packagePage.setPage}
-                onPageSize={packagePage.setPageSize}
-                label="packages"
-              />
-              <div className="table-list">
-                {packagePage.visible.map((pkg) => (
-                  <article key={pkg.id}>
-                    <CircleDollarSign />
-                    <div>
-                      <strong>{pkg.name}</strong>
-                      <small>
-                        {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
-                      </small>
-                    </div>
-                    <Status tone="good">
-                      {packageSummary(pkg, data.creditEntries).remainingCredits}{" "}
-                      remaining
-                    </Status>
-                    <small>
-                      {pkg.expiresAt
-                        ? `Expires ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`
-                        : "No expiration"}
-                    </small>
-                  </article>
-                ))}
-                {!pkgs.length && (
-                  <EmptyState
-                    title="No package"
-                    detail="This student is currently pay as you go."
-                  />
+          <summary>Dollar balance adjustments</summary>
+          <div className="metric-strip compact-metrics">
+            <div>
+              <small>Dollar account credit</small>
+              <strong>
+                {formatCurrencyAmount(
+                  Math.max(
+                    0,
+                    studentBalanceMinor(
+                      student.id,
+                      data.payments,
+                      data.settings.currency,
+                    ),
+                  ),
+                  data.settings.currency,
                 )}
-              </div>
-            </Section>
-            <Section title="Payments & adjustments">
-              <div className="metric-strip compact-metrics">
-                <div>
-                  <small>Dollar account credit</small>
-                  <strong>
-                    {formatMoney(
-                      Math.max(
-                        0,
-                        studentBalanceMinor(
-                          student.id,
-                          data.payments,
-                          data.settings.currency,
-                        ),
-                      ),
-                    )}
-                  </strong>
-                </div>
-              </div>
-            </Section>
+              </strong>
+            </div>
           </div>
+          <button onClick={() => setAdjustingBalance(true)}>
+            Adjust dollar balance
+          </button>
         </details>
+        {isDemo && (
+          <Section title="Packages" marked>
+            <ListControls
+              page={packagePage.page}
+              pageCount={packagePage.pageCount}
+              pageSize={packagePage.pageSize}
+              total={pkgs.length}
+              onPage={packagePage.setPage}
+              onPageSize={packagePage.setPageSize}
+              label="packages"
+            />
+            <div className="table-list">
+              {packagePage.visible.map((pkg) => (
+                <article key={pkg.id}>
+                  <CircleDollarSign />
+                  <div>
+                    <strong>{pkg.name}</strong>
+                    <small>
+                      {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
+                    </small>
+                  </div>
+                  <Status tone="good">
+                    {packageSummary(pkg, data.creditEntries).remainingCredits}{" "}
+                    remaining
+                  </Status>
+                  <small>
+                    {pkg.expiresAt
+                      ? `Expires ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`
+                      : "No expiration"}
+                  </small>
+                </article>
+              ))}
+              {!pkgs.length && (
+                <EmptyState
+                  title="No package"
+                  detail="This student is currently pay as you go."
+                />
+              )}
+            </div>
+          </Section>
+        )}
         {pricing}
       </section>
       {recording &&
@@ -766,9 +799,10 @@ export function Payments({
           onClose={() => setAssigning(false)}
         >
           <form className="workflow-form" onSubmit={assign}>
-            <label className="full">
+            <label className="full" htmlFor={`${fields}-courtesy-package`}>
               Package
               <select
+                id={`${fields}-courtesy-package`}
                 required
                 value={definitionId}
                 onChange={(event) => setDefinitionId(event.target.value)}
@@ -784,14 +818,24 @@ export function Payments({
                 ))}
               </select>
             </label>
-            <p className="full">
-              Automatic use follows this student’s credit setting.
-            </p>
+            <label className="full" htmlFor={`${fields}-courtesy-reason`}>
+              Reason
+              <input
+                id={`${fields}-courtesy-reason`}
+                required
+                minLength={3}
+                value={courtesyReason}
+                onChange={(event) => setCourtesyReason(event.target.value)}
+              />
+            </label>
             <div className="form-actions full">
               <button type="button" onClick={() => setAssigning(false)}>
                 Cancel
               </button>
-              <button className="primary" disabled={assignBusy}>
+              <button
+                className="primary"
+                disabled={assignBusy || courtesyReason.trim().length < 3}
+              >
                 {assignBusy ? "Granting…" : "Grant credits"}
               </button>
             </div>

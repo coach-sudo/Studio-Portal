@@ -383,3 +383,23 @@
     flex-wrap: wrap;
   }
 }
+.package-invoice-selection {
+  display: grid;
+  gap: 6px;
+  max-block-size: 22rem;
+  overflow-y: auto;
+}
+
+.package-invoice-selection label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.package-invoice-selection small {
+  display: block;
+}
