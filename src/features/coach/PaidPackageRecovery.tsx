@@ -5,6 +5,7 @@ import { Dialog } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
 import { formatCurrencyAmount } from "../../domain/finance";
 import { formatStudioDateTime } from "../../domain/presentation";
+import "./PaidPackageRecovery.css";
 
 const recoverySchema = z.union([
   z.object({ blocker: z.string() }),
@@ -135,52 +136,53 @@ export function PaidPackageRecovery({
   return (
     <Dialog
       title="Apply credits from a paid package"
+      className="paid-package-recovery"
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <label htmlFor={formId + "-package"}>
-        Package
-        <select
-          id={formId + "-package"}
-          value={packageId}
-          disabled={busy}
-          onChange={(event) => {
-            setPackageId(event.target.value);
-            setSelection(undefined);
-            setMessage("");
-          }}
-        >
-          <option value="">Select a package</option>
-          {packages.map((item) => (
-            <option value={item.id} key={item.id}>
-              {item.name} · {item.available} available
-            </option>
-          ))}
-        </select>
-      </label>
-      {packageId && preview.isPending && (
-        <p role="status">Checking the invoice and upcoming lessons…</p>
-      )}
-      {preview.isError && (
-        <p role="alert">
-          The review could not load. Try refreshing the preview.
-        </p>
-      )}
-      {preview.data && "blocker" in preview.data && (
-        <p role="status">{preview.data.blocker}</p>
-      )}
-      {data && (
-        <>
-          <p>
-            {data.packageName} · Invoice {data.invoiceNumber}
+      <div className="workflow-content">
+        <label className="paid-package-select" htmlFor={formId + "-package"}>
+          Package
+          <select
+            id={formId + "-package"}
+            value={packageId}
+            disabled={busy}
+            onChange={(event) => {
+              setPackageId(event.target.value);
+              setSelection(undefined);
+              setMessage("");
+            }}
+          >
+            <option value="">Select a package</option>
+            {packages.map((item) => (
+              <option value={item.id} key={item.id}>
+                {item.name} · {item.available} available
+              </option>
+            ))}
+          </select>
+        </label>
+        {packageId && preview.isPending && (
+          <p role="status">Checking the invoice and upcoming lessons…</p>
+        )}
+        {preview.isError && (
+          <p role="alert">
+            The review could not load. Try refreshing the preview.
           </p>
-          <fieldset disabled={busy}>
-            <legend>Lessons to cover</legend>
-            <div className="table-list">
-              {data.lessons.map((lesson) => (
-                <article key={lesson.id}>
-                  <label htmlFor={formId + lesson.id}>
+        )}
+        {preview.data && "blocker" in preview.data && (
+          <p role="status">{preview.data.blocker}</p>
+        )}
+        {data && (
+          <>
+            <p>
+              {data.packageName} · Invoice {data.invoiceNumber}
+            </p>
+            <fieldset disabled={busy}>
+              <legend>Lessons to cover</legend>
+              <div className="paid-package-lessons">
+                {data.lessons.map((lesson) => (
+                  <label key={lesson.id} htmlFor={formId + lesson.id}>
                     <input
                       id={formId + lesson.id}
                       type="checkbox"
@@ -199,51 +201,62 @@ export function PaidPackageRecovery({
                         })
                       }
                     />
-                    {lesson.title} ·{" "}
-                    {formatStudioDateTime(lesson.startsAt, timezone)}
-                    {lesson.amountMinor != null &&
-                      " · " +
-                        formatCurrencyAmount(lesson.amountMinor, data.currency)}
-                    {lesson.reason && <small>{lesson.reason}</small>}
+                    <span>
+                      <strong>{lesson.title}</strong>
+                      <small>
+                        {formatStudioDateTime(lesson.startsAt, timezone)}
+                        {lesson.amountMinor != null &&
+                          " · " +
+                            formatCurrencyAmount(
+                              lesson.amountMinor,
+                              data.currency,
+                            )}
+                      </small>
+                      {lesson.reason && <small>{lesson.reason}</small>}
+                    </span>
                   </label>
-                </article>
-              ))}
-            </div>
-          </fieldset>
-          {data.lessons.length === 0 && <p>No upcoming lessons to review.</p>}
-          <p>
-            {data.available} available · {data.reserved} reserved ·{" "}
-            {data.consumed} used
-          </p>
+                ))}
+              </div>
+            </fieldset>
+            {data.lessons.length === 0 && <p>No upcoming lessons to review.</p>}
+            <p>
+              {data.available} available · {data.reserved} reserved ·{" "}
+              {data.consumed} used
+            </p>
+          </>
+        )}
+        {message && <p role="alert">{message}</p>}
+      </div>
+      <footer>
+        {data && (
           <p role="status">
             {selected.length} to reserve · {data.available - selected.length}{" "}
             credits will remain available on this package.
           </p>
-        </>
-      )}
-      {message && <p role="alert">{message}</p>}
-      <div className="form-actions">
-        <button type="button" disabled={busy} onClick={onClose}>
-          Cancel
-        </button>
-        {packageId && (
+        )}
+        <div className="form-actions">
+          <button type="button" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          {packageId && (
+            <button
+              type="button"
+              disabled={busy || preview.isFetching}
+              onClick={() => void preview.refetch()}
+            >
+              Refresh preview
+            </button>
+          )}
           <button
             type="button"
-            disabled={busy || preview.isFetching}
-            onClick={() => void preview.refetch()}
+            className="primary"
+            disabled={!data || !selected.length || preview.isFetching || busy}
+            onClick={() => void confirm()}
           >
-            Refresh preview
+            {busy ? "Applying credits…" : "Confirm reservations"}
           </button>
-        )}
-        <button
-          type="button"
-          className="primary"
-          disabled={!data || !selected.length || preview.isFetching || busy}
-          onClick={() => void confirm()}
-        >
-          {busy ? "Applying credits…" : "Confirm reservations"}
-        </button>
-      </div>
+        </div>
+      </footer>
     </Dialog>
   );
 }
