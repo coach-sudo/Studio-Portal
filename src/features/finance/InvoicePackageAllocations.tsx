@@ -39,6 +39,7 @@ const reasonLabel: Record<string, string> = {
   terms: "Lesson is outside the package terms",
   expiry: "Lesson is after the expiration window",
   credit_review: "Review the issued package and lesson together",
+  credit_released: "The credit returned to the package",
 };
 const existingReview = z.union([
   z.object({ blocker: z.string() }),

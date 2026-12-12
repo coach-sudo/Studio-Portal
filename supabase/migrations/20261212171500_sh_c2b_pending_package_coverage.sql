@@ -25,10 +25,19 @@ revoke all on credit_internal.invoice_package_coverage from public,anon,authenti
 create function public.review_invoice_package_allocations(p_invoice uuid,p_studio uuid)
 returns jsonb language sql stable security definer set search_path='' as $$
   select coalesce(jsonb_agg(jsonb_build_object('lessonId',l.id,'topic',l.topic,
-    'startsAt',l.starts_at,'state',a.state,'reason',a.reason,'version',l.version) order by l.starts_at,l.id),'[]')
+    'startsAt',l.starts_at,
+    'state',case when a.state='reserved' and debit.quantity>=0 then 'released' else a.state end,
+    'reason',case when a.state='reserved' and debit.quantity>=0 then 'credit_released' else a.reason end,
+    'version',l.version) order by l.starts_at,l.id),'[]')
   from public.studio_invoices i
   join credit_internal.invoice_package_coverage a on a.invoice_id=i.id
   join public.lessons l on l.id=a.lesson_id and l.studio_id=i.studio_id and l.student_id=i.student_id
+  left join lateral (
+    select coalesce(sum(e.quantity),0) quantity
+    from jsonb_array_elements(i.items) item
+    join public.package_credit_entries e on e.package_id=(item->>'packageId')::uuid and e.lesson_id=l.id
+    where item->>'id'=a.line_id
+  ) debit on a.state='reserved'
   where i.id=p_invoice and i.studio_id=p_studio
 $$;
 revoke all on function public.review_invoice_package_allocations(uuid,uuid) from public,anon,authenticated;

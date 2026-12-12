@@ -151,6 +151,18 @@ begin
     or (select count(*) from public.invoice_settlements where invoice_id=invoice)<>2 then
     raise exception 'Settlement did not issue once and reserve nine with two remaining';
   end if;
+  begin
+    select id into earlier_lesson from public.lessons where student_id=student order by starts_at limit 1;
+    perform public.command_cancel_lesson_credit(earlier_lesson,(select version from public.lessons where id=earlier_lesson),false);
+    if public.package_credit_balance(lot)<>3
+      or not exists(select from jsonb_array_elements(public.review_invoice_package_allocations(invoice,studio)) row
+        where row->>'lessonId'=earlier_lesson::text and row->>'state'='released' and row->>'reason'='credit_released') then
+      raise exception 'Invoice review did not reflect a released settled reservation';
+    end if;
+    raise exception using errcode='P2202',message='Undo isolated settled cancellation scenario';
+  exception when sqlstate 'P2202' then
+    null;
+  end;
   insert into public.packages(student_id,name,auto_apply) values(student,'Legacy adjustment lot',true) returning id into legacy_lot;
   insert into public.package_credit_entries(package_id,kind,quantity,reason)
     values(legacy_lot,'adjustment',-2,'Intentional historical adjustment');
