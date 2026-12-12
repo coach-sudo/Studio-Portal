@@ -11,13 +11,19 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   checkout: vi.fn(),
   retrieveCheckout: vi.fn(),
+  listCheckout: vi.fn(),
+  pageCheckout: vi.fn(),
 }));
 vi.mock("../_shared/supabase", () => ({ serviceClient: mocks.service }));
 vi.mock("stripe", () => ({
   default: class {
     prices = { retrieve: mocks.retrieve, create: mocks.create };
     checkout = {
-      sessions: { create: mocks.checkout, retrieve: mocks.retrieveCheckout },
+      sessions: {
+        create: mocks.checkout,
+        retrieve: mocks.retrieveCheckout,
+        list: mocks.listCheckout,
+      },
     };
   },
 }));
@@ -126,6 +132,7 @@ function fixture(
             status: "awaiting_payment",
             stripe_price_id: args.p_price || "price-original",
             return_url: args.p_return_url,
+            created_at: new Date().toISOString(),
             provider_expires_at: Math.floor(Date.now() / 1000) + 7200,
           };
         }
@@ -169,7 +176,8 @@ function fixture(
           filters.push([table, `${column}:${operator}`, value]);
           return { data: [{ ...rows[table], id: quoteOffering }], error: null };
         },
-        is() {
+        is(column: string, value: unknown) {
+          filters.push([table, column, value]);
           return query;
         },
         lte(column: string, value: unknown) {
@@ -192,8 +200,10 @@ function fixture(
           return query;
         },
         update(values: Record<string, unknown>) {
-          if (table === "package_purchase_attempts" && attempt)
+          if (table === "package_purchase_attempts" && attempt) {
+            if (values.status) writes.push({ table, action: "update", values });
             Object.assign(attempt, values);
+          }
           return query;
         },
         delete() {
@@ -255,7 +265,19 @@ function fixture(
       audit,
       requireCoach,
     } as never);
-  return { writes, filters, command, requireCoach, rpc: db.rpc };
+  const setCheckoutExpiry = (timestamp: number) => {
+    if (!attempt) throw new Error("Expected an existing purchase attempt");
+    attempt.provider_expires_at = timestamp;
+    attempt.created_at = new Date((timestamp - 7200) * 1000).toISOString();
+  };
+  return {
+    writes,
+    filters,
+    command,
+    requireCoach,
+    rpc: db.rpc,
+    setCheckoutExpiry,
+  };
 }
 
 it("returns only the learner's canonical public offer quote when its pricing service is hidden", async () => {
@@ -331,6 +353,8 @@ beforeEach(() => {
     url: "https://checkout.example.test",
     status: "open",
   });
+  mocks.listCheckout.mockReturnValue({ autoPagingToArray: mocks.pageCheckout });
+  mocks.pageCheckout.mockResolvedValue([]);
 });
 
 describe("new package purchases and assignments", () => {
@@ -428,6 +452,109 @@ describe("new package purchases and assignments", () => {
     );
     expect(mocks.checkout).toHaveBeenCalledOnce();
   });
+  it("releases an interrupted attempt only after the entire provider window clears", async () => {
+    const { command, filters, writes, setCheckoutExpiry } = fixture();
+    mocks.checkout.mockRejectedValueOnce(new Error("Checkout interrupted"));
+    await expect(command()).rejects.toThrow("Checkout interrupted");
+    const now = Math.floor(Date.now() / 1000);
+    setCheckoutExpiry(now - 60);
+    await expect(command()).rejects.toThrow("needs payment reconciliation");
+    expect(mocks.listCheckout).not.toHaveBeenCalled();
+
+    const expiry = now - 360;
+    setCheckoutExpiry(expiry);
+    expect(await (await command())?.json()).toMatchObject({
+      resource: { id: null, status: "expired", url: null },
+    });
+    expect(mocks.listCheckout).toHaveBeenCalledWith({
+      created: { gte: expiry - 7500, lte: expiry + 300 },
+      limit: 100,
+    });
+    expect(mocks.pageCheckout).toHaveBeenCalledWith({ limit: 201 });
+    expect(mocks.checkout).toHaveBeenCalledOnce();
+    expect(filters).toEqual(
+      expect.arrayContaining([
+        ["package_purchase_attempts", "id", "attempt"],
+        ["package_purchase_attempts", "status", "awaiting_payment"],
+        ["package_purchase_attempts", "provider_expires_at", expiry],
+        ["package_purchase_attempts", "session_id", null],
+      ]),
+    );
+    expect(writes).toEqual([
+      expect.objectContaining({ table: "packages", action: "insert" }),
+      expect.objectContaining({
+        table: "package_purchase_attempts",
+        action: "update",
+        values: expect.objectContaining({ status: "expired" }),
+      }),
+    ]);
+    expect(await (await command())?.json()).toMatchObject({
+      resource: { id: null, status: "expired", url: null },
+    });
+    expect(mocks.listCheckout).toHaveBeenCalledOnce();
+  });
+  it("reconciles a paid provider session that was never bound to the attempt", async () => {
+    const { command, writes, rpc, setCheckoutExpiry } = fixture();
+    mocks.checkout.mockRejectedValueOnce(new Error("Checkout response lost"));
+    await expect(command()).rejects.toThrow("Checkout response lost");
+    setCheckoutExpiry(Math.floor(Date.now() / 1000) - 360);
+    const session = {
+      id: "unbound-paid-checkout",
+      status: "complete",
+      payment_status: "paid",
+      client_reference_id: "student:purchase",
+      metadata: { package_purchase_attempt_id: "attempt" },
+    };
+    mocks.pageCheckout.mockResolvedValue([session]);
+    expect(await (await command())?.json()).toMatchObject({
+      resource: {
+        id: session.id,
+        status: "paid_pending_fulfillment",
+        url: null,
+      },
+    });
+    expect(rpc).toHaveBeenCalledWith("record_package_purchase_event", {
+      p_attempt: "attempt",
+      p_session: session.id,
+      p_event: "checkout.session.completed",
+      p_object: session,
+    });
+    expect(mocks.checkout).toHaveBeenCalledOnce();
+    expect(writes).toEqual([expect.objectContaining({ action: "insert" })]);
+  });
+  it.each([
+    { sessions: Array.from({ length: 201 }, () => ({})) },
+    { sessions: [{ client_reference_id: "student:purchase" }] },
+    {
+      sessions: [
+        {
+          metadata: { package_purchase_attempt_id: "attempt" },
+          status: "expired",
+          payment_status: "paid",
+        },
+      ],
+    },
+    {
+      sessions: [
+        {
+          metadata: { package_purchase_attempt_id: "attempt" },
+          status: "open",
+        },
+      ],
+    },
+  ])(
+    "keeps a late attempt held when provider evidence is incomplete or ambiguous",
+    async ({ sessions }) => {
+      const { command, writes, setCheckoutExpiry } = fixture();
+      mocks.checkout.mockRejectedValueOnce(new Error("Checkout response lost"));
+      await expect(command()).rejects.toThrow("Checkout response lost");
+      setCheckoutExpiry(Math.floor(Date.now() / 1000) - 360);
+      mocks.pageCheckout.mockResolvedValue(sessions);
+      await expect(command()).rejects.toThrow("needs payment reconciliation");
+      expect(mocks.checkout).toHaveBeenCalledOnce();
+      expect(writes).toEqual([expect.objectContaining({ action: "insert" })]);
+    },
+  );
   it("requires payer authority for the existing-package Checkout command", async () => {
     const denied = fixture(true, false, true, false);
     await expect(denied.command("finance", "checkout")).rejects.toThrow(

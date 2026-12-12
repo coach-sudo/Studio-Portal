@@ -121,6 +121,7 @@ export async function handleFinanceCommands(
       package_id: string;
       student_id: string;
       definition_id: string | null;
+      created_at: string;
       provider_expires_at: number;
       return_url: string;
     },
@@ -130,11 +131,70 @@ export async function handleFinanceCommands(
     if (status === "awaiting_payment") {
       if (attempt.session_id) {
         session = await stripe.checkout.sessions.retrieve(attempt.session_id);
-      } else {
-        if (attempt.provider_expires_at <= Math.floor(Date.now() / 1000) + 1800)
-          throw new Error(
+      } else if (
+        attempt.provider_expires_at <=
+        Math.floor(Date.now() / 1000) + 1800
+      ) {
+        const reconciliationRequired = () =>
+          new Error(
             "VERSION_CONFLICT: This Checkout needs payment reconciliation before another attempt.",
           );
+        // Wait until even an unbound session would have expired. Allow five
+        // minutes for clock differences across the recorded provider window.
+        const providerGraceSeconds = 300;
+        const createdAt = Math.floor(Date.parse(attempt.created_at) / 1000);
+        const searchEnd = attempt.provider_expires_at + providerGraceSeconds;
+        if (
+          !Number.isFinite(createdAt) ||
+          createdAt > attempt.provider_expires_at ||
+          searchEnd > Math.floor(Date.now() / 1000)
+        )
+          throw reconciliationRequired();
+
+        const sessions = await stripe.checkout.sessions
+          .list({
+            created: {
+              gte: createdAt - providerGraceSeconds,
+              lte: searchEnd,
+            },
+            limit: 100,
+          })
+          .autoPagingToArray({ limit: 201 });
+        // A partial listing cannot prove that a provider session is absent.
+        if (sessions.length > 200) throw reconciliationRequired();
+        const matching = sessions.filter(
+          (item) =>
+            item.metadata?.package_purchase_attempt_id === attempt.id ||
+            item.client_reference_id ===
+              `${attempt.student_id}:${attempt.package_id}`,
+        );
+        if (matching.length > 1) throw reconciliationRequired();
+        [session] = matching;
+        if (session) {
+          if (
+            session.metadata?.package_purchase_attempt_id !== attempt.id ||
+            (session.status !== "complete" &&
+              (session.status !== "expired" ||
+                session.payment_status !== "unpaid"))
+          )
+            throw reconciliationRequired();
+        } else {
+          // Compare with the original claim so a webhook or a concurrent
+          // reconciliation can win. A new purchase requires a new review.
+          const expired = await serviceClient()
+            .from("package_purchase_attempts")
+            .update({ status: "expired", updated_at: new Date().toISOString() })
+            .eq("id", attempt.id)
+            .eq("status", "awaiting_payment")
+            .eq("provider_expires_at", attempt.provider_expires_at)
+            .is("session_id", null)
+            .select("id")
+            .maybeSingle();
+          if (expired.error) throw expired.error;
+          if (!expired.data) throw reconciliationRequired();
+          status = "expired";
+        }
+      } else {
         session = await stripe.checkout.sessions.create(
           {
             mode: "payment",
@@ -167,7 +227,7 @@ export async function handleFinanceCommands(
         if (!bound.data)
           throw new Error("VERSION_CONFLICT: Checkout session changed.");
       }
-      if (session.status !== "open") {
+      if (session && session.status !== "open") {
         const reconciled = await serviceClient().rpc(
           "record_package_purchase_event",
           {
