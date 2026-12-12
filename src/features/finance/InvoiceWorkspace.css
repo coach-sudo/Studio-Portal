@@ -383,6 +383,19 @@
     flex-wrap: wrap;
   }
 }
+.package-invoice-coverage {
+  display: grid;
+  gap: 10px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 8px 0 0;
+}
+
+.package-invoice-coverage > p {
+  margin: 0;
+}
+
 .package-invoice-selection {
   display: grid;
   gap: 6px;
@@ -400,6 +413,13 @@
   overflow-wrap: anywhere;
 }
 
+.package-invoice-selection label > span,
+.private-package-option label > span {
+  display: flex;
+  align-items: start;
+  gap: 6px;
+}
+
 .package-invoice-selection small {
   display: block;
 }
@@ -407,7 +427,8 @@
 .package-invoice-selection input[type="checkbox"],
 .private-package-option input[type="checkbox"] {
   width: auto;
-  margin-inline: 0 6px;
+  margin-inline: 0;
+  flex: 0 0 auto;
 }
 
 @media (max-width: 600px) {

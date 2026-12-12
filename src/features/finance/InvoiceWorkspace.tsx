@@ -1794,7 +1794,7 @@ function InvoiceEditor({
                   {formatMoney(l.quantity * l.unitMinor, document.currency)}
                 </strong>
                 {!isDemo && coverageKey && coverageLine?.id === l.id && (
-                  <fieldset className="workflow-form">
+                  <fieldset className="package-invoice-coverage">
                     <legend>Upcoming package coverage</legend>
                     {coverage.isPending && (
                       <p role="status">Checking lessons…</p>

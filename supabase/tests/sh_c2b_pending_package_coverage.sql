@@ -87,6 +87,22 @@ begin
     null;
   end;
   begin
+    select id into earlier_lesson from public.lessons where student_id=student order by starts_at limit 1;
+    update public.lessons set starts_at=starts_at+interval '1 hour',ends_at=ends_at+interval '1 hour',
+      version=version+1 where id=earlier_lesson;
+    if not exists(select from credit_internal.invoice_package_coverage where invoice_id=invoice and lesson_id=earlier_lesson and state='pending')
+      then raise exception 'An eligible reschedule detached coverage'; end if;
+    update public.lessons set status='cancelled',version=version+1 where id=earlier_lesson;
+    if not exists(select from public.lessons where id=earlier_lesson and status='cancelled' and invoice_id is null and not invoice_payment_pending)
+      or not exists(select from credit_internal.invoice_package_coverage where invoice_id=invoice and lesson_id=earlier_lesson and state='released')
+      or exists(select from public.package_credit_entries where lesson_id=earlier_lesson) then
+      raise exception 'Cancellation did not release pending coverage cleanly';
+    end if;
+    raise exception using errcode='P2202',message='Undo isolated reschedule and cancellation scenario';
+  exception when sqlstate 'P2202' then
+    null;
+  end;
+  begin
     update public.lessons set paid_minor=6000, payment_status='paid' where student_id=student and invoice_id=invoice;
     raise exception 'An independent payment replaced pending coverage';
   exception when others then
