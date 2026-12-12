@@ -1,0 +1,71 @@
+.paid-package-recovery .paid-package-select {
+  display: grid;
+  gap: 6px;
+}
+
+.paid-package-recovery select {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+}
+
+.paid-package-recovery fieldset {
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.paid-package-recovery legend {
+  font-weight: 700;
+}
+
+.paid-package-past {
+  margin-top: 8px;
+}
+
+.paid-package-past summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.paid-package-past fieldset {
+  margin-top: 0;
+}
+
+.paid-package-lessons label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--app-border);
+  overflow-wrap: anywhere;
+}
+
+.paid-package-lessons label small {
+  display: block;
+  font-weight: 400;
+}
+
+.paid-package-recovery > footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 20px;
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-border);
+}
+
+.paid-package-recovery > footer > p {
+  margin: 0 0 8px;
+  font-size: 0.875rem;
+}
+
+.paid-package-recovery > footer .form-actions {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

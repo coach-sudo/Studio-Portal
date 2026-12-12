@@ -867,6 +867,8 @@ test("whole-lesson payment selection stays readable across layouts and themes", 
   page,
 }, testInfo) => {
   test.setTimeout(60_000);
+  // Measure the rendered themes after the appearance change, with surface transitions disabled.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await prepareTrainingInvoices(page);
   for (const [width, layout] of [
     [320, "phone"],

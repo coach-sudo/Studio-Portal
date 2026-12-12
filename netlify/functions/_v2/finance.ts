@@ -263,6 +263,8 @@ export async function handleFinanceCommands(
       "set_auto",
       "reconcile",
       "apply_upcoming",
+      "preview_paid_package_recovery",
+      "apply_paid_package_recovery",
       "package_review",
       "package_correct",
       "case_decide",

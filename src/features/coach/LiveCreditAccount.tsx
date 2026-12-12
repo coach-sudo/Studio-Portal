@@ -16,6 +16,7 @@ import { ApiClientError } from "../../data/apiClientError";
 import "../../components/StudentFinancialSummary.css";
 import { StudentCreditHistory } from "../../components/StudentCreditHistory";
 import { PackageCreditReview } from "./PackageCreditReview";
+import { PaidPackageRecovery } from "./PaidPackageRecovery";
 
 export function LiveCreditAccount(props: {
   studentId: string;
@@ -50,10 +51,12 @@ function CreditControls({
 }) {
   const client = useQueryClient();
   const formId = useId();
+  const packageReview = useRef<HTMLDetailsElement>(null);
   const [page, setPage] = useState(1);
   const [automatic, setAutomatic] = useState<boolean>();
   const [adjusting, setAdjusting] = useState(false);
   const [reconciling, setReconciling] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [adjustment, setAdjustment] = useState("set");
   const [quantity, setQuantity] = useState("");
   const [reviewed, setReviewed] = useState<{
@@ -89,6 +92,9 @@ function CreditControls({
   });
   const current = coverage.isError ? undefined : coverage.data;
   const balance = current?.summary;
+  const availablePackages = (current?.packages ?? []).filter(
+    (item) => item.available > 0 && !item.shared && !item.needsReview,
+  );
   const amount = quantity === "" ? NaN : Number(quantity);
   const total =
     adjustment === "set"
@@ -264,10 +270,26 @@ function CreditControls({
           </p>
           {readOnly && <p>Your coach manages this setting.</p>}
           {current.summary.needsReview && (
-            <p role="status">
-              Credit history needs coach review before automatic use or balance
-              changes.
-            </p>
+            <div>
+              <p role="status">
+                Some historical credits need review before changing the overall
+                balance or enabling automatic use.
+              </p>
+              {!readOnly && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const details = packageReview.current;
+                    if (!details) return;
+                    details.open = true;
+                    details.querySelector("summary")?.focus();
+                    details.scrollIntoView({ block: "nearest" });
+                  }}
+                >
+                  Review package history
+                </button>
+              )}
+            </div>
           )}
           {current.summary.autoApply === null && (
             <p>
@@ -312,6 +334,15 @@ function CreditControls({
               </button>
             </div>
           )}
+          {!readOnly && availablePackages.length > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setRecovering(true)}
+            >
+              Apply credits from a paid package
+            </button>
+          )}
           {current.lessonsVisible && (
             <details className="disclosure-section" open>
               <summary>
@@ -354,6 +385,7 @@ function CreditControls({
       <StudentCreditHistory studentId={studentId} timezone={timezone} />
       {!readOnly && (
         <PackageCreditReview
+          detailsRef={packageReview}
           initialPackageId={initialPackageId}
           studentId={studentId}
           timezone={timezone}
@@ -374,6 +406,32 @@ function CreditControls({
             Review legacy reservations
           </button>
         </details>
+      )}
+      {recovering && (
+        <PaidPackageRecovery
+          studentId={studentId}
+          identity={identity}
+          timezone={timezone}
+          packages={availablePackages}
+          onClose={() => setRecovering(false)}
+          onApplied={async (result) => {
+            setNotice(
+              `${result.reserved + result.consumed} lessons covered. ${result.available} credits remain on the package.`,
+            );
+            await Promise.all([
+              client.invalidateQueries({ queryKey: ["credit-coverage"] }),
+              client.invalidateQueries({
+                queryKey: ["student-workspace-summary"],
+              }),
+              client.invalidateQueries({ queryKey: ["invoices"] }),
+              invalidateStudioDomains(client, [
+                "finance",
+                "lessons",
+                "booking",
+              ]),
+            ]);
+          }}
+        />
       )}
       {reconciling && (
         <Dialog
