@@ -3207,7 +3207,6 @@ export type Database = {
           version: number
           visibility: string
         }
-        ComputedFields: never
         Insert: {
           active?: boolean
           base_price_minor?: number | null
