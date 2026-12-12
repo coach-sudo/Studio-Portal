@@ -1,6 +1,12 @@
 import type { Lesson, StudioSnapshot } from "./model";
 import { lessonCreditDebit } from "./credits";
 
+export type PackageInvoiceSelection = {
+  definitionVersion: number;
+  selected: { id: string; version: number }[];
+  excluded: string[];
+};
+
 export interface InvoiceLine {
   id: string;
   kind: "service" | "package";
@@ -14,6 +20,8 @@ export interface InvoiceLine {
   creditMinor: number;
   paidMinor: number;
   packageId?: string;
+  packageCoverage?: PackageInvoiceSelection;
+  packageCoverageCount?: number;
   creditQuantity?: number;
   expirationDays?: number | null;
   cancelled?: boolean;
@@ -26,6 +34,25 @@ export interface InvoiceLine {
     paymentStatus?: string;
     serviceId?: string;
   };
+}
+
+export function isCoveredByPackageInvoice(
+  lesson: Lesson,
+  invoices: readonly Invoice[],
+) {
+  return (
+    lesson.invoicePaymentPending &&
+    !!lesson.invoiceId &&
+    invoices.some(
+      (invoice) =>
+        invoice.id === lesson.invoiceId &&
+        invoice.status !== "void" &&
+        invoice.items.some(
+          (line) =>
+            line.kind === "package" && line.packageCoverageCount !== undefined,
+        ),
+    )
+  );
 }
 export interface Invoice {
   id: string;

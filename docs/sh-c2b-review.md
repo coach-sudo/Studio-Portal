@@ -1,0 +1,12 @@
+# SH-C2b coach acceptance
+
+Review on the protected Coach’D staging site using the existing synthetic coach sign-in. The **E2E Package Coach Review** learner starts with nine unpaid upcoming lessons. Review a separate learner or a new synthetic invoice if the sample has already been settled.
+
+- Open **Student Billing → Packages → Invoice a package**. Choose the eleven-credit offering. Verify the nine selected lessons and two unassigned credits. Exclude a lesson and check that it stays separately due. Restore the selection before issuing.
+- Open the issued invoice. Check which lessons are pending and confirm the same lessons are absent from separately payable lesson balances. Use **Record payment** with cash or bank transfer on this synthetic invoice. Check the same invoice and package details after payment. The package should issue eleven credits once, reserve nine, and leave two available. Reopen the invoice after refreshing and verify the same result.
+- In **Manage credits**, review available and reserved credits, confirm one automatic-use preference, and inspect a package’s usage. For an elapsed or otherwise flagged lesson, confirm the invoice identifies the affected lesson and shows the available reviewed action.
+- From Household Billing, use the affected learner’s package action. Create a private offering and confirm its price, terms, learner and payer before issue. Check that the private offering does not appear in the public catalog or for another learner. Verify that **Grant courtesy credits** has no amount due. Open active package details and review a later expiration date with a reason.
+- Sign in with the existing independent learner, guardian or finance-only synthetic personas. Verify the existing learner switcher and access boundaries, the correct invoice and package history, and a one-time repeat purchase only when offered to the authorized payer. Do not complete a hosted payment during this review.
+- Repeat the invoice and credit-management flow on a phone-sized viewport. Check that lesson selection, payment and review actions stay readable and reachable.
+
+The draft release requires final coach acceptance, required technical checks, independent review and separate production authorization. The two candidate migrations are additive. Production compatibility rehearsal must cover outstanding invoices, settled invoice replay, already issued credit lots, and reverting the app after the candidate has written coverage data.

@@ -1,12 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { z } from "zod";
 import { ShareCreditPackage } from "./ShareCreditPackage";
 import { Dialog } from "../../components/Primitives";
 import { ApiClientError } from "../../data/apiClientError";
 import { studioCommand } from "../../data/bookingCommands";
+import { useInvoices } from "../../data/invoices";
+import { invoiceDue } from "../../domain/invoices";
+import { formatCurrencyAmount } from "../../domain/finance";
 import { formatStudioDateTime } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
+import { PackageExpirationExtension } from "./PackageExpirationExtension";
 
 const id = z.string().uuid();
 const lot = z.object({
@@ -154,6 +159,8 @@ export function PackageCreditReview({
 }) {
   const client = useQueryClient();
   const formId = useId();
+  const location = useLocation();
+  const invoices = useInvoices(false);
   const [open, setOpen] = useState(Boolean(initialPackageId));
   const [packageId, setPackageId] = useState(initialPackageId ?? "");
   const [page, setPage] = useState(1);
@@ -165,6 +172,7 @@ export function PackageCreditReview({
   }>();
   const [linkedCorrection, setLinkedCorrection] = useState<string>();
   const [draft, setDraft] = useState<{ action: Operation; entry?: Entry }>();
+  const [extension, setExtension] = useState(false);
   const [quantity, setQuantity] = useState("");
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
@@ -205,6 +213,13 @@ export function PackageCreditReview({
     },
   });
   const selected = review.data?.selected;
+  const linkedInvoices = selected
+    ? (invoices.data ?? []).filter(
+        (invoice) =>
+          invoice.student_id === studentId &&
+          invoice.items.some((line) => line.packageId === selected.id),
+      )
+    : [];
   function begin(action: Operation, entry?: Entry) {
     setDraft({ action, entry });
     setReason("");
@@ -383,6 +398,45 @@ export function PackageCreditReview({
                 {selected.available} available
               </p>
               <p>{selected.purchased} credits from purchases</p>
+              <div className="header-actions">
+                {selected.expiresAt &&
+                  Date.parse(selected.expiresAt) > Date.now() && (
+                    <button type="button" onClick={() => setExtension(true)}>
+                      Extend expiration
+                    </button>
+                  )}
+                {selected.terms?.originalDefinitionId && (
+                  <Link
+                    className="button-link"
+                    to={`?addPackage=1&offering=${selected.terms.originalDefinitionId}`}
+                    state={location.state}
+                  >
+                    Review one-time renewal
+                  </Link>
+                )}
+              </div>
+              {extension && selected.expiresAt && (
+                <PackageExpirationExtension
+                  studentId={studentId}
+                  packageId={selected.id}
+                  expiration={selected.expiresAt}
+                  timezone={timezone}
+                  onClose={() => setExtension(false)}
+                  onApplied={async () => {
+                    setNotice("Package expiration updated.");
+                    await Promise.all([
+                      client.invalidateQueries({
+                        queryKey: ["credit-coverage"],
+                      }),
+                      invalidateStudioDomains(client, [
+                        "finance",
+                        "lessons",
+                        "booking",
+                      ]),
+                    ]);
+                  }}
+                />
+              )}
               {selected.terms?.originalExpiresAt &&
                 selected.terms.originalExpiresAt !== selected.expiresAt && (
                   <p>
@@ -393,6 +447,38 @@ export function PackageCreditReview({
                     )}
                   </p>
                 )}
+              {linkedInvoices.length > 0 && (
+                <div
+                  className="table-list"
+                  aria-label="Package invoices and payments"
+                >
+                  {linkedInvoices.map((invoice) => (
+                    <article key={invoice.id}>
+                      <Link
+                        to={`?section=credits&package=${selected.id}&invoice=${invoice.id}`}
+                        state={location.state}
+                      >
+                        Invoice {invoice.number}
+                      </Link>
+                      <div>
+                        <small>Payer · {invoice.recipient.name}</small>
+                        <small>
+                          {formatCurrencyAmount(
+                            invoice.paid_minor,
+                            invoice.currency,
+                          )}{" "}
+                          received ·{" "}
+                          {formatCurrencyAmount(
+                            invoiceDue(invoice),
+                            invoice.currency,
+                          )}{" "}
+                          due
+                        </small>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
               {selected.purchaseReferences.length > 0 && (
                 <details>
                   <summary>Purchase references</summary>
@@ -548,8 +634,13 @@ export function PackageCreditReview({
                   <ul>
                     {review.data.reservations.map((hold) => (
                       <li key={hold.id}>
-                        {hold.topic} ·{" "}
-                        {formatStudioDateTime(hold.startsAt, timezone)} ·{" "}
+                        <Link
+                          to={`/coach/students/${studentId}/lessons/${hold.id}`}
+                          state={location.state}
+                        >
+                          {hold.topic}
+                        </Link>{" "}
+                        · {formatStudioDateTime(hold.startsAt, timezone)} ·{" "}
                         {hold.quantity}
                       </li>
                     ))}

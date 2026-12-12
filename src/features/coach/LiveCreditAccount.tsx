@@ -92,6 +92,7 @@ function CreditControls({
   });
   const current = coverage.isError ? undefined : coverage.data;
   const balance = current?.summary;
+  const hasPackageBalances = Boolean(current?.packages?.length);
   const availablePackages = (current?.packages ?? []).filter(
     (item) => item.available > 0 && !item.shared && !item.needsReview,
   );
@@ -110,6 +111,14 @@ function CreditControls({
     total <= 100000 &&
     total !== balance.remaining &&
     reason.trim().length >= 3;
+
+  function openPackageBalances() {
+    const details = packageReview.current;
+    if (!details) return;
+    details.open = true;
+    details.querySelector("summary")?.focus();
+    details.scrollIntoView?.({ block: "nearest" });
+  }
 
   async function save(
     command: "set_auto" | "apply_upcoming" | "set_total" | "reconcile",
@@ -253,48 +262,24 @@ function CreditControls({
             </strong>
             {!readOnly && (
               <button
-                disabled={
-                  busy ||
-                  (current.summary.needsReview &&
-                    current.summary.autoApply !== true)
-                }
+                disabled={busy}
                 onClick={() => setAutomatic(!current.summary.autoApply)}
               >
                 {current.summary.autoApply ? "Turn off" : "Review and enable"}
               </button>
             )}
           </div>
-          <p>
-            One credit covers one eligible lesson. Existing reservations stay
-            attached when automatic use is off.
-          </p>
           {readOnly && <p>Your coach manages this setting.</p>}
-          {current.summary.needsReview && (
-            <div>
-              <p role="status">
-                Some historical credits need review before changing the overall
-                balance or enabling automatic use.
-              </p>
-              {!readOnly && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const details = packageReview.current;
-                    if (!details) return;
-                    details.open = true;
-                    details.querySelector("summary")?.focus();
-                    details.scrollIntoView({ block: "nearest" });
-                  }}
-                >
-                  Review package history
-                </button>
-              )}
-            </div>
-          )}
           {current.summary.autoApply === null && (
             <p>
-              Package preferences differ. Review and choose a single automatic
-              setting.
+              Earlier packages use different settings. Review automatic use for
+              this learner.
+            </p>
+          )}
+          {current.summary.needsReview && (
+            <p role="status">
+              Review the affected package before changing its credits. You can
+              still review coverage from a separate paid package.
             </p>
           )}
           {current.summary.expired > 0 && (
@@ -314,14 +299,18 @@ function CreditControls({
           {!readOnly && (
             <div className="header-actions">
               <button
-                disabled={busy || current.summary.needsReview}
+                disabled={busy}
                 onClick={() => void save("apply_upcoming")}
               >
                 {busy ? "Processing…" : "Apply eligible credits now"}
               </button>
               <button
-                disabled={busy || current.summary.needsReview}
+                disabled={busy}
                 onClick={() => {
+                  if (hasPackageBalances || current.summary.needsReview) {
+                    openPackageBalances();
+                    return;
+                  }
                   setAdjustment("set");
                   setQuantity(String(current.summary.remaining));
                   setReason("");
@@ -332,16 +321,16 @@ function CreditControls({
               >
                 Manage credits
               </button>
+              {availablePackages.length > 0 && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setRecovering(true)}
+                >
+                  Apply credits from a paid package
+                </button>
+              )}
             </div>
-          )}
-          {!readOnly && availablePackages.length > 0 && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setRecovering(true)}
-            >
-              Apply credits from a paid package
-            </button>
           )}
           {current.lessonsVisible && (
             <details className="disclosure-section" open>
@@ -468,13 +457,20 @@ function CreditControls({
               <p role="alert">Preview unavailable. Retry before confirming.</p>
             ) : preview.data ? (
               <>
-                <p>
-                  {preview.data.counts?.eligible} lessons could receive new
-                  coverage; {preview.data.counts?.covered} already covered. This
-                  preview does not save the setting.
-                </p>
-                {rows(preview.data)}
-                {preview.data.hasMore && (
+                {balance?.needsReview ? (
+                  <p>
+                    Unverified history stays on hold. Only independently
+                    verified, eligible credits can be used.
+                  </p>
+                ) : (
+                  <p>
+                    {preview.data.counts?.eligible} lessons could receive new
+                    coverage; {preview.data.counts?.covered} already covered.
+                    This preview does not save the setting.
+                  </p>
+                )}
+                {!balance?.needsReview && rows(preview.data)}
+                {!balance?.needsReview && preview.data.hasMore && (
                   <p>
                     Showing the first 5 lessons; counts include the complete
                     upcoming set.
