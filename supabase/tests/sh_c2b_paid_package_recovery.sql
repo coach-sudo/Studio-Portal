@@ -1,5 +1,5 @@
--- This characterizes the pre-SH-C2b guard and a clean control. It does not
--- accept recovery of an account with unresolved history.
+-- The incident regression compares ordinary coverage and reviewed paid-package recovery.
+
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
@@ -23,6 +23,9 @@ declare
   learner_lot uuid;
   control_lot uuid;
   target uuid;
+  recovery jsonb;
+  request jsonb;
+  finding jsonb;
   summary jsonb;
   coverage jsonb;
 begin
@@ -120,6 +123,51 @@ begin
     if sqlerrm <> 'FORBIDDEN' then raise; end if;
   end;
 
+  select id into target from public.lessons where student_id=learner and status='scheduled' order by starts_at limit 1;
+  begin
+    insert into public.studio_invoices(studio_id,student_id,number,status,currency,issue_date,due_date,branding,recipient,items,total_minor)
+    values(studio,learner,'C2B-SYNTHETIC-EXACT-'||left(invoice::text,8),'open','USD',current_date,current_date,'{}','{}',
+      jsonb_build_array(jsonb_build_object('id','service','kind','service','quantity',1,'unitMinor',6000,'lessonIds',jsonb_build_array(target))),6000);
+    recovery:=credit_internal.preview_paid_package_recovery(learner,learner_lot);
+    if (recovery->>'eligible')::integer is distinct from 8 or recovery->'lessons'->0->>'reason' is null then
+      raise exception 'Issued lesson invoice did not exclude its lesson from recovery';
+    end if;
+    raise exception using errcode='P2201',message='End synthetic invoice conflict variant';
+  exception when sqlstate 'P2201' then
+    null;
+  end;
+
+  recovery:=public.command_student_credit_settings(learner,'preview_paid_package_recovery',jsonb_build_object('packageId',learner_lot),1,'not-used',coach);
+  if (recovery->>'eligible')::integer is distinct from 9 then raise exception 'Paid lot preview failed %', recovery; end if;
+  request:=jsonb_build_object('packageId',learner_lot,'reviewKey',recovery->>'reviewKey',
+    'lessonIds',(select jsonb_agg(x->'id') from jsonb_array_elements(recovery->'lessons') x));
+  begin
+    update public.lessons set version=version+1 where id=(request->'lessonIds'->>0)::uuid;
+    perform public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-stale:'||invoice,coach);
+    raise exception 'Stale review was accepted';
+  exception when others then
+    if sqlerrm not like 'VERSION_CONFLICT:%' then raise; end if;
+  end;
+  begin
+    perform public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-unauthorized-write:'||invoice,stranger);
+    raise exception 'Unrelated identity reserved credits';
+  exception when others then
+    if sqlerrm <> 'FORBIDDEN' then raise; end if;
+  end;
+  recovery:=public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-recovery:'||invoice,coach);
+  if (recovery->>'available')::integer is distinct from 2 or (recovery->>'reserved')::integer is distinct from 9 then
+    raise exception 'Paid lot was not allocated exactly nine times';
+  end if;
+  if public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-recovery:'||invoice,coach)->>'duplicate' is distinct from 'true' then
+    raise exception 'A replay returned no durable receipt';
+  end if;
+  if public.package_credit_balance(legacy_lot)<>-2 or not exists(select from public.package_credit_entries
+    where id=historical_debit and quantity=-8) or (public.student_credit_summary(learner)->>'needsReview')::boolean is distinct from true
+    or exists(select from public.lessons where student_id=learner and status='scheduled' and payment_status<>'paid_by_credit')
+    or (select count(*) from public.package_credit_entries where package_id=learner_lot and kind='reservation')<>9
+    or (select count(*) from public.invoice_settlements where invoice_id=invoice)<>1
+  then raise exception 'Recovery changed historical evidence or did not cover the correct lessons'; end if;
+
   select id into target from public.lessons where student_id=control order by starts_at limit 1;
   update public.lessons set invoice_payment_pending=true where id=target;
   if credit_internal.evaluate_student_lesson_credit(control,target,'manual','{}',control_lot)->>'reasonCode'
@@ -139,9 +187,25 @@ begin
   if public.package_credit_balance(control_lot)<>2
   or (select count(*) from public.package_credit_entries where package_id=control_lot and kind='reservation' and quantity=-1)<>9
   or exists(select 1 from public.lessons where student_id=control and payment_status<>'paid_by_credit')
-  or (select count(*) from public.package_credit_entries where package_id=learner_lot)<>1 then
+  or (select count(*) from public.package_credit_entries where package_id=learner_lot and kind='purchase')<>1 then
     raise exception 'Control did not end with nine reservations, two available, and the guarded lot intact';
   end if;
+  select x into finding from jsonb_array_elements(credit_internal.sync_reconciliation_cases(learner,legacy_lot,coach)) x
+    where x->>'finding'='eligibility_unverified';
+  perform public.command_student_credit_settings(learner,'case_decide',jsonb_build_object(
+    'caseId',finding->>'id','status','dismissed','reason','Coach verified the historical adjustment was intentional'),
+    (finding->>'version')::integer,'c2b-acknowledge:'||invoice,coach);
+  select x into finding from jsonb_array_elements(credit_internal.sync_reconciliation_cases(learner,legacy_lot,coach)) x
+    where x->>'finding'='eligibility_unverified';
+  if finding->>'status' is distinct from 'dismissed' or public.package_credit_balance(legacy_lot)<>-2 then
+    raise exception 'Acknowledgment did not persist or altered financial evidence';
+  end if;
+  insert into public.package_credit_entries(package_id,kind,quantity,reason)
+    values(legacy_lot,'adjustment',1,'Synthetic changed evidence');
+  select x into finding from jsonb_array_elements(credit_internal.sync_reconciliation_cases(learner,legacy_lot,coach)) x
+    where x->>'finding'='eligibility_unverified';
+  if finding->>'status' is distinct from 'reopened' then raise exception 'Changed evidence did not reopen its finding'; end if;
+
   select id into target from public.lessons where student_id=control order by starts_at limit 1;
   begin
     insert into public.packages(id,student_id,definition_id,name)
@@ -160,6 +224,6 @@ begin
   end;
 end $$;
 
-select pass('Pre-SH-C2b paid package guard, exact issuance, and nine clean reservations with two available');
+select pass('Paid package recovery preserves historical evidence, reserves nine once, and leaves two available');
 select * from finish();
 rollback;

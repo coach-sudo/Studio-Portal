@@ -1,0 +1,246 @@
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { z } from "zod";
+import { Dialog } from "../../components/Primitives";
+import { studioCommand } from "../../data/bookingCommands";
+import { formatCurrencyAmount } from "../../domain/finance";
+import { formatStudioDateTime } from "../../domain/presentation";
+
+const recoverySchema = z.union([
+  z.object({ blocker: z.string() }),
+  z.object({
+    packageId: z.uuid(),
+    packageName: z.string(),
+    invoiceNumber: z.string(),
+    currency: z.string(),
+    available: z.number().int(),
+    reserved: z.number().int(),
+    consumed: z.number().int(),
+    reviewKey: z.string(),
+    lessons: z.array(
+      z.object({
+        id: z.uuid(),
+        startsAt: z.string(),
+        title: z.string(),
+        amountMinor: z.number().nullable(),
+        reason: z.string().nullable(),
+      }),
+    ),
+  }),
+]);
+
+export function PaidPackageRecovery({
+  studentId,
+  identity,
+  timezone,
+  packages,
+  onClose,
+  onApplied,
+}: {
+  studentId: string;
+  identity: string;
+  timezone: string;
+  packages: { id: string; name: string; available: number }[];
+  onClose: () => void;
+  onApplied: (result: { reserved: number; available: number }) => Promise<void>;
+}) {
+  const [packageId, setPackageId] = useState(
+    packages.length === 1 ? packages[0].id : "",
+  );
+  const [selection, setSelection] = useState<{
+    reviewKey: string;
+    ids: string[];
+  }>();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const intent = useRef<{ signature: string; key: string } | null>(null);
+  const preview = useQuery({
+    queryKey: [
+      "credit-coverage",
+      identity,
+      studentId,
+      "paid-recovery",
+      packageId,
+    ],
+    enabled: !!packageId,
+    staleTime: 0,
+    retry: false,
+    queryFn: async () =>
+      recoverySchema.parse(
+        (
+          await studioCommand(
+            "credits",
+            {
+              command: "preview_paid_package_recovery",
+              expectedVersion: 0,
+              payload: { studentId, packageId },
+              reason: "Review existing paid package coverage",
+            },
+            identity,
+          )
+        ).resource,
+      ),
+  });
+  const data =
+    preview.data && "lessons" in preview.data ? preview.data : undefined;
+  const selected = !data
+    ? []
+    : selection?.reviewKey === data.reviewKey
+      ? selection.ids
+      : data.lessons
+          .filter(({ reason }) => !reason)
+          .slice(0, data.available)
+          .map(({ id }) => id);
+  const confirm = async () => {
+    if (!data || busy || preview.isFetching || !selected.length) return;
+    const payload = {
+      studentId,
+      packageId,
+      reviewKey: data.reviewKey,
+      lessonIds: selected,
+    };
+    const signature = JSON.stringify(payload);
+    if (intent.current?.signature !== signature) {
+      intent.current = { signature, key: crypto.randomUUID() };
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const { resource } = await studioCommand(
+        "credits",
+        {
+          command: "apply_paid_package_recovery",
+          expectedVersion: 0,
+          payload,
+          idempotencyKey: intent.current.key,
+          reason:
+            "Coach confirmed the selected lessons for an existing paid package",
+        },
+        identity,
+      );
+      await onApplied(resource);
+      onClose();
+    } catch (error) {
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Package coverage could not be confirmed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      title="Apply credits from a paid package"
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+    >
+      <label>
+        Package
+        <select
+          value={packageId}
+          disabled={busy}
+          onChange={(event) => {
+            setPackageId(event.target.value);
+            setSelection(undefined);
+            setMessage("");
+          }}
+        >
+          <option value="">Select a package</option>
+          {packages.map((item) => (
+            <option value={item.id} key={item.id}>
+              {item.name} · {item.available} available
+            </option>
+          ))}
+        </select>
+      </label>
+      {packageId && preview.isPending && (
+        <p role="status">Checking the invoice and upcoming lessons…</p>
+      )}
+      {preview.isError && (
+        <p role="alert">
+          The review could not load. Try refreshing the preview.
+        </p>
+      )}
+      {preview.data && "blocker" in preview.data && (
+        <p role="status">{preview.data.blocker}</p>
+      )}
+      {data && (
+        <>
+          <p>
+            {data.packageName} · Invoice {data.invoiceNumber}
+          </p>
+          <fieldset disabled={busy}>
+            <legend>Lessons to cover</legend>
+            <div className="table-list">
+              {data.lessons.map((lesson) => (
+                <article key={lesson.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(lesson.id)}
+                      disabled={
+                        !!lesson.reason ||
+                        (!selected.includes(lesson.id) &&
+                          selected.length >= data.available)
+                      }
+                      onChange={(event) =>
+                        setSelection({
+                          reviewKey: data.reviewKey,
+                          ids: event.target.checked
+                            ? [...selected, lesson.id]
+                            : selected.filter((id) => id !== lesson.id),
+                        })
+                      }
+                    />
+                    {lesson.title} ·{" "}
+                    {formatStudioDateTime(lesson.startsAt, timezone)}
+                    {lesson.amountMinor != null &&
+                      " · " +
+                        formatCurrencyAmount(lesson.amountMinor, data.currency)}
+                    {lesson.reason && <small>{lesson.reason}</small>}
+                  </label>
+                </article>
+              ))}
+            </div>
+          </fieldset>
+          {data.lessons.length === 0 && <p>No upcoming lessons to review.</p>}
+          <p>
+            {data.available} available · {data.reserved} reserved ·{" "}
+            {data.consumed} used
+          </p>
+          <p role="status">
+            {selected.length} to reserve · {data.available - selected.length}{" "}
+            credits will remain available on this package.
+          </p>
+        </>
+      )}
+      {message && <p role="alert">{message}</p>}
+      <div className="form-actions">
+        <button type="button" disabled={busy} onClick={onClose}>
+          Cancel
+        </button>
+        {packageId && (
+          <button
+            type="button"
+            disabled={busy || preview.isFetching}
+            onClick={() => void preview.refetch()}
+          >
+            Refresh preview
+          </button>
+        )}
+        <button
+          type="button"
+          className="primary"
+          disabled={!data || !selected.length || preview.isFetching || busy}
+          onClick={() => void confirm()}
+        >
+          {busy ? "Applying credits…" : "Confirm reservations"}
+        </button>
+      </div>
+    </Dialog>
+  );
+}

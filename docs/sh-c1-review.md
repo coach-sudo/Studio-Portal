@@ -63,4 +63,12 @@ Test mixed preferences independently from ledger defects. Test inaccessible or u
 
 A passing recovery test for existing paid packages is required to complete SH-C2b. Passing tests that demonstrate the current safeguards or show the review screen do not establish that recovery works.
 
-The [baseline SQL fixture](../supabase/tests/sh_c2b_paid_package_recovery_baseline.sql) reproduces the historical block and verifies the clean control. It covers invoice settlement replay, partial payment without issuance, mixed preferences, ambiguous legacy corrections, pending lesson payment, expiry, competing reservations, and unrelated identity denial. Run it only in an isolated database. The recovery workflow and browser acceptance remain required.
+The [SQL recovery fixture](../supabase/tests/sh_c2b_paid_package_recovery.sql) reproduces the historical block, verifies the reviewed recovery, and checks the clean control. It covers invoice settlement replay, partial payment without issuance, mixed preferences, ambiguous legacy corrections, pending lesson payment, expiry, competing reservations, and unrelated identity denial. Run it only in an isolated database. Protected browser acceptance remains required.
+
+## Modernization finish line
+
+Complete SH-C2a technical release acceptance and seek separate publication authorization. Within SH-C2b, review and release the scoped paid-package recovery first, then finish automatic coverage, contextual purchases, and unified credit administration. Keep ordinary package actions together and use an account-level automatic-use preference for future changes where existing behavior permits. Resolve mixed preferences through explicit coach review. Preserve intentional historical choices until a coach makes a new decision.
+
+SH-C2c completes individualized and grandfathered lesson pricing and SH-C2c-2 preferred currency presentation. Locale-aware display preserves original transaction currencies. Charging policy and material pricing decisions retain their approval gates. SH-D completes navigation, portal consistency, mobile efficiency, accessibility, approved billing contact self-service, and end-to-end operational acceptance. SH-C3 is deferred. After SH-D, freeze feature expansion and maintain actual reliability, security, provider compatibility, and operational defects.
+
+The final acceptance walks through student and household setup, permissions, packages and invoices, payment and coverage, credit adjustments, pricing and currency, integrated scheduling and delivery, and the authorized portal experience. Retain a concise operations runbook for genuine financial exceptions and integration recovery.

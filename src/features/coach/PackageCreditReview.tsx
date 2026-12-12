@@ -144,11 +144,13 @@ export function PackageCreditReview({
   identity,
   timezone,
   initialPackageId,
+  detailsRef,
 }: {
   studentId: string;
   identity: string;
   timezone: string;
   initialPackageId?: string;
+  detailsRef?: import("react").Ref<HTMLDetailsElement>;
 }) {
   const client = useQueryClient();
   const formId = useId();
@@ -317,6 +319,7 @@ export function PackageCreditReview({
   return (
     <details
       className="disclosure-section"
+      ref={detailsRef}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -410,6 +413,11 @@ export function PackageCreditReview({
                 <section aria-label="Reconciliation cases">
                   <h4>Reconciliation cases</h4>
                   {review.data.cases.map((item) => {
+                    const acknowledgement = [
+                      "legacy_terms_unverified",
+                      "eligibility_unverified",
+                      "repeated_purchase_description",
+                    ].includes(item.finding);
                     const closed =
                       item.status === "resolved" || item.status === "dismissed";
                     const options: CaseDecision[] = closed
@@ -424,8 +432,10 @@ export function PackageCreditReview({
                         className="disclosure-section"
                       >
                         <summary>
-                          {caseStatus[item.status]} ·{" "}
-                          {findings[item.finding] ?? item.finding}
+                          {acknowledgement && item.status === "dismissed"
+                            ? "Acknowledged"
+                            : caseStatus[item.status]}{" "}
+                          · {findings[item.finding] ?? item.finding}
                         </summary>
                         <p>
                           Review the package history and affected reservations
@@ -490,7 +500,9 @@ export function PackageCreditReview({
                                 {
                                   under_review: "Start review",
                                   resolved: "Resolve",
-                                  dismissed: "Dismiss",
+                                  dismissed: acknowledgement
+                                    ? "Acknowledge"
+                                    : "Dismiss",
                                   reopened: "Reopen",
                                 }[status]
                               }
