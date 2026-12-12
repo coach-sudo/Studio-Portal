@@ -403,3 +403,15 @@
 .package-invoice-selection small {
   display: block;
 }
+
+.package-invoice-selection input[type="checkbox"],
+.private-package-option input[type="checkbox"] {
+  width: auto;
+  margin-inline: 0 6px;
+}
+
+@media (max-width: 600px) {
+  .private-package-option {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

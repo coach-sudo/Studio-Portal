@@ -2,7 +2,7 @@ import { WritingArea } from "../../components/WritingArea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
   packageCoverageSchema,
   packageCoverageReasons,
@@ -70,6 +70,7 @@ export function InvoiceWorkspace({
   onComposerDismiss?: () => void;
 }) {
   const fields = useId();
+  const { state } = useLocation();
   const query = useInvoices(isDemo, data.invoices, readOnly),
     client = useQueryClient(),
     store = useStudioStore();
@@ -211,10 +212,13 @@ export function InvoiceWorkspace({
       setContextInvoice(id);
       return;
     }
-    setParams((p) => {
-      p.set("invoice", id);
-      return p;
-    });
+    setParams(
+      (p) => {
+        p.set("invoice", id);
+        return p;
+      },
+      { state },
+    );
   }
   function close() {
     setNotice("");
@@ -223,10 +227,13 @@ export function InvoiceWorkspace({
       setReview(undefined);
       return;
     }
-    setParams((p) => {
-      p.delete("invoice");
-      return p;
-    });
+    setParams(
+      (p) => {
+        p.delete("invoice");
+        return p;
+      },
+      { state },
+    );
     setReview(undefined);
   }
   async function refresh() {

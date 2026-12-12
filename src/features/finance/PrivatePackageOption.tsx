@@ -76,7 +76,7 @@ export function PrivatePackageOption({
   }
 
   return (
-    <form className="workflow-form" onSubmit={prepare}>
+    <form className="workflow-form private-package-option" onSubmit={prepare}>
       <label className="full" htmlFor={`${fieldId}-name`}>
         Package name
         <input id={`${fieldId}-name`} name="name" required maxLength={150} />

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { z } from "zod";
 import { studioCommand } from "../../data/bookingCommands";
 import { useSearchIdentity } from "../../data/globalSearch";
@@ -233,6 +233,7 @@ export function InvoicePackageAllocations({
   const [open, setOpen] = useState(false);
   const identity = useSearchIdentity();
   const client = useQueryClient();
+  const { state } = useLocation();
   const [action, setAction] = useState<{
     lessonId: string;
     version: number;
@@ -335,6 +336,7 @@ export function InvoicePackageAllocations({
               <div>
                 <Link
                   to={`/coach/students/${invoice.student_id}/lessons/${row.lessonId}`}
+                  state={state}
                 >
                   {row.topic}
                 </Link>

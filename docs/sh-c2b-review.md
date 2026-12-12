@@ -1,6 +1,6 @@
 # SH-C2b coach acceptance
 
-Review on the protected Coach’D staging site using the existing synthetic coach sign-in. The **E2E Package Coverage Review** learner starts with nine unpaid upcoming lessons. Review a separate learner or a new synthetic invoice if the sample has already been settled.
+Review on the protected Coach’D staging site using the existing synthetic coach sign-in. The **E2E Package Coach Review** learner starts with nine unpaid upcoming lessons. Review a separate learner or a new synthetic invoice if the sample has already been settled.
 
 - Open **Student Billing → Packages → Invoice a package**. Choose the eleven-credit offering. Verify the nine selected lessons and two unassigned credits. Exclude a lesson and check that it stays separately due. Restore the selection before issuing.
 - Open the issued invoice. Check which lessons are pending and confirm the same lessons are absent from separately payable lesson balances. Use **Record payment** with cash or bank transfer on this synthetic invoice. Check the same invoice and package details after payment. The package should issue eleven credits once, reserve nine, and leave two available. Reopen the invoice after refreshing and verify the same result.
