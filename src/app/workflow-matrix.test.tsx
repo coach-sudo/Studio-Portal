@@ -551,7 +551,7 @@ describe("50 start-to-finish studio workflows", () => {
         await screen.findByRole("heading", { name: "Payments" }),
       ).toBeInTheDocument();
       expect(
-        screen.getByRole("heading", { name: "Your packages" }),
+        screen.getByRole("heading", { name: "My packages" }),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole("heading", { name: "Dollar account credit" }),

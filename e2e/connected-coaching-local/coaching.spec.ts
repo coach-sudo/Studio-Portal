@@ -1040,9 +1040,9 @@ test("calendar package renewal requires the user to choose a cadence", async ({
   await page.goto("/portal/payments?student=student-maya");
   await page.getByRole("link", { name: "Make Recurring" }).click();
   await expect(
-    page.getByRole("heading", { name: "Recurring packages" }),
+    page.getByRole("heading", { name: "Recurring packages", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Choose package" }).first().click();
+  await page.getByRole("button", { name: "Buy package" }).first().click();
   const dialog = page.getByRole("dialog");
   const checkout = dialog.getByRole("button", {
     name: "Continue to secure checkout",

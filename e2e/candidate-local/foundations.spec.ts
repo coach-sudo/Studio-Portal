@@ -64,6 +64,7 @@ for (const width of [390, 768, 1440]) {
           currency: "USD",
           visibility: "public",
           direct_purchase: true,
+          pricing_status: "current",
           active: true,
           version: 1,
           eligible_service_ids: [],
@@ -113,6 +114,7 @@ for (const width of [390, 768, 1440]) {
           studio_id: ids.studio,
           definition_id: offer.id,
           renewal_mode: "one_time",
+          stripe_price_id: "price_fixture",
           active: true,
           version: 1,
         })),
@@ -195,7 +197,7 @@ for (const width of [390, 768, 1440]) {
         await expect(select).toBeFocused();
         await select.selectOption("60");
         await page
-          .getByRole("button", { name: "Choose package", exact: true })
+          .getByRole("button", { name: "Buy package", exact: true })
           .click();
         const dialog = page.getByRole("dialog", {
           name: /60-minute rehearsal package/,

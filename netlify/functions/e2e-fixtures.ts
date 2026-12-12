@@ -302,6 +302,17 @@ async function cleanup(
     throwFixtureError("invoice_package_lookup", fixturePackages.error);
   const packageIds = (fixturePackages.data ?? []).map((p) => p.id);
   if (packageIds.length) {
+    if (Netlify.env.get("E2E_EPHEMERAL") === "true") {
+      const attempts = await db
+        .from("package_purchase_attempts")
+        .delete()
+        .eq("studio_id", studioId)
+        .eq("student_id", fixture.student)
+        .eq("definition_id", fixture.packageDefinition)
+        .in("package_id", packageIds);
+      if (attempts.error)
+        throwFixtureError("package_purchase_attempt_cleanup", attempts.error);
+    }
     const ledger = await db
       .from("package_credit_entries")
       .delete()
@@ -1011,6 +1022,12 @@ async function setup(
   });
   if (materialLinkError) throwFixtureError("material_link", materialLinkError);
 
+  const stripeTest = /^(sk|rk)_test_/.test(
+    Netlify.env.get("STRIPE_SECRET_KEY") ?? "",
+  );
+  const smokePrice = Netlify.env.get("CI_STRIPE_SMOKE_PRICE_ID");
+  const hasStripeSandboxOffer =
+    stripeTest && Netlify.env.get("E2E_EPHEMERAL") === "true" && !!smokePrice;
   const { error: packageDefinitionError } = await db
     .from("package_definitions")
     .upsert({
@@ -1029,15 +1046,12 @@ async function setup(
       visibility: "public",
       active: true,
       direct_purchase: true,
+      pricing_status: hasStripeSandboxOffer ? "current" : "legacy",
       eligible_service_ids: [fixture.paidService],
     });
   if (packageDefinitionError)
     throwFixtureError("package_definition", packageDefinitionError);
-  const stripeTest = /^(sk|rk)_test_/.test(
-    Netlify.env.get("STRIPE_SECRET_KEY") ?? "",
-  );
-  const smokePrice = Netlify.env.get("CI_STRIPE_SMOKE_PRICE_ID");
-  if (stripeTest && Netlify.env.get("E2E_EPHEMERAL") === "true" && smokePrice) {
+  if (hasStripeSandboxOffer && smokePrice) {
     if (!/^price_[A-Za-z0-9]+$/.test(smokePrice))
       throw new Error("CI Stripe smoke price ID is invalid.");
     const { error: billingOptionError } = await db

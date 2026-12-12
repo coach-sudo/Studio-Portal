@@ -18,6 +18,7 @@ const offers = [30, 60].map((duration) => ({
   recurring_eligible: true,
   visibility: "public",
   direct_purchase: true,
+  pricing_status: "current",
   active: true,
   version: 1,
 }));
@@ -50,6 +51,7 @@ for (const width of widths) {
           definition_id: offer.id,
           renewal_mode: mode,
           balance_threshold: 1,
+          stripe_price_id: "price_fixture",
           active: true,
           version: 1,
         })),
@@ -100,10 +102,10 @@ for (const width of widths) {
     await expect(cards.first()).toContainText(extended);
     await length.selectOption("60");
     await expect(cards).toHaveCount(1);
-    const choose = cards.getByRole("button", { name: "Choose package" });
+    const choose = cards.getByRole("button", { name: "Buy package" });
     await choose.press("Enter");
     const dialog = page.getByRole("dialog", { name: extended });
-    await expect(dialog.getByText("$240.00", { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/USD\s240\.00/)).toBeVisible();
     const purchaseOption = dialog.getByRole("combobox", {
       name: "Purchase option",
     });

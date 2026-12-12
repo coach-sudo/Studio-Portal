@@ -24,9 +24,9 @@ test("@journey Journey 08: a student can review receipts while their designated 
   await expect(
     page.getByText(`${runtime.runId} fixture payment`),
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Choose package" }),
-  ).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Buy package" })).toHaveCount(
+    0,
+  );
   await context.close();
 
   const studentId = runtime.ids?.student;
@@ -54,8 +54,8 @@ test("@journey Journey 08: Stripe test checkout hands off only to test-mode infr
   await page.goto(`/portal/payments?student=${studentId}`);
   const packageRow = page
     .locator("article", { hasText: `${runtime.runId} Four-session package` })
-    .filter({ has: page.getByRole("button", { name: "Choose package" }) });
-  await packageRow.getByRole("button", { name: "Choose package" }).click();
+    .filter({ has: page.getByRole("button", { name: "Buy package" }) });
+  await packageRow.getByRole("button", { name: "Buy package" }).click();
   await Promise.all([
     page.waitForURL(/https:\/\/checkout\.stripe\.com\//, { timeout: 30_000 }),
     page.getByRole("button", { name: "Continue to secure checkout" }).click(),

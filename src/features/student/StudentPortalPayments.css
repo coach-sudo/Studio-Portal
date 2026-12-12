@@ -1,3 +1,35 @@
+.payment-package-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.payment-package-links > a {
+  min-height: 44px;
+}
+
+#lesson-packages,
+#my-packages {
+  scroll-margin-top: 5rem;
+}
+
+.package-learner {
+  margin: 0 0 10px;
+}
+
+.package-offer-list .package-offer-price {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 4px 0;
+}
+
+.package-offer-price > strong {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .package-purchase-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -158,7 +158,7 @@ describe("content disclosure and decision context", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    await user.click(screen.getByRole("button", { name: "Choose package" }));
+    await user.click(screen.getByRole("button", { name: "Buy package" }));
     await user.selectOptions(
       screen.getByRole("combobox", { name: "Purchase option" }),
       "balance_threshold",

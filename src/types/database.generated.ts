@@ -3377,6 +3377,98 @@ export type Database = {
           },
         ]
       }
+      package_purchase_attempts: {
+        Row: {
+          actor_id: string
+          created_at: string
+          definition_id: string | null
+          definition_version: number | null
+          existing_package: boolean
+          id: string
+          package_id: string
+          provider_expires_at: number
+          quote: Json
+          request_key: string
+          return_url: string
+          session_id: string | null
+          status: string
+          stripe_customer_id: string | null
+          stripe_price_id: string
+          student_id: string
+          studio_id: string
+          updated_at: string
+        }
+        Insert: {
+          actor_id: string
+          created_at?: string
+          definition_id?: string | null
+          definition_version?: number | null
+          existing_package: boolean
+          id?: string
+          package_id: string
+          provider_expires_at: number
+          quote: Json
+          request_key: string
+          return_url: string
+          session_id?: string | null
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_price_id: string
+          student_id: string
+          studio_id: string
+          updated_at?: string
+        }
+        Update: {
+          actor_id?: string
+          created_at?: string
+          definition_id?: string | null
+          definition_version?: number | null
+          existing_package?: boolean
+          id?: string
+          package_id?: string
+          provider_expires_at?: number
+          quote?: Json
+          request_key?: string
+          return_url?: string
+          session_id?: string | null
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_price_id?: string
+          student_id?: string
+          studio_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "package_purchase_attempts_definition_id_fkey"
+            columns: ["definition_id"]
+            isOneToOne: false
+            referencedRelation: "package_definitions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_purchase_attempts_package_id_fkey"
+            columns: ["package_id"]
+            isOneToOne: false
+            referencedRelation: "packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_purchase_attempts_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "package_purchase_attempts_studio_id_fkey"
+            columns: ["studio_id"]
+            isOneToOne: false
+            referencedRelation: "studios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       package_subscriptions: {
         Row: {
           accepted_at: string
@@ -5358,6 +5450,20 @@ export type Database = {
         }
         Returns: Json
       }
+      claim_package_purchase: {
+        Args: {
+          p_actor: string
+          p_definition: string
+          p_key: string
+          p_package: string
+          p_price: string
+          p_quote: Json
+          p_return_url: string
+          p_student: string
+          p_version: number
+        }
+        Returns: Json
+      }
       claim_portal_access_by_verified_email: {
         Args: { target_email: string; target_user: string }
         Returns: Json
@@ -6091,6 +6197,15 @@ export type Database = {
       record_lesson_payment: {
         Args: { p_key: string; p_value: Json }
         Returns: Json
+      }
+      record_package_purchase_event: {
+        Args: {
+          p_attempt: string
+          p_event: string
+          p_object: Json
+          p_session: string
+        }
+        Returns: string
       }
       refund_package_gift: { Args: { target_gift: string }; Returns: Json }
       release_booking_discount: {

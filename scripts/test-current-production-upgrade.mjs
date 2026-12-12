@@ -351,7 +351,8 @@ if (files.includes(householdMigration)) {
     .trim()
     .split(/\r?\n/)
     .map((path) => path.split("/").at(-1));
-  assert.deepEqual(files, [...productionFiles, householdMigration]);
+  const householdPrefix = [...productionFiles, householdMigration];
+  assert.deepEqual(files.slice(0, householdPrefix.length), householdPrefix);
   for (const file of productionFiles) {
     const path = `supabase/migrations/${file}`;
     assert.equal(
@@ -401,10 +402,10 @@ if (files.includes(householdMigration)) {
   assert.equal(legacyClaim(), manual);
 
   cli("migration", "up", "--local");
-  assert.deepEqual(history(), [
-    ...productionVersions,
-    householdMigration.split("_")[0],
-  ]);
+  assert.deepEqual(
+    history(),
+    files.map((file) => file.split("_")[0]),
+  );
   assert.equal(beforeOutbox(), originalOutbox);
   assert.equal(mailContracts(), originalContracts);
   assert.equal(legacyClaim(), manual);

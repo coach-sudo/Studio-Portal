@@ -7,7 +7,7 @@ import { LessonAutopayPreview } from "./LessonAutopayPreview";
 import { useLessonAutopayOptions } from "./useLessonAutopayOptions";
 import { portalContextLink } from "../../domain/coachingContext";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleDollarSign, FileText } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -21,6 +21,7 @@ import {
   Status,
 } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
+import { useSearchIdentity } from "../../data/globalSearch";
 import {
   formatCurrencyAmount,
   formatMoney,
@@ -51,17 +52,41 @@ import { LessonCreditWallet } from "./LessonCreditWallet";
 import type { PortalContext } from "../../data/portalContext";
 import "./StudentPortalPayments.css";
 
+function packageLessonTerms(
+  definition: Snapshot["packageDefinitions"][number],
+  services: Snapshot["bookingServices"],
+) {
+  const names = services
+    .filter((service) => definition.eligibleServiceIds.includes(service.id))
+    .map((service) => service.name);
+  const delivery =
+    definition.deliveryFormat === "in_person"
+      ? "In person"
+      : definition.deliveryFormat === "google_meet"
+        ? "Online"
+        : undefined;
+  return [
+    `${definition.sessionDurationMinutes}-minute lessons`,
+    names.length ? names.join(", ") : undefined,
+    delivery,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function Payments({
   data,
   isDemo,
   canManageLessons = false,
   canViewSchedule = true,
   household,
+  payingForLearner = false,
 }: {
   data: Snapshot;
   isDemo: boolean;
   canManageLessons?: boolean;
   canViewSchedule?: boolean;
+  payingForLearner?: boolean;
   household?: Pick<
     PortalContext,
     "id" | "fullName" | "preferredName" | "canViewSchedule"
@@ -127,10 +152,6 @@ export function Payments({
     : student
       ? recentLessonDuration(data.lessons, student.id)
       : undefined;
-  const sourceDefinitions = data.packageDefinitions.filter(
-    (item) =>
-      item.active && item.visibility === "public" && item.directPurchase,
-  );
   const payer = useTrainingPayers(
     student?.id ?? "",
     student ? [student.id] : [],
@@ -141,40 +162,129 @@ export function Payments({
     Boolean(
       student && !payer.isError && payer.data?.studentIds.includes(student.id),
     );
-  const canManagePackagePayment =
-    isDemo || Boolean(student && payer.data?.studentIds.includes(student.id));
-  const purchasableDefinitions = sourceDefinitions
-    .map((item) => packageOffer(item, data, student))
-    .filter((item): item is Snapshot["packageDefinitions"][number] =>
-      Boolean(item),
-    );
+  const canManagePackagePayment = isAuthorizedPayer;
+  const checkoutAvailable = payer.data?.packageCheckoutReady !== false;
+  const identity = useSearchIdentity();
+  const billableOptions = useMemo(
+    () =>
+      data.packageBillingOptions.filter(
+        (option) => option.active && (isDemo || Boolean(option.stripePriceId)),
+      ),
+    [data.packageBillingOptions, isDemo],
+  );
+  const eligibleDefinitions = useMemo(
+    () =>
+      data.packageDefinitions.filter(
+        (item) =>
+          item.studioId === student?.studioId &&
+          item.active &&
+          item.visibility === "public" &&
+          item.directPurchase &&
+          (isDemo ||
+            (item.pricingStatus === "current" &&
+              billableOptions.some(
+                (option) => option.definitionId === item.id,
+              ))),
+      ),
+    [billableOptions, data.packageDefinitions, isDemo, student?.studioId],
+  );
+  const missingServiceIds = eligibleDefinitions
+    .filter(
+      (item) =>
+        item.pricingServiceId &&
+        !data.bookingServices.some(
+          (service) =>
+            service.id === item.pricingServiceId &&
+            service.studioId === item.studioId,
+        ),
+    )
+    .map((item) => item.id)
+    .sort()
+    .slice(0, 50);
+  const packageQuotes = useQuery<
+    Pick<
+      Snapshot["packageDefinitions"][number],
+      "id" | "priceMinor" | "currency" | "discountMinor"
+    >[]
+  >({
+    queryKey: [
+      "portal-package-offer-quotes",
+      identity,
+      student?.id,
+      missingServiceIds,
+    ],
+    enabled:
+      canManagePackagePayment &&
+      !isDemo &&
+      Boolean(identity && student && missingServiceIds.length),
+    queryFn: async () =>
+      (
+        await studioCommand(
+          "finance",
+          {
+            command: "package_offer_quotes",
+            expectedVersion: 0,
+            payload: {
+              studentId: student?.id,
+              definitionIds: missingServiceIds,
+            },
+            reason: "Review available package prices",
+          },
+          identity ?? undefined,
+        )
+      ).resource,
+  });
+  const purchasableDefinitions = useMemo(
+    () =>
+      eligibleDefinitions.flatMap((item) => {
+        const quote = packageQuotes.data?.find((entry) => entry.id === item.id);
+        const definition = quote
+          ? { ...item, ...quote }
+          : packageOffer(item, data, student);
+        return definition ? [definition] : [];
+      }),
+    [data, eligibleDefinitions, packageQuotes.data, student],
+  );
+  const offersForMode = useMemo(
+    () =>
+      purchasableDefinitions.filter(
+        (item) =>
+          (isDemo && !recurringOnly) ||
+          billableOptions.some(
+            (option) =>
+              option.definitionId === item.id &&
+              (recurringOnly
+                ? isCalendarRenewal(option)
+                : option.renewalMode === "one_time"),
+          ),
+      ),
+    [billableOptions, isDemo, purchasableDefinitions, recurringOnly],
+  );
+  const loadingPrices = missingServiceIds.length > 0 && packageQuotes.isLoading;
+  const missingPrices =
+    missingServiceIds.length > 0 &&
+    !loadingPrices &&
+    eligibleDefinitions.length !== purchasableDefinitions.length;
   const hasCalendarOffers =
     canManagePackagePayment &&
     purchasableDefinitions.some((item) =>
-      data.packageBillingOptions.some(
+      billableOptions.some(
         (option) =>
           option.definitionId === item.id && isCalendarRenewal(option),
       ),
     );
   const durationOptions = [
-    ...new Set(
-      purchasableDefinitions.map((item) => item.sessionDurationMinutes),
-    ),
+    ...new Set(offersForMode.map((item) => item.sessionDurationMinutes)),
   ].sort((a, b) => a - b);
   const [durationFilter, setDurationFilter] = useState("all");
   const [packageSort, setPackageSort] = useState<
     "recommended" | "shortest" | "longest"
   >("recommended");
   const availableDefinitions = useMemo(() => {
-    const filtered = purchasableDefinitions.filter(
+    const filtered = offersForMode.filter(
       (item) =>
-        (durationFilter === "all" ||
-          item.sessionDurationMinutes === Number(durationFilter)) &&
-        (!recurringOnly ||
-          data.packageBillingOptions.some(
-            (option) =>
-              option.definitionId === item.id && isCalendarRenewal(option),
-          )),
+        durationFilter === "all" ||
+        item.sessionDurationMinutes === Number(durationFilter),
     );
     if (packageSort === "recommended")
       return sortPackageDefinitions(filtered, preferredDuration);
@@ -187,14 +297,7 @@ export function Payments({
           a.sessionCount - b.sessionCount ||
           a.name.localeCompare(b.name),
     );
-  }, [
-    durationFilter,
-    packageSort,
-    preferredDuration,
-    purchasableDefinitions,
-    recurringOnly,
-    data.packageBillingOptions,
-  ]);
+  }, [durationFilter, offersForMode, packageSort, preferredDuration]);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const oneTimeCheckout = useRef<
     { signature: string; key: string } | undefined
@@ -208,16 +311,20 @@ export function Payments({
   const queryClient = useQueryClient();
   useEffect(() => {
     const definitionId = params.get("package");
-    const definition = data.packageDefinitions.find(
-      (item) => item.id === definitionId && item.active && item.directPurchase,
-    );
+    const definition = offersForMode.find((item) => item.id === definitionId);
     if (definition && canManagePackagePayment) {
-      setPurchaseDefinition(packageOffer(definition, data, student));
+      setPurchaseDefinition(definition);
       setRenewalMode(recurringOnly ? "" : "one_time");
     }
-  }, [data, student, params, recurringOnly, canManagePackagePayment]);
+  }, [offersForMode, params, recurringOnly, canManagePackagePayment]);
   const purchase = async (id: string) => {
-    if (checkoutBusy || !student || !renewalMode || !canManagePackagePayment)
+    if (
+      checkoutBusy ||
+      !student ||
+      !renewalMode ||
+      !canManagePackagePayment ||
+      !checkoutAvailable
+    )
       return;
     if (isDemo) {
       setNotice("Demo mode does not open a real checkout.");
@@ -253,7 +360,27 @@ export function Payments({
         },
         reason: "Student started package checkout",
       });
-      window.location.assign(result.resource.url);
+      if (result.resource.url) {
+        window.location.assign(result.resource.url);
+        return;
+      }
+      const status = result.resource.status;
+      if (status === "expired" || status === "failed") {
+        oneTimeCheckout.current = undefined;
+        setNotice(
+          status === "expired"
+            ? "Checkout expired. Start again when you�re ready."
+            : "Payment failed. You can try again.",
+        );
+      } else {
+        setPurchaseDefinition(undefined);
+        setNotice(
+          status === "fulfilled"
+            ? "This package payment is complete."
+            : "Your payment is processing. Check Payments for updates.",
+        );
+      }
+      setCheckoutBusy(false);
     } catch (reason) {
       setNotice(
         reason instanceof Error
@@ -352,6 +479,18 @@ export function Payments({
           </div>
         )}
       </header>
+      {!paying && !recurringOnly && student && (
+        <nav className="payment-package-links" aria-label="Packages">
+          {canManagePackagePayment && (
+            <a className="button-link primary" href="#lesson-packages">
+              Buy packages
+            </a>
+          )}
+          <a className="button-link" href="#my-packages">
+            My packages
+          </a>
+        </nav>
+      )}
       {recurringOnly && booked && (
         <p role="status" className="portal-notice">
           Booking {booked.reference} is confirmed. Review payment timing for the
@@ -490,6 +629,142 @@ export function Payments({
           </details>
         </>
       )}
+      {canManagePackagePayment &&
+        student &&
+        (!recurringOnly || availableDefinitions.length > 0) && (
+          <div id="lesson-packages" tabIndex={-1}>
+            <Section
+              title={
+                recurringOnly
+                  ? "Available recurring packages"
+                  : "Available packages"
+              }
+            >
+              {payingForLearner && (
+                <p className="package-learner">
+                  Buying for{" "}
+                  <strong>{student.preferredName || student.fullName}</strong>
+                </p>
+              )}
+              {offersForMode.length > 1 && (
+                <div className="package-purchase-controls">
+                  <label>
+                    Lesson length
+                    <select
+                      value={durationFilter}
+                      onChange={(event) =>
+                        setDurationFilter(event.target.value)
+                      }
+                    >
+                      <option value="all">All lesson lengths</option>
+                      {durationOptions.map((duration) => (
+                        <option key={duration} value={duration}>
+                          {duration} minutes
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Sort packages
+                    <select
+                      value={packageSort}
+                      onChange={(event) =>
+                        setPackageSort(event.target.value as typeof packageSort)
+                      }
+                    >
+                      <option value="recommended">Recommended first</option>
+                      <option value="shortest">Shortest lessons first</option>
+                      <option value="longest">Longest lessons first</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <div className="table-list package-offer-list">
+                {availableDefinitions.map((definition) => (
+                  <article key={definition.id}>
+                    <CircleDollarSign />
+                    <div>
+                      <strong>{learnerPackageText(definition.name)}</strong>
+                      <p className="package-offer-price">
+                        <strong>
+                          {formatCurrencyAmount(
+                            definition.priceMinor,
+                            definition.currency,
+                          )}
+                        </strong>
+                        <span>
+                          {definition.sessionCount} lesson{" "}
+                          {definition.sessionCount === 1 ? "credit" : "credits"}
+                        </span>
+                        {definition.sessionCount > 1 && (
+                          <small>
+                            {definition.priceMinor % definition.sessionCount
+                              ? "About "
+                              : ""}
+                            {formatCurrencyAmount(
+                              Math.round(
+                                definition.priceMinor / definition.sessionCount,
+                              ),
+                              definition.currency,
+                            )}{" "}
+                            per lesson
+                          </small>
+                        )}
+                      </p>
+                      <small>
+                        {packageLessonTerms(definition, data.bookingServices)}
+                      </small>
+                      <ul className="package-benefits">
+                        {packageBenefitLines(definition, true)
+                          .filter((line) => line !== "Multi-session bundle")
+                          .map((benefit) => (
+                            <li key={benefit}>{benefit}</li>
+                          ))}
+                      </ul>
+                    </div>
+                    <button
+                      className="primary"
+                      onClick={() => {
+                        setPurchaseDefinition(definition);
+                        setRenewalMode(recurringOnly ? "" : "one_time");
+                      }}
+                    >
+                      Buy package
+                    </button>
+                  </article>
+                ))}
+              </div>
+              {loadingPrices && <p role="status">Checking package prices…</p>}
+              {missingPrices && (
+                <p role="status">
+                  Some package prices are unavailable.{" "}
+                  <button
+                    type="button"
+                    onClick={() => void packageQuotes.refetch()}
+                  >
+                    Retry prices
+                  </button>
+                </p>
+              )}
+              {!availableDefinitions.length &&
+                !loadingPrices &&
+                !missingPrices && (
+                  <EmptyState
+                    title={
+                      durationFilter !== "all"
+                        ? "No packages at this lesson length"
+                        : "No packages available online"
+                    }
+                    detail={
+                      durationFilter !== "all"
+                        ? "Choose another lesson length to see more options."
+                        : "Ask the studio about package options."
+                    }
+                  />
+                )}
+            </Section>
+          </div>
+        )}
       {!paying && !recurringOnly && (
         <details className="disclosure-section">
           <summary>Payment history ({payments.length})</summary>
@@ -557,159 +832,100 @@ export function Payments({
           </Section>
         </details>
       )}
-      {!isDemo && !paying && !recurringOnly && student && (
-        <>
-          {(household?.length ? household : [student]).map((learner) => (
-            <GiftedLessons key={learner.id} studentId={learner.id} />
-          ))}
-          <LessonCreditWallet
-            students={
-              household?.length
-                ? household
-                : [{ id: student.id, fullName: student.fullName }]
-            }
-            timezone={data.settings.timezone}
-          />
-        </>
-      )}
-      {!paying && !recurringOnly && packages.length > 0 && (
-        <Section title="Your packages">
-          <ListControls
-            {...packagePage}
-            total={packages.length}
-            onPage={packagePage.setPage}
-            onPageSize={packagePage.setPageSize}
-            label="packages"
-          />
-          <div className="table-list">
-            {packagePage.visible.map((pkg) => {
-              const expired = Boolean(
-                pkg.expiresAt && new Date(pkg.expiresAt) <= new Date(),
-              );
-              const subscription = data.packageSubscriptions.find(
-                (item) => item.packageId === pkg.id,
-              );
-              const renewalActive = Boolean(
-                subscription &&
-                ["pending", "active", "past_due"].includes(subscription.status),
-              );
-              return (
-                <article key={pkg.id}>
-                  <CircleDollarSign />
-                  <div>
-                    <strong>{learnerPackageText(pkg.name)}</strong>
-                    <small>
-                      {isDemo &&
-                        `${packageSummary(pkg, data.creditEntries).remainingCredits} lessons remaining · `}
+      {!paying && !recurringOnly && student && (
+        <div id="my-packages" tabIndex={-1}>
+          {!isDemo && (
+            <>
+              <LessonCreditWallet
+                students={
+                  household?.length
+                    ? household
+                    : [{ id: student.id, fullName: student.fullName }]
+                }
+                timezone={data.settings.timezone}
+              />
+            </>
+          )}
+          {packages.length > 0 && (
+            <Section title="My packages">
+              <ListControls
+                {...packagePage}
+                total={packages.length}
+                onPage={packagePage.setPage}
+                onPageSize={packagePage.setPageSize}
+                label="packages"
+              />
+              <div className="table-list">
+                {packagePage.visible.map((pkg) => {
+                  const expired = Boolean(
+                    pkg.expiresAt && new Date(pkg.expiresAt) <= new Date(),
+                  );
+                  const subscription = data.packageSubscriptions.find(
+                    (item) => item.packageId === pkg.id,
+                  );
+                  const renewalActive = Boolean(
+                    subscription &&
+                    ["pending", "active", "past_due"].includes(
+                      subscription.status,
+                    ),
+                  );
+                  return (
+                    <article key={pkg.id}>
+                      <CircleDollarSign />
+                      <div>
+                        <strong>{learnerPackageText(pkg.name)}</strong>
+                        <small>
+                          {isDemo &&
+                            `${packageSummary(pkg, data.creditEntries).remainingCredits} lessons remaining · `}
 
-                      {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
-                      {pkg.expiresAt &&
-                        ` · ${expired ? "expired" : "expires"} ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`}
+                          {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
+                          {pkg.expiresAt &&
+                            ` · ${expired ? "expired" : "expires"} ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`}
+                          {subscription &&
+                            ` · ${subscription.status === "cancel_at_period_end" ? "renewal ends after this period" : subscription.status === "cancelled" ? "renewal off" : subscription.renewalMode === "balance_threshold" ? `renews at ${subscription.balanceThreshold ?? 1} lessons remaining` : `renews ${subscription.renewalMode}`}`}
+                        </small>
+                      </div>
+                      <Status tone={expired ? "danger" : "good"}>
+                        {expired ? "expired" : "active"}
+                      </Status>
+
                       {subscription &&
-                        ` · ${subscription.status === "cancel_at_period_end" ? "renewal ends after this period" : subscription.status === "cancelled" ? "renewal off" : subscription.renewalMode === "balance_threshold" ? `renews at ${subscription.balanceThreshold ?? 1} lessons remaining` : `renews ${subscription.renewalMode}`}`}
-                    </small>
-                  </div>
-                  <Status tone={expired ? "danger" : "good"}>
-                    {expired ? "expired" : "active"}
-                  </Status>
-
-                  {subscription && renewalActive && canManagePackagePayment && (
-                    <button
-                      disabled={
-                        packageBusy === `subscription:${subscription.id}`
-                      }
-                      onClick={() => void cancelRenewal(subscription)}
-                    >
-                      {packageBusy === `subscription:${subscription.id}`
-                        ? "Saving…"
-                        : "Turn off renewal"}
-                    </button>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </Section>
-      )}
-      {canManagePackagePayment &&
-        sourceDefinitions.length !== purchasableDefinitions.length && (
-          <p role="status" className="portal-notice">
-            Some package prices are unavailable. Try again later.
-          </p>
-        )}
-      {canManagePackagePayment && availableDefinitions.length > 0 && (
-        <div id="lesson-packages" tabIndex={-1}>
-          <Section title="Available packages">
-            {purchasableDefinitions.length > 1 && (
-              <div className="package-purchase-controls">
-                <label>
-                  Lesson length
-                  <select
-                    value={durationFilter}
-                    onChange={(event) => setDurationFilter(event.target.value)}
-                  >
-                    <option value="all">All lesson lengths</option>
-                    {durationOptions.map((duration) => (
-                      <option key={duration} value={duration}>
-                        {duration} minutes
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Sort packages
-                  <select
-                    value={packageSort}
-                    onChange={(event) =>
-                      setPackageSort(event.target.value as typeof packageSort)
-                    }
-                  >
-                    <option value="recommended">Recommended first</option>
-                    <option value="shortest">Shortest lessons first</option>
-                    <option value="longest">Longest lessons first</option>
-                  </select>
-                </label>
+                        renewalActive &&
+                        canManagePackagePayment && (
+                          <button
+                            disabled={
+                              packageBusy === `subscription:${subscription.id}`
+                            }
+                            onClick={() => void cancelRenewal(subscription)}
+                          >
+                            {packageBusy === `subscription:${subscription.id}`
+                              ? "Saving…"
+                              : "Turn off renewal"}
+                          </button>
+                        )}
+                    </article>
+                  );
+                })}
               </div>
-            )}
-            <div className="table-list package-offer-list">
-              {availableDefinitions.map((definition) => (
-                <article key={definition.id}>
-                  <CircleDollarSign />
-                  <div>
-                    <strong>{learnerPackageText(definition.name)}</strong>
-                    <small>
-                      {definition.sessionDurationMinutes === preferredDuration
-                        ? lesson
-                          ? "Matches this lesson’s length · "
-                          : "Matches your latest lesson · "
-                        : ""}
-                      {definition.sessionCount} sessions ·{" "}
-                      {definition.sessionDurationMinutes} minutes each ·{" "}
-                      {formatCurrencyAmount(
-                        definition.priceMinor,
-                        definition.currency,
-                      )}
-                    </small>
-                    <ul className="package-benefits">
-                      {packageBenefitLines(definition, true).map((benefit) => (
-                        <li key={benefit}>{benefit}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setPurchaseDefinition(definition);
-                      setRenewalMode(recurringOnly ? "" : "one_time");
-                    }}
-                  >
-                    Choose package
-                  </button>
-                </article>
-              ))}
-            </div>
-          </Section>
+            </Section>
+          )}
+          {isDemo && !packages.length && (
+            <Section title="My packages">
+              <EmptyState
+                title="No packages yet"
+                detail="Purchased or assigned packages appear here."
+              />
+            </Section>
+          )}
         </div>
       )}
+      {!isDemo &&
+        !paying &&
+        !recurringOnly &&
+        student &&
+        (household?.length ? household : [student]).map((learner) => (
+          <GiftedLessons key={learner.id} studentId={learner.id} />
+        ))}
       {purchaseDefinition && canManagePackagePayment && (
         <Dialog
           title={learnerPackageText(purchaseDefinition.name)}
@@ -721,13 +937,22 @@ export function Payments({
           <div className="workflow-content package-purchase-content">
             <div className="package-purchase-summary">
               <strong>
-                {formatMoney(
+                {formatCurrencyAmount(
                   purchaseDefinition.priceMinor,
                   purchaseDefinition.currency,
                 )}
               </strong>
-              <span>{purchaseDefinition.sessionCount} lessons included</span>
+              <span>
+                {purchaseDefinition.sessionCount} lesson{" "}
+                {purchaseDefinition.sessionCount === 1 ? "credit" : "credits"}
+              </span>
             </div>
+            {payingForLearner && student && (
+              <p className="package-learner">
+                You’re paying for{" "}
+                <strong>{student.preferredName || student.fullName}</strong>.
+              </p>
+            )}
             <label>
               Purchase option
               <select
@@ -738,7 +963,14 @@ export function Payments({
                 {recurringOnly && (
                   <option value="">Choose a renewal schedule</option>
                 )}
-                {data.packageBillingOptions
+                {isDemo &&
+                  !recurringOnly &&
+                  !billableOptions.some(
+                    (option) =>
+                      option.definitionId === purchaseDefinition.id &&
+                      option.renewalMode === "one_time",
+                  ) && <option value="one_time">One-time purchase</option>}
+                {billableOptions
                   .filter(
                     (option) =>
                       option.definitionId === purchaseDefinition.id &&
@@ -759,9 +991,14 @@ export function Payments({
               </select>
             </label>
             <p>
-              Includes {purchaseDefinition.sessionCount} lessons of{" "}
-              {purchaseDefinition.sessionDurationMinutes} minutes each.
+              {packageLessonTerms(purchaseDefinition, data.bookingServices)}
+              {purchaseDefinition.expirationDays
+                ? ` · Use within ${purchaseDefinition.expirationDays} days`
+                : ""}
             </p>
+            {!checkoutAvailable && (
+              <p role="status">Online checkout is unavailable here.</p>
+            )}
             {["weekly", "biweekly", "monthly"].includes(renewalMode) && (
               <p className="portal-notice">
                 The first payment is due at checkout. You’ll pay{" "}
@@ -800,7 +1037,7 @@ export function Payments({
               </button>
               <button
                 className="primary"
-                disabled={checkoutBusy || !renewalMode}
+                disabled={checkoutBusy || !renewalMode || !checkoutAvailable}
                 aria-busy={checkoutBusy}
                 onClick={() => void purchase(purchaseDefinition.id)}
               >

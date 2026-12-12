@@ -102,6 +102,52 @@ export default async (request: Request, context: Context) => {
       event.type === "checkout.session.expired"
     ) {
       const session = event.data.object;
+      const attemptId = session.metadata?.package_purchase_attempt_id;
+      if (attemptId) {
+        const current = await stripe.checkout.sessions.retrieve(session.id);
+        if (
+          current.livemode !== event.livemode ||
+          current.metadata?.package_purchase_attempt_id !== attemptId
+        )
+          throw new Error(
+            "VALIDATION_FAILED: Package Checkout provider evidence changed.",
+          );
+        const paid =
+          current.payment_status === "paid" ||
+          (current.payment_status === "no_payment_required" &&
+            current.amount_total === 0);
+        const paidEvent =
+          event.type === "checkout.session.completed" ||
+          event.type === "checkout.session.async_payment_succeeded";
+        const state = await db.rpc("record_package_purchase_event", {
+          p_attempt: attemptId,
+          p_session: current.id,
+          p_event: paid
+            ? "checkout.session.completed"
+            : current.status === "expired"
+              ? "checkout.session.expired"
+              : event.type,
+          p_object: current,
+        });
+        if (state.error) throw state.error;
+        if (!paid || !paidEvent || state.data === "fulfilled")
+          return await done({ packagePurchaseStatus: state.data });
+        const settled = await db.rpc("process_stripe_checkout", {
+          event_id: event.id,
+          event_type: event.type,
+          event_payload: { ...event, data: { ...event.data, object: current } },
+          session_id: current.id,
+          student_id: current.metadata?.student_id,
+          package_id: current.metadata?.package_id,
+          amount_minor: current.amount_total,
+          currency: current.currency,
+        });
+        if (settled.error) throw settled.error;
+        return await done({
+          packagePurchaseStatus: "fulfilled",
+          ...settled.data,
+        });
+      }
       if (session.metadata?.training_autopay_mandate) {
         if (!acceptsTrainingMode)
           throw new Error(

@@ -110,7 +110,13 @@ export async function handleTrainingCheckout(
         createdAt: string;
       }[];
     }>("payers", { actor, studentIds: [...new Set(studentIds)] });
-    return json({ resource: { ...payer, ready: Boolean(provider) } });
+    return json({
+      resource: {
+        ...payer,
+        ready: Boolean(provider),
+        packageCheckoutReady: Boolean(Netlify.env.get("STRIPE_SECRET_KEY")),
+      },
+    });
   }
   if (
     input.command === "training_invoice_quote" ||

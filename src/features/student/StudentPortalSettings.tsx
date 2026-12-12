@@ -54,7 +54,11 @@ export function StudentSettings({
     ? role === "guardian"
       ? (linkedContact?.canViewFinance ?? student?.isMinor)
       : !student?.isMinor
-    : Boolean(student && payer.data?.studentIds.includes(student.id));
+    : Boolean(
+        student &&
+        !payer.isError &&
+        payer.data?.studentIds.includes(student.id),
+      );
   const settingsMutation = useStudioMutation();
   const { hash, search, state } = useLocation();
   const sections = [
@@ -369,6 +373,7 @@ export function StudentSettings({
                       setForm({ ...form, email: event.target.value })
                     }
                   />
+                  <small>Your login email is managed separately.</small>
                 </label>
                 {role === "student" && (
                   <label>
@@ -560,9 +565,10 @@ export function StudentSettings({
           <StudentPaymentSettings
             studentId={student.id}
             studentName={student.preferredName || student.fullName}
-            billingEmail={
+            contactEmail={
               role === "guardian" ? linkedContact?.email : student.email
             }
+            canEditContact={canEditPreferences}
             guardian={role === "guardian"}
             permitted={canManageBilling}
             checking={payer.isLoading}

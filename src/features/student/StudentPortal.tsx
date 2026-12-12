@@ -658,6 +658,7 @@ function PortalWorkspace({
                     key={person?.id}
                     data={data}
                     isDemo={isDemo}
+                    payingForLearner={role === "guardian"}
                     household={
                       role === "guardian"
                         ? contexts
