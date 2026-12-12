@@ -25,6 +25,8 @@ const recoverySchema = z.union([
         title: z.string(),
         amountMinor: z.number().nullable(),
         reason: z.string().nullable(),
+        retrospective: z.boolean(),
+        status: z.enum(["scheduled", "completed"]),
       }),
     ),
   }),
@@ -43,7 +45,11 @@ export function PaidPackageRecovery({
   timezone: string;
   packages: { id: string; name: string; available: number }[];
   onClose: () => void;
-  onApplied: (result: { reserved: number; available: number }) => Promise<void>;
+  onApplied: (result: {
+    reserved: number;
+    consumed: number;
+    available: number;
+  }) => Promise<void>;
 }) {
   const formId = useId();
   const [packageId, setPackageId] = useState(
@@ -90,9 +96,16 @@ export function PaidPackageRecovery({
     : selection?.reviewKey === data.reviewKey
       ? selection.ids
       : data.lessons
-          .filter(({ reason }) => !reason)
+          .filter(({ reason, retrospective }) => !reason && !retrospective)
           .slice(0, data.available)
           .map(({ id }) => id);
+  const upcoming =
+    data?.lessons.filter((lesson) => !lesson.retrospective) ?? [];
+  const past = data?.lessons.filter((lesson) => lesson.retrospective) ?? [];
+  const pastSelected = past.filter(({ id }) => selected.includes(id));
+  const toUse = pastSelected.filter(
+    ({ status }) => status === "completed",
+  ).length;
   const confirm = async () => {
     if (!data || busy || preview.isFetching || !selected.length) return;
     const payload = {
@@ -100,6 +113,7 @@ export function PaidPackageRecovery({
       packageId,
       reviewKey: data.reviewKey,
       lessonIds: selected,
+      retrospectiveLessonIds: pastSelected.map(({ id }) => id),
     };
     const signature = JSON.stringify(payload);
     if (intent.current?.signature !== signature) {
@@ -133,6 +147,48 @@ export function PaidPackageRecovery({
     }
   };
 
+  const renderLesson = (
+    lesson: NonNullable<typeof data>["lessons"][number],
+  ) => {
+    const checked = selected.includes(lesson.id);
+    return (
+      <label key={lesson.id} htmlFor={formId + lesson.id}>
+        <input
+          id={formId + lesson.id}
+          type="checkbox"
+          checked={checked}
+          disabled={
+            !!lesson.reason ||
+            (!checked && selected.length >= (data?.available ?? 0))
+          }
+          onChange={(event) => {
+            if (!data) return;
+            setSelection({
+              reviewKey: data.reviewKey,
+              ids: event.target.checked
+                ? [...selected, lesson.id]
+                : selected.filter((id) => id !== lesson.id),
+            });
+          }}
+        />
+        <span>
+          <strong>{lesson.title}</strong>
+          <small>
+            {formatStudioDateTime(lesson.startsAt, timezone)}
+            {lesson.amountMinor != null &&
+              data &&
+              " · " + formatCurrencyAmount(lesson.amountMinor, data.currency)}
+            {lesson.retrospective &&
+              (lesson.status === "completed"
+                ? " · Completed"
+                : " · Still scheduled")}
+          </small>
+          {lesson.reason && <small>{lesson.reason}</small>}
+        </span>
+      </label>
+    );
+  };
+
   return (
     <Dialog
       title="Apply credits from a paid package"
@@ -163,7 +219,7 @@ export function PaidPackageRecovery({
           </select>
         </label>
         {packageId && preview.isPending && (
-          <p role="status">Checking the invoice and upcoming lessons…</p>
+          <p role="status">Checking the invoice and lessons…</p>
         )}
         {preview.isError && (
           <p role="alert">
@@ -178,47 +234,34 @@ export function PaidPackageRecovery({
             <p>
               {data.packageName} · Invoice {data.invoiceNumber}
             </p>
-            <fieldset disabled={busy}>
-              <legend>Lessons to cover</legend>
-              <div className="paid-package-lessons">
-                {data.lessons.map((lesson) => (
-                  <label key={lesson.id} htmlFor={formId + lesson.id}>
-                    <input
-                      id={formId + lesson.id}
-                      type="checkbox"
-                      checked={selected.includes(lesson.id)}
-                      disabled={
-                        !!lesson.reason ||
-                        (!selected.includes(lesson.id) &&
-                          selected.length >= data.available)
-                      }
-                      onChange={(event) =>
-                        setSelection({
-                          reviewKey: data.reviewKey,
-                          ids: event.target.checked
-                            ? [...selected, lesson.id]
-                            : selected.filter((id) => id !== lesson.id),
-                        })
-                      }
-                    />
-                    <span>
-                      <strong>{lesson.title}</strong>
-                      <small>
-                        {formatStudioDateTime(lesson.startsAt, timezone)}
-                        {lesson.amountMinor != null &&
-                          " · " +
-                            formatCurrencyAmount(
-                              lesson.amountMinor,
-                              data.currency,
-                            )}
-                      </small>
-                      {lesson.reason && <small>{lesson.reason}</small>}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            {data.lessons.length === 0 && <p>No upcoming lessons to review.</p>}
+            {upcoming.length ? (
+              <fieldset disabled={busy}>
+                <legend>Upcoming lessons</legend>
+                <div className="paid-package-lessons">
+                  {upcoming.map(renderLesson)}
+                </div>
+              </fieldset>
+            ) : (
+              <p>No upcoming lessons to review.</p>
+            )}
+            {!!past.length && (
+              <details className="paid-package-past">
+                <summary>
+                  Review past lessons
+                  {pastSelected.length > 0 &&
+                    ` · ${pastSelected.length} selected`}
+                </summary>
+                <fieldset disabled={busy} aria-label="Past lessons">
+                  <p>
+                    Select only lessons this purchase was intended to cover.
+                    Attendance stays unchanged.
+                  </p>
+                  <div className="paid-package-lessons">
+                    {past.map(renderLesson)}
+                  </div>
+                </fieldset>
+              </details>
+            )}
             <p>
               {data.available} available · {data.reserved} reserved ·{" "}
               {data.consumed} used
@@ -230,8 +273,10 @@ export function PaidPackageRecovery({
       <footer>
         {data && (
           <p role="status">
-            {selected.length} to reserve · {data.available - selected.length}{" "}
-            credits will remain available on this package.
+            {selected.length - toUse} to reserve
+            {toUse > 0 && ` · ${toUse} to use`} ·{" "}
+            {data.available - selected.length} credits will remain available on
+            this package.
           </p>
         )}
         <div className="form-actions">
@@ -253,7 +298,11 @@ export function PaidPackageRecovery({
             disabled={!data || !selected.length || preview.isFetching || busy}
             onClick={() => void confirm()}
           >
-            {busy ? "Applying credits…" : "Confirm reservations"}
+            {busy
+              ? "Applying credits…"
+              : pastSelected.length
+                ? "Confirm coverage"
+                : "Confirm reservations"}
           </button>
         </div>
       </footer>

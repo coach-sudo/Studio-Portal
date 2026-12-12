@@ -107,8 +107,15 @@ begin
   end if;
 
   for lesson in select l.* from public.lessons l
-    where l.student_id=p_student and l.studio_id=inv.studio_id and l.status='scheduled' and l.starts_at>now()
-    order by l.starts_at,l.id limit 100
+    join (
+      (select id from public.lessons where student_id=p_student and studio_id=inv.studio_id
+        and status='scheduled' and starts_at>now() order by starts_at,id limit 100)
+      union all
+      (select id from public.lessons where student_id=p_student and studio_id=inv.studio_id
+        and status in ('scheduled','completed') and ends_at<=now() and payment_status='due'
+        order by starts_at desc,id limit 20)
+    ) candidates on candidates.id=l.id
+    order by l.starts_at,l.id
   loop
     reason:=null;
     if lesson.invoice_id is not null or exists(select from public.studio_invoices i
@@ -131,6 +138,9 @@ begin
           or b.auto_charge_balance or b.stripe_checkout_session_id is not null or b.stripe_subscription_id is not null
           or exists(select from public.lesson_participants other where other.booking_id=b.id and other.lesson_id<>lesson.id)))
     then reason:='The lesson or booking needs an individual review.';
+    elsif lesson.ends_at<=now() and exists(select from public.lesson_participants lp
+      where lp.lesson_id=lesson.id and lp.student_id=p_student and lp.status<>'confirmed')
+    then reason:='The recorded participant status needs an individual review.';
     elsif pkg.expires_at<=lesson.starts_at then reason:='The package expires before this lesson.';
     elsif credit_internal.package_matches_issued_terms(pkg.id,lesson.service_id,lesson.ends_at-lesson.starts_at,lesson.location_type) is not true
     then reason:='The lesson does not match the issued service or duration.';
@@ -139,7 +149,8 @@ begin
     else eligible:=eligible+1;
     end if;
     lines:=lines||jsonb_build_array(jsonb_build_object('id',lesson.id,'version',lesson.version,'startsAt',lesson.starts_at,
-      'title',lesson.topic,'amountMinor',lesson.price_minor,'reason',reason));
+      'title',lesson.topic,'amountMinor',lesson.price_minor,'reason',reason,
+      'retrospective',lesson.ends_at<=now(),'status',lesson.status));
   end loop;
   return jsonb_build_object('packageId',pkg.id,'packageName',pkg.name,'invoiceNumber',inv.number,'currency',pkg.currency,
     'available',available,'reserved',lot_review->'reserved','consumed',lot_review->'consumed',
@@ -154,14 +165,31 @@ declare
   package_id uuid := (p_value->>'packageId')::uuid;
   reviewed jsonb;
   selected uuid[];
+  retrospective jsonb := coalesce(p_value->'retrospectiveLessonIds','[]'::jsonb);
+  acknowledged uuid[];
   target uuid;
   package_before integer;
+  consumed integer;
 begin
-  if jsonb_typeof(p_value->'lessonIds') is distinct from 'array' or jsonb_array_length(p_value->'lessonIds') not between 1 and 100 then
+  if jsonb_typeof(p_value->'lessonIds') is distinct from 'array' or jsonb_array_length(p_value->'lessonIds') not between 1 and 120 then
     raise exception 'VALIDATION_FAILED: Select the lessons to cover.';
   end if;
   select array_agg(distinct value::uuid) into selected from jsonb_array_elements_text(p_value->'lessonIds');
-  if cardinality(selected)<>jsonb_array_length(p_value->'lessonIds') then raise exception 'VALIDATION_FAILED: Select each lesson once.'; end if;
+  if cardinality(selected)<>jsonb_array_length(p_value->'lessonIds') or array_position(selected,null) is not null
+    then raise exception 'VALIDATION_FAILED: Select each lesson once.'; end if;
+  if jsonb_typeof(retrospective)<>'array' or jsonb_array_length(retrospective)>20 then
+    raise exception 'VALIDATION_FAILED: Confirm each past lesson explicitly.';
+  end if;
+  select coalesce(array_agg(distinct value::uuid order by value::uuid),'{}') into acknowledged
+    from jsonb_array_elements_text(retrospective);
+  if cardinality(acknowledged)<>jsonb_array_length(retrospective) or array_position(acknowledged,null) is not null
+    or not acknowledged <@ selected then
+    raise exception 'VALIDATION_FAILED: Confirm each past lesson explicitly.';
+  end if;
+  -- The public command already holds the student lock. Keep lesson locks
+  -- chronological before taking the package or booking locks.
+  perform 1 from public.lessons l where l.student_id=p_student and l.id=any(selected) and l.starts_at<=now()
+    order by l.starts_at,l.id for update;
   perform credit_internal.lock_upcoming(p_student);
   perform 1 from public.packages where id=package_id and student_id=p_student for update;
   perform 1 from public.bookings b where b.student_id=p_student and exists(select from public.lesson_participants lp
@@ -173,6 +201,11 @@ begin
       where not exists(select from jsonb_array_elements(reviewed->'lessons') x
         where x->>'id'=s.id::text and x->>'reason' is null))
   then raise exception 'VERSION_CONFLICT: Refresh the package and review the selected lessons again.'; end if;
+  if acknowledged is distinct from array(
+    select (x->>'id')::uuid from jsonb_array_elements(reviewed->'lessons') x
+    where (x->>'id')::uuid=any(selected) and (x->>'retrospective')::boolean order by 1
+  ) then raise exception 'VALIDATION_FAILED: Confirm each past lesson explicitly.'; end if;
+  select count(*) into consumed from public.lessons l where l.id=any(selected) and l.status='completed';
   for target in select l.id from public.lessons l where l.id=any(selected) order by l.starts_at,l.id loop
     if credit_internal.reserve_lesson_credit(target,p_student,package_id,true,'Coach confirmed paid package coverage',true) is distinct from package_id then
       raise exception 'VERSION_CONFLICT: The selected lesson can no longer be covered.';
@@ -181,7 +214,8 @@ begin
   if public.package_credit_balance(package_id)<>package_before-cardinality(selected) then
     raise exception 'VERSION_CONFLICT: The package balance changed during reservation.';
   end if;
-  return jsonb_build_object('packageId',package_id,'lessonIds',selected,'reserved',cardinality(selected),
+  return jsonb_build_object('packageId',package_id,'lessonIds',selected,'retrospectiveLessonIds',acknowledged,
+    'reserved',cardinality(selected)-consumed,'consumed',consumed,
     'available',package_before-cardinality(selected),'before',reviewed-'lessons');
 end $$;
 revoke all on function credit_internal.apply_paid_package_recovery(uuid,jsonb) from public,anon,authenticated,service_role;

@@ -416,7 +416,7 @@ function CreditControls({
           onClose={() => setRecovering(false)}
           onApplied={async (result) => {
             setNotice(
-              `${result.reserved} lessons covered. ${result.available} credits remain on the package.`,
+              `${result.reserved + result.consumed} lessons covered. ${result.available} credits remain on the package.`,
             );
             await Promise.all([
               client.invalidateQueries({ queryKey: ["credit-coverage"] }),

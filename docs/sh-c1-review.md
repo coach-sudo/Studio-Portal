@@ -65,6 +65,8 @@ A passing recovery test for existing paid packages is required to complete SH-C2
 
 The [SQL recovery fixture](../supabase/tests/sh_c2b_paid_package_recovery.sql) reproduces the historical block, verifies the reviewed recovery, and checks the clean control. It covers invoice settlement replay, partial payment without issuance, mixed preferences, ambiguous legacy corrections, pending lesson payment, expiry, competing reservations, and unrelated identity denial. Run it only in an isolated database. Protected browser acceptance remains required.
 
+In the protected coach review, start with eight upcoming lessons selected. Open **Review past lessons** and confirm the exact lesson only if the purchase was intended to cover it. A past lesson still marked scheduled gets a reservation. A past lesson already recorded as completed uses one credit immediately. Check that the ninth selection leaves two credits available and keeps the recorded lesson and participant status. Verify that the command rejects a past lesson without explicit confirmation and rechecks payment and credit conflicts before writing.
+
 ## Modernization finish line
 
 Complete SH-C2a technical release acceptance and seek separate publication authorization. Within SH-C2b, review and release the scoped paid-package recovery first, then finish automatic coverage, contextual purchases, and unified credit administration. Keep ordinary package actions together and use an account-level automatic-use preference for future changes where existing behavior permits. Resolve mixed preferences through explicit coach review. Preserve intentional historical choices until a coach makes a new decision.

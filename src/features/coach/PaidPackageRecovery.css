@@ -20,6 +20,20 @@
   font-weight: 700;
 }
 
+.paid-package-past {
+  margin-top: 8px;
+}
+
+.paid-package-past summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.paid-package-past fieldset {
+  margin-top: 0;
+}
+
 .paid-package-lessons label {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr);

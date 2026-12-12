@@ -22,6 +22,8 @@ declare
   control_invoice uuid := gen_random_uuid();
   learner_lot uuid;
   control_lot uuid;
+  elapsed uuid;
+  completed uuid := gen_random_uuid();
   target uuid;
   recovery jsonb;
   request jsonb;
@@ -137,10 +139,46 @@ begin
     null;
   end;
 
+  select id into elapsed from public.lessons where student_id=learner and status='scheduled'
+    order by starts_at limit 1;
+  update public.lessons set starts_at=now()-interval '2 hours',ends_at=now()-interval '1 hour' where id=elapsed;
+  insert into public.lesson_participants (lesson_id,student_id,status,display_name,email)
+    values(elapsed,learner,'confirmed','Synthetic guarded learner','synthetic-learner@example.test');
+  insert into public.lessons(id,studio_id,student_id,service_id,topic,starts_at,ends_at,status,
+    location_type,location_label,source_provider,price_minor,paid_minor,payment_status)
+    values(completed,studio,learner,service,'Recorded completed lesson',now()-interval '2 days',
+      now()-interval '2 days'+interval '1 hour','completed','virtual','Synthetic','studio',6000,0,'due');
+  -- In isolation, explicitly choosing the completed lesson consumes a credit
+  -- while preserving the recorded outcome. Roll back for the incident case.
+  begin
+    recovery:=credit_internal.preview_paid_package_recovery(learner,learner_lot);
+    request:=jsonb_build_object('packageId',learner_lot,'reviewKey',recovery->>'reviewKey',
+      'lessonIds',jsonb_build_array(completed),'retrospectiveLessonIds',jsonb_build_array(completed));
+    recovery:=public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-completed:'||invoice,coach);
+    if recovery->>'consumed' is distinct from '1' or recovery->>'reserved' is distinct from '0'
+      or not exists(select 1 from public.package_credit_entries where lesson_id=completed and kind='consumption' and quantity=-1)
+      or (select status from public.lessons where id=completed)<>'completed' then
+      raise exception 'Completed retrospective coverage did not preserve the recorded outcome';
+    end if;
+    raise exception using errcode='P2201',message='End synthetic retrospective completion variant';
+  exception when sqlstate 'P2201' then
+    null;
+  end;
+
   recovery:=public.command_student_credit_settings(learner,'preview_paid_package_recovery',jsonb_build_object('packageId',learner_lot),1,'not-used',coach);
-  if (recovery->>'eligible')::integer is distinct from 9 then raise exception 'Paid lot preview failed %', recovery; end if;
+  if (recovery->>'eligible')::integer is distinct from 10
+    or not exists(select from jsonb_array_elements(recovery->'lessons') x
+      where x->>'id'=elapsed::text and x->>'retrospective'='true' and x->>'status'='scheduled')
+  then raise exception 'Paid lot preview failed %', recovery; end if;
   request:=jsonb_build_object('packageId',learner_lot,'reviewKey',recovery->>'reviewKey',
-    'lessonIds',(select jsonb_agg(x->'id') from jsonb_array_elements(recovery->'lessons') x));
+    'lessonIds',(select jsonb_agg(x->'id') from jsonb_array_elements(recovery->'lessons') x where x->>'id'<>completed::text));
+  begin
+    perform public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-unconfirmed:'||invoice,coach);
+    raise exception 'An elapsed lesson was covered without explicit confirmation';
+  exception when others then
+    if sqlerrm <> 'VALIDATION_FAILED: Confirm each past lesson explicitly.' then raise; end if;
+  end;
+  request:=request||jsonb_build_object('retrospectiveLessonIds',jsonb_build_array(elapsed));
   begin
     update public.lessons set version=version+1 where id=(request->'lessonIds'->>0)::uuid;
     perform public.command_student_credit_settings(learner,'apply_paid_package_recovery',request,1,'c2b-stale:'||invoice,coach);
@@ -164,6 +202,8 @@ begin
   if public.package_credit_balance(legacy_lot)<>-2 or not exists(select from public.package_credit_entries
     where id=historical_debit and quantity=-8) or (public.student_credit_summary(learner)->>'needsReview')::boolean is distinct from true
     or exists(select from public.lessons where student_id=learner and status='scheduled' and payment_status<>'paid_by_credit')
+    or not exists(select from public.lessons where id=elapsed and status='scheduled' and payment_status='paid_by_credit')
+    or not exists(select from public.lesson_participants where lesson_id=elapsed and student_id=learner and status='confirmed')
     or (select count(*) from public.package_credit_entries where package_id=learner_lot and kind='reservation')<>9
     or (select count(*) from public.invoice_settlements where invoice_id=invoice)<>1
   then raise exception 'Recovery changed historical evidence or did not cover the correct lessons'; end if;
