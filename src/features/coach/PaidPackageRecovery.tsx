@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { z } from "zod";
 import { Dialog } from "../../components/Primitives";
 import { studioCommand } from "../../data/bookingCommands";
@@ -44,6 +44,7 @@ export function PaidPackageRecovery({
   onClose: () => void;
   onApplied: (result: { reserved: number; available: number }) => Promise<void>;
 }) {
+  const formId = useId();
   const [packageId, setPackageId] = useState(
     packages.length === 1 ? packages[0].id : "",
   );
@@ -138,9 +139,10 @@ export function PaidPackageRecovery({
         if (!busy) onClose();
       }}
     >
-      <label>
+      <label htmlFor={formId + "-package"}>
         Package
         <select
+          id={formId + "-package"}
           value={packageId}
           disabled={busy}
           onChange={(event) => {
@@ -178,8 +180,9 @@ export function PaidPackageRecovery({
             <div className="table-list">
               {data.lessons.map((lesson) => (
                 <article key={lesson.id}>
-                  <label>
+                  <label htmlFor={formId + lesson.id}>
                     <input
+                      id={formId + lesson.id}
                       type="checkbox"
                       checked={selected.includes(lesson.id)}
                       disabled={
