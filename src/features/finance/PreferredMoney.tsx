@@ -153,7 +153,11 @@ function ConvertedBalance({
     );
   }
   return (
-    <div className={className}>
+    <div
+      className={["display-converted-balance", className]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <strong>≈ {formatCurrencyAmount(total, display)}</strong>
       <small>Estimate · ECB {day.date}</small>
       <details className="display-original-balances">

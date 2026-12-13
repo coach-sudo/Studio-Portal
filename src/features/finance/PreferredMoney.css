@@ -24,3 +24,11 @@
   flex-basis: 100%;
   font-size: 0.875rem;
 }
+.display-converted-balance {
+  display: grid;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.display-converted-balance > small {
+  display: block;
+}

@@ -54,6 +54,26 @@ describe("student financial setup summary", () => {
       { minor: 8500, currency: "USD" },
     ]);
   });
+  it("keeps original balances separate by currency", () => {
+    const { data, student } = fixture();
+    const usdLesson = data.lessons[0];
+    const eurService = {
+      ...data.bookingServices[0],
+      id: "eur-service",
+      currency: "EUR",
+    };
+    data.bookingServices.push(eurService);
+    data.lessons.push({
+      ...usdLesson,
+      id: "eur-lesson",
+      serviceId: eurService.id,
+      priceMinor: 7000,
+    });
+    expect(studentFinancialSummary(student, data, now).outstanding).toEqual([
+      { currency: "USD", minor: 8500 },
+      { currency: "EUR", minor: 7000 },
+    ]);
+  });
   it("does not count one booking balance twice for recurring lessons", () => {
     const { data, student } = fixture(),
       lesson = data.lessons[0];
