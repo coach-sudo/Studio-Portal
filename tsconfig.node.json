@@ -50,6 +50,8 @@
     "src/domain/packageForecast.ts",
     "src/domain/packageWarningKey.ts",
     "src/domain/finance.ts",
+    "src/domain/displayCurrency.ts",
+    "src/domain/studentPricing.ts",
     "src/domain/invoices.ts",
     "src/domain/invoiceBilling.ts",
     "src/features/finance/invoicePdf.ts",

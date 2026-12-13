@@ -1,3 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
+import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
+import { DisplayMoney } from "../finance/PreferredMoney";
 import {
   CalendarDays,
   Check,
@@ -112,7 +115,6 @@ export function BookingFlow({
   const locationUpcharge = Number(
     service.locationPriceAdjustments[location] ?? 0,
   );
-  const displayedPrice = service.priceMinor + locationUpcharge;
   const [recurrence, setRecurrence] = useState<RecurrenceCadence>(
     continuation?.cadence ??
       (service.category === "course" ? "weekly" : "none"),
@@ -159,6 +161,63 @@ export function BookingFlow({
   const [slot, setSlot] = useState<string | undefined>(
     continuation?.startsAt ?? initialOffering?.startsAt,
   );
+  const identity = usePrivateIdentity();
+  const personalized = !!(
+    live &&
+    identity &&
+    booker &&
+    slot &&
+    !gift &&
+    !personalGift &&
+    !continuation
+  );
+  const quote = useQuery({
+    queryKey: [
+      "lesson-price",
+      identity,
+      booker?.studentId,
+      service.id,
+      slot,
+      location,
+    ],
+    enabled: personalized,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const current = await supabase?.auth.getSession();
+      const session = current?.data.session;
+      if (!session || session.user.id !== identity || !booker || !slot)
+        throw new Error("Sign in to check this learner’s rate.");
+      const params = new URLSearchParams({
+        student: booker.studentId,
+        service: service.id,
+        startsAt: slot,
+        location,
+      });
+      const response = await fetch(
+        "/api/v2/public/booking/lesson-price?" + params,
+        {
+          signal,
+          headers: { Authorization: "Bearer " + session.access_token },
+        },
+      );
+      if (!response.ok)
+        throw await readApiClientError(
+          response,
+          "The lesson price could not be checked.",
+        );
+      return (await response.json()) as {
+        amountMinor: number;
+        depositMinor: number;
+        standardMinor: number;
+        currency: string;
+        individualized: boolean;
+      };
+    },
+  });
+  const reviewedPrice = personalized ? quote.data : undefined;
+  const displayedPrice =
+    reviewedPrice?.amountMinor ?? service.priceMinor + locationUpcharge;
   const [name, setName] = useState(booker?.name || "");
   const [email, setEmail] = useState(booker?.email || "");
   const [phone, setPhone] = useState("");
@@ -318,6 +377,7 @@ export function BookingFlow({
     (item) =>
       item.serviceId === service.id && item.startsAt === chosen?.startsAt,
   );
+  const usingCredits = step === "payment" && payment === "credits" && !gift;
   const steps: Step[] = ["format", "time", "details", "payment"];
 
   async function confirm(reviewOnly = false) {
@@ -378,6 +438,8 @@ export function BookingFlow({
       }
       const body = JSON.stringify({
         serviceId: service.id,
+        studentId: gift || personalGift ? undefined : booker?.studentId,
+        quotedUnitMinor: reviewedPrice?.amountMinor,
         giftPackageId: gift?.packageId,
         offeringId: chosenOffering?.id,
         startsAt: chosen.startsAt,
@@ -472,6 +534,7 @@ export function BookingFlow({
       });
       setStep("done");
     } catch (reason) {
+      if (personalized) void quote.refetch();
       setError(
         reason instanceof Error
           ? reason.message
@@ -511,23 +574,47 @@ export function BookingFlow({
             <dd>{service.durationMinutes} minutes</dd>
           </div>
           <div>
-            <dt>{gift ? "Amount due today" : "Price"}</dt>
+            <dt>
+              {usingCredits ? "Payment" : gift ? "Amount due today" : "Price"}
+            </dt>
             <dd>
               <span aria-live="polite">
-                {gift
-                  ? formatMoney(0, service.currency)
-                  : exactBookingPriceLabel(displayedPrice, service.currency)}
+                {usingCredits ? (
+                  "Package coverage"
+                ) : gift ? (
+                  formatMoney(0, service.currency)
+                ) : reviewedPrice ? (
+                  <DisplayMoney
+                    minor={displayedPrice}
+                    currency={reviewedPrice.currency}
+                    payable
+                  />
+                ) : (
+                  exactBookingPriceLabel(displayedPrice, service.currency)
+                )}
               </span>
-              {!gift && locationUpcharge > 0 && (
+              {!usingCredits && reviewedPrice?.individualized && (
                 <small>
-                  {" "}
-                  includes {formatMoney(
-                    locationUpcharge,
-                    service.currency,
-                  )}{" "}
-                  in-person upcharge
+                  Individualized rate · Standard{" "}
+                  {formatMoney(
+                    reviewedPrice.standardMinor,
+                    reviewedPrice.currency,
+                  )}
                 </small>
               )}
+              {!usingCredits &&
+                !gift &&
+                !reviewedPrice &&
+                locationUpcharge > 0 && (
+                  <small>
+                    {" "}
+                    includes {formatMoney(
+                      locationUpcharge,
+                      service.currency,
+                    )}{" "}
+                    in-person upcharge
+                  </small>
+                )}
             </dd>
           </div>
           {personalGift && (
@@ -989,28 +1076,35 @@ export function BookingFlow({
                 />
               </label>
             )}
-            {!personalGift && <div className="payment-list">
-              {validPayments.map((item) => (
-                <button
-                  key={item}
-                  className={payment === item ? "selected" : ""}
-                  onClick={() => setPayment(item)}
-                >
-                  <CreditCard />
-                  <div>
-                    <strong>
-                      {gift ? "Gift credit" : item.replaceAll("_", " ")}
-                    </strong>
-                    <small>
-                      {gift
-                        ? `${gift.available} eligible ${gift.available === 1 ? "credit" : "credits"} available`
-                        : paymentDescription(item, service, displayedPrice)}
-                    </small>
-                  </div>
-                  <span>{payment === item ? <Check /> : ""}</span>
-                </button>
-              ))}
-            </div>}
+            {!personalGift && (
+              <div className="payment-list">
+                {validPayments.map((item) => (
+                  <button
+                    key={item}
+                    className={payment === item ? "selected" : ""}
+                    onClick={() => setPayment(item)}
+                  >
+                    <CreditCard />
+                    <div>
+                      <strong>
+                        {gift ? "Gift credit" : item.replaceAll("_", " ")}
+                      </strong>
+                      <small>
+                        {gift
+                          ? `${gift.available} eligible ${gift.available === 1 ? "credit" : "credits"} available`
+                          : paymentDescription(
+                              item,
+                              service,
+                              displayedPrice,
+                              reviewedPrice?.depositMinor,
+                            )}
+                      </small>
+                    </div>
+                    <span>{payment === item ? <Check /> : ""}</span>
+                  </button>
+                ))}
+              </div>
+            )}
             {skippedStarts.length > 0 && !scheduleReview && (
               <div className="policy-box">
                 <strong>
@@ -1130,6 +1224,18 @@ export function BookingFlow({
                 charge a card or send email.
               </p>
             )}
+            {personalized && !reviewedPrice && (
+              <p role={quote.isError ? "alert" : "status"}>
+                {quote.isError
+                  ? "Could not check the lesson price."
+                  : "Checking the lesson price…"}
+                {quote.isError && (
+                  <button type="button" onClick={() => void quote.refetch()}>
+                    Retry
+                  </button>
+                )}
+              </p>
+            )}
             {error && (
               <p role="alert" className="inline-error">
                 {error}
@@ -1161,6 +1267,7 @@ export function BookingFlow({
                   disabled={
                     status === "saving" ||
                     !termsAccepted ||
+                    (personalized && !reviewedPrice) ||
                     (giftPhoneRequired && phone.trim().length < 7) ||
                     Boolean(scheduleReview?.conflicts.length)
                   }
@@ -1342,13 +1449,14 @@ function paymentDescription(
   value: PaymentPolicy,
   service: BookingService,
   totalMinor = service.priceMinor,
+  depositMinor = service.depositMinor,
 ) {
   if (value === "pay_now")
     return `${formatMoney(totalMinor, service.currency)} securely by card`;
   if (value === "pay_later")
     return `${formatMoney(totalMinor, service.currency)} balance due after confirmation`;
   if (value === "deposit")
-    return `${formatMoney(service.depositMinor, service.currency)} today, balance due later`;
+    return `${formatMoney(depositMinor, service.currency)} today, balance due later`;
   if (value === "credits") return "Use an existing package after sign in";
   if (value === "installments")
     return "Split a fixed series into scheduled payments";

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Section } from "../../components/Primitives";
-import { formatMoney } from "../../domain/finance";
+import { DisplayBalanceTotal, DisplayMoney } from "../finance/PreferredMoney";
 import type { ReadinessData } from "../../domain/lessonReadiness";
 import type { Student } from "../../domain/model";
 import { studentFinancialSummary } from "../../domain/studentFinancialSummary";
@@ -14,7 +14,9 @@ export function StudentFinancialSetup({
   student,
   now = Date.now(),
 }: {
-  data: ReadinessData;
+  data: ReadinessData & {
+    bookingServices?: readonly { id: string; currency: string }[];
+  };
   student: Student;
   now?: number;
 }) {
@@ -22,9 +24,8 @@ export function StudentFinancialSetup({
     payer,
     upcoming,
     forecasts,
-    currentRate,
     next,
-    outstandingMinor,
+    outstanding,
     requiresReconciliation,
     nextPaymentDueAt,
   } = studentFinancialSummary(student, data, now);
@@ -61,14 +62,6 @@ export function StudentFinancialSetup({
             </dd>
           </div>
           <div>
-            <dt>Default rate</dt>
-            <dd>
-              {currentRate == null
-                ? "Not configured"
-                : formatMoney(currentRate, data.settings.currency)}
-            </dd>
-          </div>
-          <div>
             <dt>Payment method</dt>
             <dd>
               {student.paymentMethodSummary ||
@@ -78,7 +71,16 @@ export function StudentFinancialSetup({
           <div>
             <dt>Recorded outstanding balance</dt>
             <dd>
-              {formatMoney(outstandingMinor, data.settings.currency)}
+              {outstanding.length ? (
+                <DisplayBalanceTotal
+                  amounts={outstanding}
+                  className="billing-amounts"
+                />
+              ) : requiresReconciliation ? (
+                "Review needed"
+              ) : (
+                "None recorded"
+              )}
               {requiresReconciliation
                 ? " · Some lessons require reconciliation"
                 : ""}
@@ -87,9 +89,28 @@ export function StudentFinancialSetup({
           <div>
             <dt>Next lesson</dt>
             <dd>
-              {next
-                ? `${formatStudioDateTime(next.lesson.startsAt, data.settings.timezone)} · ${coverageLabels[next.readiness.financial.state]}${next.readiness.financial.amountDueMinor ? ` · ${formatMoney(next.readiness.financial.amountDueMinor, data.settings.currency)}` : ""}`
-                : "None scheduled"}
+              {next ? (
+                <>
+                  {formatStudioDateTime(
+                    next.lesson.startsAt,
+                    data.settings.timezone,
+                  )}{" "}
+                  · {coverageLabels[next.readiness.financial.state]}
+                  {next.readiness.financial.amountDueMinor > 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <DisplayMoney
+                        minor={next.readiness.financial.amountDueMinor}
+                        currency={next.currency}
+                        showOriginal
+                      />
+                    </>
+                  )}
+                </>
+              ) : (
+                "None scheduled"
+              )}
             </dd>
           </div>
           <div>

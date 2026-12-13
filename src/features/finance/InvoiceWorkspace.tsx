@@ -1,3 +1,4 @@
+import { DisplayMoney } from "./PreferredMoney";
 import { WritingArea } from "../../components/WritingArea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Plus } from "lucide-react";
@@ -802,7 +803,10 @@ export function InvoiceWorkspace({
                       : inv.status.replaceAll("_", " ")}
                 </Status>
                 <strong>
-                  {formatCurrencyAmount(invoiceDue(inv), inv.currency)}
+                  <DisplayMoney
+                    minor={invoiceDue(inv)}
+                    currency={inv.currency}
+                  />
                 </strong>
                 <button onClick={() => open(inv.id)}>View invoice</button>
               </article>
@@ -1036,6 +1040,20 @@ export function InvoiceWorkspace({
           )}
           {canSettleInvoice && !selected.checkout_key && (
             <Section title="Settle this invoice">
+              {readOnly && (
+                <p className="invoice-payable">
+                  <small>Amount charged</small>{" "}
+                  <strong>
+                    <DisplayMoney
+                      minor={Math.round(
+                        Number(payment || invoiceDue(selected) / 100) * 100,
+                      )}
+                      currency={selected.currency}
+                      payable
+                    />
+                  </strong>
+                </p>
+              )}
               <form
                 className="invoice-payment-form"
                 onSubmit={(e: FormEvent) => {

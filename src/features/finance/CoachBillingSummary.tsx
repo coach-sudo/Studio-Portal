@@ -1,12 +1,10 @@
+import { DisplayBalanceTotal, DisplayMoney } from "./PreferredMoney";
 import { useQuery } from "@tanstack/react-query";
 import { useStudentFinancialOverview } from "../../hooks/useStudentFinancialOverview";
 import { loadCreditCoverage } from "../../data/creditCoverage";
 import { useInvoices } from "../../data/invoices";
 import { creditTotals } from "../../domain/credits";
-import {
-  formatCurrencyAmount,
-  studentBalanceMinor,
-} from "../../domain/finance";
+import { studentBalanceMinor } from "../../domain/finance";
 import {
   invoiceDue,
   lessonInvoiceFor,
@@ -95,11 +93,12 @@ export function CoachBillingSummary({
             )}
             <div className="billing-amounts total-amounts">
               {balances?.length ? (
-                balances.map(({ dueMinor, currency }) => (
-                  <strong key={currency}>
-                    {formatCurrencyAmount(dueMinor, currency)}
-                  </strong>
-                ))
+                <DisplayBalanceTotal
+                  amounts={balances.map(({ dueMinor, currency }) => ({
+                    minor: dueMinor,
+                    currency,
+                  }))}
+                />
               ) : balances ? (
                 <strong>No recorded amount due</strong>
               ) : (
@@ -145,7 +144,10 @@ export function CoachBillingSummary({
                 .filter(({ dollarCreditMinor }) => dollarCreditMinor !== 0)
                 .map(({ dollarCreditMinor, currency }) => (
                   <strong key={currency}>
-                    {formatCurrencyAmount(dollarCreditMinor, currency)}
+                    <DisplayMoney
+                      minor={dollarCreditMinor}
+                      currency={currency}
+                    />
                     {dollarCreditMinor < 0 && <small>Needs review</small>}
                   </strong>
                 ))}

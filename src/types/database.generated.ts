@@ -6224,6 +6224,15 @@ export type Database = {
         }
         Returns: Json
       }
+      read_student_lesson_rate: {
+        Args: {
+          p_at: string
+          p_service: string
+          p_student: string
+          p_studio: string
+        }
+        Returns: Json
+      }
       read_studio_operation: {
         Args: { p_command: string; p_key: string; p_value: Json }
         Returns: Json
@@ -6386,6 +6395,15 @@ export type Database = {
         Args: { p_invoice: string; p_studio: string }
         Returns: Json
       }
+      review_lesson_rate_dates: {
+        Args: {
+          p_dates: string[]
+          p_service: string
+          p_student: string
+          p_studio: string
+        }
+        Returns: Json
+      }
       review_package_expiration_extension: {
         Args: {
           p_actor: string
@@ -6439,6 +6457,19 @@ export type Database = {
           p_material: string
           p_student: string
           p_version?: number
+        }
+        Returns: Json
+      }
+      save_student_rate_arrangement: {
+        Args: {
+          p_actor: string
+          p_key: string
+          p_rule?: string
+          p_service: string
+          p_student: string
+          p_studio: string
+          p_value: Json
+          p_version: number
         }
         Returns: Json
       }

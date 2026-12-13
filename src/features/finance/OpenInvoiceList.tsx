@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { Section, Status } from "../../components/Primitives";
-import { formatCurrencyAmount } from "../../domain/finance";
+import { DisplayMoney } from "./PreferredMoney";
 import { invoiceDue, type Invoice } from "../../domain/invoices";
 import { formatStudioDate } from "../../domain/presentation";
 import "./ContextualBilling.css";
@@ -55,7 +55,10 @@ export function OpenInvoiceList({
                 <Status tone="neutral">Partially paid</Status>
               ) : null}
               <strong>
-                {formatCurrencyAmount(invoiceDue(invoice), invoice.currency)}
+                <DisplayMoney
+                  minor={invoiceDue(invoice)}
+                  currency={invoice.currency}
+                />
               </strong>
               <Link
                 state={state}

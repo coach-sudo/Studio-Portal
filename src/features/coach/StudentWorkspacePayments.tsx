@@ -1,3 +1,4 @@
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { CircleDollarSign } from "lucide-react";
@@ -14,7 +15,6 @@ import { studioCommand } from "../../data/bookingCommands";
 import { useInvoices } from "../../data/invoices";
 import {
   formatMoney,
-  formatCurrencyAmount,
   packageSummary,
   studentBalanceMinor,
 } from "../../domain/finance";
@@ -24,6 +24,7 @@ import {
   recentLessonDuration,
   sortPackageDefinitions,
 } from "../../domain/packageSelection";
+import { bookingForLesson } from "../../domain/packageForecast";
 import { formatStudioDate, studioDateKey } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
@@ -482,10 +483,19 @@ export function Payments({
                       {canRecordDirectLessonPayment(lesson) &&
                         lesson.priceMinor !== undefined && (
                           <strong>
-                            {formatMoney(
-                              lesson.priceMinor - (lesson.paidMinor ?? 0),
-                              data.settings.currency,
-                            )}
+                            <DisplayMoney
+                              minor={
+                                lesson.priceMinor - (lesson.paidMinor ?? 0)
+                              }
+                              currency={
+                                bookingForLesson(lesson, data)?.currency ??
+                                data.bookingServices.find(
+                                  ({ id }) => id === lesson.serviceId,
+                                )?.currency ??
+                                data.settings.currency
+                              }
+                              showOriginal
+                            />
                           </strong>
                         )}
                       <Link
@@ -590,7 +600,11 @@ export function Payments({
                     )}
                   </div>
                   <strong>
-                    {formatCurrencyAmount(p.amountMinor, p.currency)}
+                    <DisplayMoney
+                      minor={p.amountMinor}
+                      currency={p.currency}
+                      date={p.createdAt}
+                    />
                   </strong>
                 </article>
               ))}
@@ -692,17 +706,17 @@ export function Payments({
             <div>
               <small>Dollar account credit</small>
               <strong>
-                {formatCurrencyAmount(
-                  Math.max(
+                <DisplayMoney
+                  minor={Math.max(
                     0,
                     studentBalanceMinor(
                       student.id,
                       data.payments,
                       data.settings.currency,
                     ),
-                  ),
-                  data.settings.currency,
-                )}
+                  )}
+                  currency={data.settings.currency}
+                />
               </strong>
             </div>
           </div>
@@ -728,7 +742,11 @@ export function Payments({
                   <div>
                     <strong>{pkg.name}</strong>
                     <small>
-                      {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
+                      <DisplayMoney
+                        minor={pkg.priceMinor}
+                        currency={pkg.currency}
+                        date={pkg.createdAt}
+                      />
                     </small>
                   </div>
                   <Status tone="good">

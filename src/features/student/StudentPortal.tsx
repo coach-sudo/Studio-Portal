@@ -1,3 +1,4 @@
+import { StudioDisplayCurrency } from "../finance/DisplayCurrencyContext";
 import { z } from "zod";
 import { workSectionSearch } from "../../hooks/useWorkView";
 import {
@@ -189,7 +190,7 @@ export function StudentPortal({
         (!permitted || validated.current !== validationKey));
 
     if (checkingAccess)
-      return <PageSkeleton label="Checking student access…" />;
+      return <PageSkeleton label="Checking student accessâ€¦" />;
     if (authorized.isError)
       return (
         <main className="public-empty">
@@ -201,7 +202,7 @@ export function StudentPortal({
       );
     // Resolve and authorize the learner URL before starting workspace queries.
     if (!requested && permitted)
-      return <PageSkeleton label="Checking student access…" />;
+      return <PageSkeleton label="Checking student accessâ€¦" />;
   }
 
   if (!selected || !permitted) {
@@ -297,7 +298,7 @@ function PortalWorkspace({
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   useEffect(() => {
     if (data?.settings.studioName)
-      document.title = `${data.settings.studioName} — ${role === "guardian" ? "Guardian" : "Student"} · Coach’D`;
+      document.title = `${data.settings.studioName} â€” ${role === "guardian" ? "Guardian" : "Student"} Â· Coachâ€™D`;
   }, [data?.settings.studioName, role]);
   useEffect(
     () => applyStudioBranding(data?.settings.branding),
@@ -332,7 +333,7 @@ function PortalWorkspace({
       </main>
     );
   if (isLoading || (isFetching && !data))
-    return <PageSkeleton label="Preparing your workspace…" />;
+    return <PageSkeleton label="Preparing your workspaceâ€¦" />;
   if (!data) return <RecordUnavailable fallback="/portal" />;
   const person = data.students[0];
   const linkedAccess =
@@ -379,7 +380,7 @@ function PortalWorkspace({
       .slice(0, 2) || "SS";
   const identityPhoto =
     role === "student" ? person?.profilePhotoUrl : undefined;
-  return (
+  const portal = (
     <div
       className={`student-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
     >
@@ -393,7 +394,7 @@ function PortalWorkspace({
           )}
           {!data.settings.branding?.logoUrl && (
             <span className="shell-mark" aria-hidden="true">
-              C’D
+              Câ€™D
             </span>
           )}
           <div className="wordmark">Coach'D</div>
@@ -494,7 +495,7 @@ function PortalWorkspace({
               </label>
             ) : (
               <span className="portal-current-learner">
-                {studentDisplayName}’s workspace
+                {studentDisplayName}â€™s workspace
               </span>
             ))
           }
@@ -511,7 +512,7 @@ function PortalWorkspace({
         <Suspense
           fallback={
             <div className="loading" role="status">
-              Opening this section…
+              Opening this sectionâ€¦
             </div>
           }
         >
@@ -771,5 +772,10 @@ function PortalWorkspace({
         </Dialog>
       )}
     </div>
+  );
+  return (
+    <StudioDisplayCurrency currency={data.settings.currency}>
+      {portal}
+    </StudioDisplayCurrency>
   );
 }

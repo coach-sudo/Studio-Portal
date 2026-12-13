@@ -1,9 +1,9 @@
+import { DisplayBalanceTotal, DisplayMoney } from "./PreferredMoney";
 import { useQueries } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 import { Section, usePagedList } from "../../components/Primitives";
 import { loadCreditCoverage } from "../../data/creditCoverage";
 import { loadFinancialOverview } from "../../data/studentWorkspace";
-import { formatCurrencyAmount } from "../../domain/finance";
 import { financialOverviewQuery } from "../../hooks/useStudentFinancialOverview";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import "./ContextualBilling.css";
@@ -105,17 +105,20 @@ export function HouseholdBillingBalances({
                   : "Amount due for authorized learners"}
           </strong>
           <div className="billing-amounts total-amounts" role="status">
-            {pending
-              ? "Loading balances…"
-              : incomplete
-                ? "Some balances need review"
-                : visibleTotals.length
-                  ? visibleTotals.map(({ code, amount }) => (
-                      <span key={code}>
-                        {formatCurrencyAmount(amount, code)}
-                      </span>
-                    ))
-                  : "No recorded amount due"}
+            {pending ? (
+              "Loading balances…"
+            ) : incomplete ? (
+              "Some balances need review"
+            ) : visibleTotals.length ? (
+              <DisplayBalanceTotal
+                amounts={visibleTotals.map(({ code, amount }) => ({
+                  currency: code,
+                  minor: amount,
+                }))}
+              />
+            ) : (
+              "No recorded amount due"
+            )}
           </div>
           {queries.some((query) => query.isError) && (
             <button
@@ -197,10 +200,10 @@ export function HouseholdBillingBalances({
                           {due.length ? (
                             due.map((row) => (
                               <span key={row.currency}>
-                                {formatCurrencyAmount(
-                                  row.dueMinor,
-                                  row.currency,
-                                )}
+                                <DisplayMoney
+                                  minor={row.dueMinor}
+                                  currency={row.currency}
+                                />
                               </span>
                             ))
                           ) : (
@@ -243,10 +246,10 @@ export function HouseholdBillingBalances({
                           {row.dollarCreditMinor < 0
                             ? "Credit needs review"
                             : "Account credit"}{" "}
-                          {formatCurrencyAmount(
-                            row.dollarCreditMinor,
-                            row.currency,
-                          )}
+                          <DisplayMoney
+                            minor={row.dollarCreditMinor}
+                            currency={row.currency}
+                          />
                         </small>
                       ))}
                   </div>

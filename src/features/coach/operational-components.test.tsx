@@ -90,7 +90,7 @@ describe("operational coach component contracts", () => {
     ).toBeVisible();
     expect(
       screen.getByText("Recorded outstanding balance").nextElementSibling,
-    ).toHaveTextContent("$85.00");
+    ).toHaveTextContent("USD 85.00");
     expect(
       screen.getByText("Next lesson").nextElementSibling,
     ).toHaveTextContent("Payment due");

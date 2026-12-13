@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import type { BillingLearner } from "./HouseholdBillingBalances";
-import { formatCurrencyAmount } from "../../domain/finance";
+import { DisplayMoney } from "./PreferredMoney";
 import { formatStudioDate } from "../../domain/presentation";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { supabase } from "../../lib/supabase";
@@ -103,7 +103,11 @@ export function HouseholdPaymentHistory({
                 </div>
                 <div className="contextual-billing-actions">
                   <strong>
-                    {formatCurrencyAmount(entry.amount_minor, entry.currency)}
+                    <DisplayMoney
+                      minor={entry.amount_minor}
+                      currency={entry.currency}
+                      date={entry.created_at}
+                    />
                   </strong>
                   {renderReceipt(entry)}
                 </div>

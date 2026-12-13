@@ -1,3 +1,4 @@
+import { PreferredCurrencySetting } from "../finance/PreferredCurrencySetting";
 import { WritingArea } from "../../components/WritingArea";
 import {
   CalendarClock,
@@ -299,7 +300,10 @@ export function StudioSettings({
           </p>
         )}
         {panel === "profile" && (
-          <SettingsOverview studio={data.studioId} isDemo={isDemo} />
+          <>
+            <PreferredCurrencySetting />
+            <SettingsOverview studio={data.studioId} isDemo={isDemo} />
+          </>
         )}
         {panel === "profile" && (
           <StudioForm
@@ -582,7 +586,18 @@ export function StudioForm({
               id="gift-coach-bio"
               value={form.bookingPage.giftCoachIntro?.bio || ""}
               maxLength={650}
-              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, bio: e.target.value } } })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  bookingPage: {
+                    ...form.bookingPage,
+                    giftCoachIntro: {
+                      ...form.bookingPage.giftCoachIntro,
+                      bio: e.target.value,
+                    },
+                  },
+                })
+              }
             />
           </label>
           <label htmlFor="gift-coach-headshot">
@@ -591,7 +606,18 @@ export function StudioForm({
               id="gift-coach-headshot"
               type="url"
               value={form.bookingPage.giftCoachIntro?.headshotUrl || ""}
-              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, headshotUrl: e.target.value } } })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  bookingPage: {
+                    ...form.bookingPage,
+                    giftCoachIntro: {
+                      ...form.bookingPage.giftCoachIntro,
+                      headshotUrl: e.target.value,
+                    },
+                  },
+                })
+              }
             />
           </label>
           <label htmlFor="gift-coach-website">
@@ -600,7 +626,18 @@ export function StudioForm({
               id="gift-coach-website"
               type="url"
               value={form.bookingPage.giftCoachIntro?.websiteUrl || ""}
-              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, websiteUrl: e.target.value } } })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  bookingPage: {
+                    ...form.bookingPage,
+                    giftCoachIntro: {
+                      ...form.bookingPage.giftCoachIntro,
+                      websiteUrl: e.target.value,
+                    },
+                  },
+                })
+              }
             />
           </label>
         </details>
@@ -629,7 +666,7 @@ export function StudioForm({
           <small>Used for studio booking times and report dates.</small>
         </label>
         <label>
-          Currency
+          Studio base currency
           <select
             value={form.currency}
             onChange={(e) => setForm({ ...form, currency: e.target.value })}
@@ -639,7 +676,7 @@ export function StudioForm({
             <option>GBP</option>
             <option>EUR</option>
           </select>
-          <small>Default currency for future studio transactions.</small>
+          <small>Used for new studio transactions and default reporting.</small>
         </label>
         <fieldset className="full option-fieldset">
           <legend>Studio colors</legend>

@@ -1,3 +1,4 @@
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { GiftedLessons } from "../gifts/GiftedLessons";
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
@@ -689,10 +690,10 @@ export function Payments({
                       <strong>{learnerPackageText(definition.name)}</strong>
                       <p className="package-offer-price">
                         <strong>
-                          {formatCurrencyAmount(
-                            definition.priceMinor,
-                            definition.currency,
-                          )}
+                          <DisplayMoney
+                            minor={definition.priceMinor}
+                            currency={definition.currency}
+                          />
                         </strong>
                         <span>
                           {definition.sessionCount} lesson{" "}
@@ -820,7 +821,11 @@ export function Payments({
                       )}
                     </div>
                     <strong className="payment-history-amount">
-                      {formatCurrencyAmount(entry.amountMinor, entry.currency)}
+                      <DisplayMoney
+                        minor={entry.amountMinor}
+                        currency={entry.currency}
+                        date={entry.createdAt}
+                      />
                     </strong>
                   </article>
                 );
@@ -889,7 +894,11 @@ export function Payments({
                           {isDemo &&
                             `${packageSummary(pkg, data.creditEntries).remainingCredits} lessons remaining · `}
 
-                          {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
+                          <DisplayMoney
+                            minor={pkg.priceMinor}
+                            currency={pkg.currency}
+                            date={pkg.createdAt}
+                          />
                           {pkg.expiresAt &&
                             ` · ${expired ? "expired" : "expires"} ${formatStudioDate(pkg.expiresAt, data.settings.timezone)}`}
                           {subscription &&
@@ -965,10 +974,11 @@ export function Payments({
           <div className="workflow-content package-purchase-content">
             <div className="package-purchase-summary">
               <strong>
-                {formatCurrencyAmount(
-                  purchaseDefinition.priceMinor,
-                  purchaseDefinition.currency,
-                )}
+                <DisplayMoney
+                  minor={purchaseDefinition.priceMinor}
+                  currency={purchaseDefinition.currency}
+                  payable
+                />
               </strong>
               <span>
                 {purchaseDefinition.sessionCount} lesson{" "}

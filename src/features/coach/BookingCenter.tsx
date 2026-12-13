@@ -1,3 +1,7 @@
+import {
+  applicableStudentRate,
+  coachLessonPrice,
+} from "../../domain/studentPricing";
 import { CoachLessonBilling } from "../finance/CoachLessonBilling";
 import { lessonBillingStatus } from "../../domain/lessonPayment";
 import {
@@ -2202,8 +2206,16 @@ function createDemoManualBooking(
       payload.historical && payload.historical_financial === "record_only"
         ? 0
         : payload.price_minor == null
-          ? service.priceMinor +
-            Number(service.locationPriceAdjustments[location] || 0)
+          ? coachLessonPrice(
+              service,
+              location,
+              applicableStudentRate(
+                draft.studentPricingRules,
+                student,
+                service.id,
+                Date.parse(startsAt),
+              ),
+            )
           : Number(payload.price_minor),
     now = new Date().toISOString();
   const outcome = (

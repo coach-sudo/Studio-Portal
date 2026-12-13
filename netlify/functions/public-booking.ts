@@ -1,6 +1,7 @@
 import { portalOrigin } from "./_shared/portal-url";
 import type { Config, Context } from "@netlify/functions";
 import Stripe from "stripe";
+import { z } from "zod";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { apiError, correlationId, json } from "./_shared/http";
 import { googleAccessToken, googleFreeBusy } from "./_shared/google";
@@ -77,6 +78,120 @@ async function publicStudioId(db: ReturnType<typeof serviceClient>) {
   return data.id as string;
 }
 
+type LessonRate = {
+  id: string;
+  price_minor: number;
+  deposit_minor: number | null;
+  location_price_adjustments: Record<string, number>;
+};
+
+async function bookingLearner(
+  userDb: ReturnType<typeof userClient>,
+  studio: string,
+  student: string,
+) {
+  const access = await userDb.rpc("can_manage_student_lessons", {
+    target_student: student,
+  });
+  if (access.error || !access.data) throw new Error("FORBIDDEN");
+  const result = await userDb
+    .from("students")
+    .select("id,email,guardian_email,special_pricing_enabled")
+    .eq("id", student)
+    .eq("studio_id", studio)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (result.error || !result.data) throw new Error("FORBIDDEN");
+  return result.data;
+}
+
+async function personalizedRate(
+  db: ReturnType<typeof serviceClient>,
+  studio: string,
+  student: string,
+  service: string,
+  at: string,
+) {
+  const result = await db.rpc("read_student_lesson_rate", {
+    p_studio: studio,
+    p_student: student,
+    p_service: service,
+    p_at: at,
+  });
+  if (result.error) throw result.error;
+  return result.data as LessonRate | null;
+}
+
+async function quoteBookingLesson(request: Request) {
+  const input = z
+    .object({
+      student: z.uuid(),
+      service: z.uuid(),
+      startsAt: z.iso.datetime(),
+      location: z.enum(["google_meet", "in_person"]),
+    })
+    .parse(Object.fromEntries(new URL(request.url).searchParams));
+  const db = serviceClient();
+  const studioId = await publicStudioId(db);
+  const student = await bookingLearner(
+    userClient(request),
+    studioId,
+    input.student,
+  );
+  const [service, studio, rate] = await Promise.all([
+    db
+      .from("booking_services")
+      .select(
+        "price_minor,currency,deposit_minor,deposit_type,deposit_percentage,location_options,location_price_adjustments",
+      )
+      .eq("id", input.service)
+      .eq("studio_id", studioId)
+      .eq("published", true)
+      .single(),
+    db.from("studios").select("settings").eq("id", studioId).single(),
+    personalizedRate(db, studioId, student.id, input.service, input.startsAt),
+  ]);
+  if (service.error || studio.error || !service.data || !studio.data)
+    throw new Error("SERVICE_NOT_FOUND");
+  if (!service.data.location_options.includes(input.location))
+    throw new Error("VALIDATION_FAILED");
+  const adjustment = Number(
+    rate?.location_price_adjustments?.[input.location] ??
+      service.data.location_price_adjustments?.[input.location] ??
+      (input.location === "in_person"
+        ? studio.data.settings?.bookingDefaults?.inPersonUpchargeMinor
+        : 0) ??
+      0,
+  );
+  const amount =
+    Number(rate?.price_minor ?? service.data.price_minor) + adjustment;
+  const deposit =
+    service.data.deposit_type === "full"
+      ? amount
+      : service.data.deposit_type === "percentage"
+        ? Math.round(
+            (amount * Number(service.data.deposit_percentage || 0)) / 100,
+          )
+        : Number(rate?.deposit_minor ?? service.data.deposit_minor);
+  if (!Number.isSafeInteger(amount) || amount < 0)
+    throw new Error("VALIDATION_FAILED: Lesson price is unavailable.");
+  return {
+    amountMinor: amount,
+    depositMinor: Math.min(amount, deposit),
+    standardMinor:
+      Number(service.data.price_minor) +
+      Number(
+        service.data.location_price_adjustments?.[input.location] ??
+          (input.location === "in_person"
+            ? studio.data.settings?.bookingDefaults?.inPersonUpchargeMinor
+            : 0) ??
+          0,
+      ),
+    currency: service.data.currency,
+    individualized: Boolean(rate),
+  };
+}
+
 async function publicServices(request: Request) {
   const db = serviceClient();
   const studioId = await publicStudioId(db),
@@ -108,38 +223,71 @@ async function publicServices(request: Request) {
   if (studioError || error || offeringError)
     throw studioError || error || offeringError;
   let personalizedStudentId: string | undefined;
-  let pricingRules: any[] = [];
-  try {
+  const requestedStudent = new URL(request.url).searchParams.get("student");
+  if (requestedStudent || request.headers.has("authorization")) {
     const userDb = userClient(request);
     const { data: auth } = await userDb.auth.getUser();
-    if (auth.user) {
-      const { data: visibleStudents } = await userDb.from("students").select("id,special_pricing_enabled").eq("studio_id", studioId).eq("special_pricing_enabled", true).limit(1);
-      personalizedStudentId = visibleStudents?.[0]?.id;
-      if (personalizedStudentId) {
-        const { data: rows } = await userDb.from("student_pricing_rules").select("*").eq("student_id", personalizedStudentId).eq("active", true).lte("starts_at", new Date().toISOString()).or(`ends_at.is.null,ends_at.gte.${new Date().toISOString()}`);
-        pricingRules = rows || [];
-      }
+    if (requestedStudent) {
+      const learner = await bookingLearner(
+        userDb,
+        studioId,
+        z.uuid().parse(requestedStudent),
+      );
+      if (learner.special_pricing_enabled) personalizedStudentId = learner.id;
+    } else if (auth.user) {
+      const own = await userDb
+        .from("students")
+        .select("id,special_pricing_enabled")
+        .eq("studio_id", studioId)
+        .eq("user_id", auth.user.id)
+        .is("deleted_at", null)
+        .limit(2);
+      if (
+        !own.error &&
+        own.data?.length === 1 &&
+        own.data[0].special_pricing_enabled
+      )
+        personalizedStudentId = own.data[0].id;
     }
-  } catch { /* Anonymous catalog remains public; personalized prices require a signed-in portal. */ }
-  const normalizedServices = (services || []).map((item) => {
-    const rate = pricingRules.find((row) => row.service_id === item.id);
-    return ({
-      ...item,
-      payment_policies: item.payment_policies.filter(
-        (policy: string) => policy !== "installments",
-      ),
-      price_minor: Number(rate?.price_minor ?? item.price_minor),
-      deposit_minor: Number(rate?.deposit_minor ?? item.deposit_minor),
-      location_price_adjustments: {
-        google_meet: 0,
-        in_person: Number(
-          studio.settings?.bookingDefaults?.inPersonUpchargeMinor || 0,
-        ),
-        ...(item.location_price_adjustments || {}),
-        ...(rate?.location_price_adjustments || {}),
-      },
-      personalized: Boolean(rate),
-    }); }).filter((item) => item.payment_policies.length > 0),
+  }
+  const pricingRules = new Map<string, LessonRate>();
+  if (personalizedStudentId) {
+    const at = new Date().toISOString();
+    await Promise.all(
+      (services ?? []).map(async ({ id }) => {
+        const rate = await personalizedRate(
+          db,
+          studioId,
+          personalizedStudentId!,
+          id,
+          at,
+        );
+        if (rate) pricingRules.set(id, rate);
+      }),
+    );
+  }
+  const normalizedServices = (services || [])
+      .map((item) => {
+        const rate = pricingRules.get(item.id);
+        return {
+          ...item,
+          payment_policies: item.payment_policies.filter(
+            (policy: string) => policy !== "installments",
+          ),
+          price_minor: Number(rate?.price_minor ?? item.price_minor),
+          deposit_minor: Number(rate?.deposit_minor ?? item.deposit_minor),
+          location_price_adjustments: {
+            google_meet: 0,
+            in_person: Number(
+              studio.settings?.bookingDefaults?.inPersonUpchargeMinor || 0,
+            ),
+            ...(item.location_price_adjustments || {}),
+            ...(rate?.location_price_adjustments || {}),
+          },
+          personalized: Boolean(rate),
+        };
+      })
+      .filter((item) => item.payment_policies.length > 0),
     branding = { ...(studio.settings?.branding || {}) };
   delete branding.coachProfilePhotoUrl;
   delete branding.coachProfilePhotoStoragePath;
@@ -433,7 +581,7 @@ async function createBooking(request: Request, context: Context) {
       throw studioError || new Error("SERVICE_NOT_FOUND");
     const bookingTimezone = studio.timezone || "America/New_York";
     let authenticatedStudent: any = null,
-      pricingRule: any = null;
+      pricingRule: LessonRate | null = null;
     let authenticatedActor: string | undefined;
     try {
       const userDb = userClient(request),
@@ -472,19 +620,65 @@ async function createBooking(request: Request, context: Context) {
         authenticatedStudent = student.data;
       }
       if (auth.user) {
-        if (!input.continuation) {
-          const { data: visible } = await userDb.from("students").select("id,email,guardian_email,special_pricing_enabled").eq("studio_id", studioId);
-          const normalizedEmail = input.guestEmail.trim().toLowerCase(), normalizedGuardian = input.guardianEmail?.trim().toLowerCase();
-          authenticatedStudent = (visible || []).find((row) => [row.email, row.guardian_email].filter(Boolean).map((value: string) => value.toLowerCase()).some((value: string) => value === normalizedEmail || value === normalizedGuardian)) || null;
+        if (
+          input.studentId &&
+          input.continuation &&
+          input.studentId !== input.continuation.studentId
+        )
+          throw new Error("FORBIDDEN");
+        if (!input.continuation && input.studentId) {
+          authenticatedStudent = await bookingLearner(
+            userDb,
+            studioId,
+            input.studentId,
+          );
+          const studentEmail = authenticatedStudent.email?.toLowerCase();
+          const guardianEmail =
+            authenticatedStudent.guardian_email?.toLowerCase();
+          if (
+            studentEmail &&
+            input.guestEmail !== studentEmail &&
+            input.guestEmail !== guardianEmail
+          )
+            throw new Error(
+              "VALIDATION_FAILED: Use the selected learner’s saved email.",
+            );
+        } else if (!input.continuation) {
+          const { data: visible } = await userDb
+            .from("students")
+            .select("id,email,guardian_email,special_pricing_enabled")
+            .eq("studio_id", studioId)
+            .is("deleted_at", null);
+          const emails = [input.guestEmail, input.guardianEmail]
+            .filter(Boolean)
+            .map((value) => value!.toLowerCase());
+          const matches = (visible ?? []).filter((row) =>
+            [row.email, row.guardian_email].some(
+              (value) => value && emails.includes(value.toLowerCase()),
+            ),
+          );
+          if (matches.length === 1)
+            authenticatedStudent = await bookingLearner(
+              userDb,
+              studioId,
+              matches[0].id,
+            ).catch(() => null);
         }
-        if (authenticatedStudent?.special_pricing_enabled) {
-          const { data: rule } = await userDb.from("student_pricing_rules").select("*").eq("student_id", authenticatedStudent.id).eq("service_id", service.id).eq("active", true).lte("starts_at", new Date().toISOString()).or(`ends_at.is.null,ends_at.gte.${new Date().toISOString()}`).order("updated_at", { ascending: false }).limit(1).maybeSingle();
-          pricingRule = rule;
-        }
+        if (authenticatedStudent?.special_pricing_enabled)
+          pricingRule = await personalizedRate(
+            db,
+            studioId,
+            authenticatedStudent.id,
+            service.id,
+            input.startsAt,
+          );
+      } else if (input.studentId) {
+        throw new Error("FORBIDDEN");
       }
     } catch (error) {
-      if (input.continuation) throw error;
-      // Public bookings remain available at public pricing.
+      if (input.continuation || input.studentId || authenticatedStudent)
+        throw error;
+      // Anonymous booking remains available at public pricing.
     }
     const preferences = studio.settings?.bookingDefaults || {};
     if (preferences.requirePhone && !input.guestPhone)
@@ -581,6 +775,45 @@ async function createBooking(request: Request, context: Context) {
     const occurrenceCount = input.offeringId
       ? proposedCount
       : occurrenceStarts.length;
+    if (
+      authenticatedStudent?.special_pricing_enabled &&
+      occurrenceStarts.length > 1 &&
+      input.paymentPolicy !== "credits"
+    ) {
+      const results = await db.rpc("review_lesson_rate_dates", {
+        p_studio: studioId,
+        p_student: authenticatedStudent.id,
+        p_service: service.id,
+        p_dates: occurrenceStarts,
+      });
+      if (results.error) throw results.error;
+      const quoted = results.data as { rate: LessonRate | null }[];
+      if (quoted.length !== occurrenceStarts.length)
+        throw new Error(
+          "VALIDATION_FAILED: Could not check prices for those dates.",
+        );
+      const equivalent = (rate: LessonRate | null) =>
+        JSON.stringify([
+          Number(rate?.price_minor ?? service.price_minor),
+          Number(
+            rate?.location_price_adjustments?.[input.location] ??
+              service.location_price_adjustments?.[input.location] ??
+              (input.location === "in_person"
+                ? studio.settings?.bookingDefaults?.inPersonUpchargeMinor
+                : 0) ??
+              0,
+          ),
+          service.deposit_type === "fixed"
+            ? Number(rate?.deposit_minor ?? service.deposit_minor)
+            : null,
+        ]);
+      const first = equivalent(quoted[0].rate);
+      if (quoted.some(({ rate }) => equivalent(rate) !== first))
+        throw new Error(
+          "VALIDATION_FAILED: The lesson rate changes during these dates. Choose dates with the same rate or ask your coach to schedule the series.",
+        );
+      pricingRule = quoted[0].rate;
+    }
     const locationUpcharge = Number(
       pricingRule?.location_price_adjustments?.[input.location] ??
         service.location_price_adjustments?.[input.location] ??
@@ -593,11 +826,13 @@ async function createBooking(request: Request, context: Context) {
       Number(pricingRule?.price_minor ?? service.price_minor) +
       locationUpcharge;
     if (
-      input.reviewUnitMinor !== undefined &&
-      input.reviewUnitMinor !== unitPrice
+      (input.reviewUnitMinor !== undefined &&
+        input.reviewUnitMinor !== unitPrice) ||
+      (input.quotedUnitMinor !== undefined &&
+        input.quotedUnitMinor !== unitPrice)
     )
       throw new Error(
-        "VERSION_CONFLICT: The lesson price changed. Review the schedule again.",
+        "VERSION_CONFLICT: The lesson price changed. Review the price again.",
       );
     const firstOccurrenceAt = occurrenceStarts[0];
     const firstOccurrenceEndsAt = new Date(Date.parse(firstOccurrenceAt) +
@@ -1446,8 +1681,16 @@ export default async (request: Request, context: Context) => {
     if (action === "services" && request.method === "GET")
       return json(await publicServices(request), 200, {
         "Cache-Control": "no-store",
+        Vary: "Authorization",
         "Netlify-CDN-Cache-Control":
-          "public, max-age=15, stale-while-revalidate=60",
+          request.headers.has("authorization") ||
+          url.searchParams.has("student")
+            ? "private, no-store"
+            : "public, max-age=15, stale-while-revalidate=60",
+      });
+    if (action === "lesson-price" && request.method === "GET")
+      return json(await quoteBookingLesson(request), 200, {
+        "Cache-Control": "private, no-store",
       });
     if (action === "availability" && request.method === "GET")
       return json({ slots: await availability(url) });

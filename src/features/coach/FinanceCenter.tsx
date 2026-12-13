@@ -1,3 +1,4 @@
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { GiftManagement } from "../gifts/GiftManagement";
 import { useId, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -90,6 +91,12 @@ const kinds: Record<string, string> = {
 const label = (value: string) => kinds[value] || value.replaceAll("_", " ");
 const money = (minor: number, currency: string) =>
   currency === "CREDITS" ? minor + " credits" : formatMoney(minor, currency);
+const displayedMoney = (minor: number, currency: string, date?: string) =>
+  currency === "CREDITS" ? (
+    minor + " credits"
+  ) : (
+    <DisplayMoney minor={minor} currency={currency} date={date} symbol />
+  );
 const asReport = (key: string | null): ReportName | undefined =>
   key && Object.hasOwn(reports, key) ? (key as ReportName) : undefined;
 
@@ -333,7 +340,15 @@ function Overview({ data, isDemo, location }: Props & { location: Location }) {
                                     )}
                                   >
                                     <strong>
-                                      {money(item.amount, item.currency)}
+                                      {displayedMoney(
+                                        item.amount,
+                                        item.currency,
+                                        metricGroups[0].measures.some(
+                                          (entry) => entry.key === metric.key,
+                                        )
+                                          ? location.range.end
+                                          : undefined,
+                                      )}
                                     </strong>
                                     <ArrowRight aria-hidden="true" size={15} />
                                   </Link>
@@ -892,7 +907,13 @@ function ReportPanel({
             {read.data.reportTotals.map((total) => (
               <span key={total.kind + total.currency}>
                 {label(total.kind)}{" "}
-                <strong>{money(total.amount, total.currency)}</strong>
+                <strong>
+                  {displayedMoney(
+                    total.amount,
+                    total.currency,
+                    snapshot ? undefined : range.end,
+                  )}
+                </strong>
               </span>
             ))}
           </div>
@@ -933,7 +954,13 @@ function ReportPanel({
                     </small>
                   </div>
                   <div>
-                    <strong>{money(row.amount, row.currency)}</strong>
+                    <strong>
+                      {displayedMoney(
+                        row.amount,
+                        row.currency,
+                        snapshot ? undefined : (row.date_on ?? undefined),
+                      )}
+                    </strong>
                     <Status
                       tone={row.status === "overdue" ? "warn" : "neutral"}
                     >
@@ -1289,11 +1316,18 @@ export function CoachFinanceSnapshot({ data, isDemo }: Props) {
     { preview: true, severity: "3" },
     isDemo,
   );
-  const summary = (metric: string) =>
-    read.data?.totals
-      .filter((item) => item.metric === metric)
-      .map((item) => money(item.amount, item.currency))
-      .join(" · ");
+  const summary = (metric: string) => {
+    const totals =
+      read.data?.totals.filter((item) => item.metric === metric) ?? [];
+    return totals.length
+      ? totals.map((item, index) => (
+          <span key={item.currency}>
+            {index > 0 && " · "}
+            {displayedMoney(item.amount, item.currency)}
+          </span>
+        ))
+      : "No recorded amount";
+  };
   return (
     <div className="coach-finance-snapshot">
       <Link to="/coach/finance">
@@ -1303,8 +1337,8 @@ export function CoachFinanceSnapshot({ data, isDemo }: Props) {
       {read.data && (
         <>
           <small>
-            {summary("outstanding") || "0"} outstanding ·{" "}
-            {summary("scheduled") || "0"} scheduled
+            {summary("outstanding")} outstanding · {summary("scheduled")}{" "}
+            scheduled
           </small>
           {issues.data && issues.data.count > 0 && (
             <Link to="/coach/finance?view=attention&severity=3">
