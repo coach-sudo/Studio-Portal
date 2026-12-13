@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Status } from "../../components/Primitives";
-import { formatMoney } from "../../domain/finance";
+import { bookingForLesson } from "../../domain/packageForecast";
+import { formatCurrencyAmount } from "../../domain/finance";
 import {
   evaluateLessonReadiness,
   type ReadinessData,
@@ -15,11 +16,13 @@ export function LessonReadinessPanel({
   data,
   now = Date.now(),
   compact = false,
+  inLesson = false,
 }: {
   lesson: Lesson;
   data: ReadinessData;
   now?: number;
   compact?: boolean;
+  inLesson?: boolean;
 }) {
   const readiness = evaluateLessonReadiness(lesson, data, now);
   if (!readiness.active) return null;
@@ -51,7 +54,7 @@ export function LessonReadinessPanel({
         <span>
           {coverageLabels[financial.state]}
           {financial.amountDueMinor > 0
-            ? ` · ${formatMoney(financial.amountDueMinor, data.settings.currency)} due`
+            ? ` · ${formatCurrencyAmount(financial.amountDueMinor, bookingForLesson(lesson, data)?.currency ?? data.settings.currency)}`
             : ""}
         </span>
         {compact ? (
@@ -137,12 +140,14 @@ export function LessonReadinessPanel({
         </ul>
       )}
       <div className="form-actions">
-        <Link
-          className="button-link"
-          to={`/coach/students/${lesson.studentId}/lessons/${lesson.id}`}
-        >
-          Open lesson
-        </Link>
+        {!inLesson && !compact && (
+          <Link
+            className="button-link"
+            to={`/coach/students/${lesson.studentId}/lessons/${lesson.id}`}
+          >
+            Open lesson
+          </Link>
+        )}
         <Link
           className="button-link"
           to={`/coach/students/${lesson.studentId}/payments`}

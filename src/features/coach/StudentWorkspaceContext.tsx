@@ -145,7 +145,7 @@ export function StudentContextLinks({
           </Link>
         </li>
       )}
-      {lesson && (
+      {lesson && pathname !== base + "/lessons/" + lesson.id && (
         <li>
           {pathname.replace(/\/$/, "") === base ? (
             <span className="workspace-context-item">
@@ -167,7 +167,7 @@ export function StudentContextLinks({
       )}
       {!billingPage && credit.length > 0 && (
         <li>
-          <Link to={`${base}/payments`} state={state}>
+          <Link to={`${base}/payments?section=credits`} state={state}>
             {credit.join(", ")}
           </Link>
         </li>

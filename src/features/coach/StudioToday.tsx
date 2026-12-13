@@ -434,7 +434,20 @@ export function TodayView({
               )}
               <div className="today-hero-content">
                 <p className="dashboard-featured-name">
-                  {studentName(data, upNext.studentId)}
+                  {nextContext ? (
+                    <Link
+                      className="today-student-link"
+                      to={
+                        "/coach/students/" +
+                        encodeURIComponent(upNext.studentId)
+                      }
+                      state={{ returnTo: "/coach/today" }}
+                    >
+                      {studentName(data, upNext.studentId)}
+                    </Link>
+                  ) : (
+                    studentName(data, upNext.studentId)
+                  )}
                 </p>
                 <h3 className="dashboard-session-topic">{upNext.topic}</h3>
                 <p className="dashboard-lesson-meta">

@@ -9,6 +9,7 @@ import "./cohesion.css";
 import "./app-system.css";
 import "./styles/tokens.css";
 import "./styles/product.css";
+import "./styles/connected.css";
 
 installWorkspaceHistoryGuard();
 const queryClient = new QueryClient({

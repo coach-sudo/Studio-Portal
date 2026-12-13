@@ -196,6 +196,8 @@ export function StudentWorkspace() {
     location.pathname
       .slice(("/coach/students/" + studentId).length)
       .split("/")[1] || "";
+  const inLesson =
+    section === "lessons" && Boolean(location.pathname.split("/")[5]);
   const training = [
     "lessons",
     "work",
@@ -621,6 +623,65 @@ export function StudentWorkspace() {
     }
   };
 
+  const studentTools = (
+    <>
+      <StudentContextLinks
+        data={data}
+        student={student}
+        isDemo={isDemo}
+        summary={summary.data}
+      />
+      <div className="record-actions">
+        {!inLesson && (
+          <>
+            <Link
+              className="button-link primary"
+              to={scheduleStudentBookingHref(student.id)}
+              id="student-schedule-opener"
+              ref={restoreFocus}
+              state={workspace.returnState("student-schedule-opener")}
+            >
+              <Plus />
+              Schedule lesson
+            </Link>
+            {!narrow && (
+              <button onClick={() => setDialog("note")}>Write note</button>
+            )}
+            <details className="record-add-menu">
+              <summary className="button-link">
+                {narrow ? "Add" : "Assign"}
+              </summary>
+              <div className="stack-actions">
+                {narrow && (
+                  <button onClick={() => setDialog("note")}>Write note</button>
+                )}
+                <button onClick={() => setDialog("material")}>
+                  Add material
+                </button>
+                <button onClick={() => setDialog("assignment")}>
+                  Assign practice
+                </button>
+              </div>
+            </details>
+          </>
+        )}
+        <Link
+          className="button-link"
+          to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
+          id="student-message-opener"
+          ref={restoreFocus}
+          state={workspace.returnState("student-message-opener")}
+        >
+          <MessageSquare />
+          Message
+        </Link>
+        <button onClick={() => setRecordMenuOpen(true)}>
+          <MoreHorizontal />
+          More actions
+        </button>
+      </div>
+    </>
+  );
   return (
     <div className="page student-record-page">
       {search.get("setup") === "1" && sectionData && (
@@ -644,14 +705,30 @@ export function StudentWorkspace() {
           />
         </Suspense>
       )}
-      <header className="student-record-header">
+      <header
+        className={
+          inLesson
+            ? "student-record-header current-lesson"
+            : "student-record-header"
+        }
+      >
         <button
           className="back-button"
-          aria-label={fromHousehold ? "Back to household" : "Back to students"}
+          aria-label={
+            fromHousehold
+              ? "Back to household"
+              : returnTo?.startsWith("/coach/today")
+                ? "Back to Today"
+                : "Back to students"
+          }
           onClick={workspace.back}
         >
           <ArrowLeft />
-          {fromHousehold ? "Household" : "Students"}
+          {fromHousehold
+            ? "Household"
+            : returnTo?.startsWith("/coach/today")
+              ? "Today"
+              : "Students"}
         </button>
         <div className="student-record-identity">
           {student.profilePhotoUrl ? (
@@ -696,57 +773,14 @@ export function StudentWorkspace() {
             {student.status}
           </Status>
         </div>
-        <StudentContextLinks
-          data={data}
-          student={student}
-          isDemo={isDemo}
-          summary={summary.data}
-        />
-        <div className="record-actions">
-          <Link
-            className="button-link primary"
-            to={scheduleStudentBookingHref(student.id)}
-            id="student-schedule-opener"
-            ref={restoreFocus}
-            state={workspace.returnState("student-schedule-opener")}
-          >
-            <Plus />
-            Schedule lesson
-          </Link>
-          {!narrow && (
-            <button onClick={() => setDialog("note")}>Write note</button>
-          )}
-          <details className="record-add-menu">
-            <summary className="button-link">
-              {narrow ? "Add" : "Assign"}
-            </summary>
-            <div className="stack-actions">
-              {narrow && (
-                <button onClick={() => setDialog("note")}>Write note</button>
-              )}
-              <button onClick={() => setDialog("material")}>
-                Add material
-              </button>
-              <button onClick={() => setDialog("assignment")}>
-                Assign practice
-              </button>
-            </div>
+        {inLesson && narrow ? (
+          <details className="lesson-student-tools">
+            <summary>Student details & actions</summary>
+            {studentTools}
           </details>
-          <Link
-            className="button-link"
-            to={`/coach/inbox?student=${encodeURIComponent(student.id)}`}
-            id="student-message-opener"
-            ref={restoreFocus}
-            state={workspace.returnState("student-message-opener")}
-          >
-            <MessageSquare />
-            Message
-          </Link>
-          <button onClick={() => setRecordMenuOpen(true)}>
-            <MoreHorizontal />
-            More actions
-          </button>
-        </div>
+        ) : (
+          studentTools
+        )}
       </header>
       {notice && (
         <p className="portal-notice" role="status">

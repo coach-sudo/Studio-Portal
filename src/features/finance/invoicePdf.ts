@@ -1,3 +1,4 @@
+import { invoiceName } from "../../domain/invoices";
 import {
   PDFDocument,
   PDFString,
@@ -140,7 +141,11 @@ export async function createInvoicePdf(
   text(`Issued: ${invoice.issue_date}`, 378, y, 10, muted);
   y -= 18;
   text(`Due: ${invoice.due_date}`, 378, y, 10, muted);
-  block(invoice.recipient.name, 48, 290, 13);
+  block(invoiceName(invoice), 48, 290, 13);
+  if (invoice.billingDetails?.address)
+    block(invoice.billingDetails.address, 48, 290, 10, muted);
+  if (invoiceName(invoice) !== invoice.recipient.name)
+    block("Payer: " + invoice.recipient.name, 48, 290, 10, muted);
   if (invoice.recipient.email)
     block(invoice.recipient.email, 48, 290, 10, muted);
   if (invoice.recipient.studentName)

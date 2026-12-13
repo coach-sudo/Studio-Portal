@@ -50,7 +50,19 @@ export function PublishedFeedback({
     )
     .slice(0, featured ? 1 : 3);
   return (
-    <Section title="Published feedback">
+    <Section
+      title="Published feedback"
+      aside={
+        featured && (
+          <Link
+            className="text-link"
+            to={portalContextLink("/portal/work?view=notes", studentId)}
+          >
+            All feedback
+          </Link>
+        )
+      }
+    >
       <div className="table-list">
         {notes.map((note) => (
           <article
@@ -130,7 +142,19 @@ export function AssignedWorkSummary({
   );
   const resources = query.data?.pages[0]?.items.slice(0, 3) || [];
   return (
-    <Section title="Assigned resources">
+    <Section
+      title="Assigned resources"
+      aside={
+        featured && (
+          <Link
+            className="text-link"
+            to={portalContextLink("/portal/materials", studentId)}
+          >
+            Materials
+          </Link>
+        )
+      }
+    >
       <div className="table-list">
         {resources.map((item) => {
           const Icon =

@@ -153,12 +153,13 @@ function LiveOverview({
           <div className="stack-actions">
             {summary.questions > 0 && (
               <Link to={`${base}/work?help=1`}>
-                {summary.questions} practice question(s)
+                {summary.questions} practice question
+                {summary.questions === 1 ? "" : "s"}
               </Link>
             )}
             {summary.approvals > 0 && (
               <Link to={`${base}/actor-page`}>
-                {summary.approvals} approval(s)
+                {summary.approvals} approval{summary.approvals === 1 ? "" : "s"}
               </Link>
             )}
             {(summary.finance.reviewRequired ||
@@ -167,11 +168,20 @@ function LiveOverview({
               summary.finance.expiringPackages > 0 ||
               summary.finance.unpaidInvoices > 0 ||
               summary.finance.balances.some((item) => item.dueMinor > 0)) && (
-              <Link to={`${base}/payments`}>
+              <Link
+                to={
+                  base +
+                  "/payments" +
+                  (summary.finance.unpaidInvoices &&
+                  !summary.finance.reviewRequired
+                    ? "?section=invoices"
+                    : "")
+                }
+              >
                 {summary.finance.reviewRequired
                   ? "Financial review required"
                   : summary.finance.unpaidInvoices
-                    ? `${summary.finance.unpaidInvoices} unpaid invoice(s)`
+                    ? `${summary.finance.unpaidInvoices} unpaid invoice${summary.finance.unpaidInvoices === 1 ? "" : "s"}`
                     : summary.finance.pendingPayments
                       ? "Payment processing needs review"
                       : summary.finance.balances.some(

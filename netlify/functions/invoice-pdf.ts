@@ -62,12 +62,16 @@ export default async (request: Request) => {
         .png()
         .toBuffer();
     }
+    const details = await db.rpc("invoice_billing_details", {
+      p_invoice: invoice.data.id,
+    });
+    if (details.error) throw details.error;
     const bytes = await createInvoicePdf(
-      invoice.data as Invoice,
+      { ...invoice.data, billingDetails: details.data ?? undefined } as Invoice,
       font,
       logo,
       fontkit,
-      `${portalOrigin()}/portal/payments?invoice=${encodeURIComponent(invoice.data.id)}`,
+      `${portalOrigin()}/portal/payments?invoice=${encodeURIComponent(invoice.data.id)}&student=${encodeURIComponent(invoice.data.student_id)}`,
     );
     return new Response(new Uint8Array(bytes), {
       headers: {

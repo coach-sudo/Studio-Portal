@@ -1,4 +1,5 @@
-import { formatMoney } from "../../domain/finance";
+import { invoiceName } from "../../domain/invoices";
+import { formatCurrencyAmount, formatMoney } from "../../domain/finance";
 import { invoiceDue, type Invoice } from "../../domain/invoices";
 export function InvoiceDocument({
   invoice,
@@ -43,7 +44,13 @@ export function InvoiceDocument({
       <div className="invoice-meta">
         <div>
           <span className="invoice-eyebrow">BILL TO</span>
-          <strong>{invoice.recipient.name}</strong>
+          <strong>{invoiceName(invoice)}</strong>
+          {invoice.billingDetails?.address && (
+            <small>{invoice.billingDetails.address}</small>
+          )}
+          {invoiceName(invoice) !== invoice.recipient.name && (
+            <small>Payer: {invoice.recipient.name}</small>
+          )}
           {invoice.recipient.email && <small>{invoice.recipient.email}</small>}
           {invoice.recipient.studentName && (
             <small>For student: {invoice.recipient.studentName}</small>
@@ -60,7 +67,13 @@ export function InvoiceDocument({
           </div>
         </dl>
       </div>
-      <div className="form-actions">
+      <div className="form-actions invoice-due-now">
+        {onPay && invoiceDue(invoice) > 0 && (
+          <strong>
+            Amount due ·{" "}
+            {formatCurrencyAmount(invoiceDue(invoice), invoice.currency)}
+          </strong>
+        )}
         <button
           type="button"
           className="primary"

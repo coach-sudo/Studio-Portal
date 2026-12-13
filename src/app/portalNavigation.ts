@@ -58,3 +58,33 @@ export function portalNavigation(
       return true;
     });
 }
+
+// Carry only a permitted destination. Invoice, lesson, draft and checkout IDs
+// belong to the previous learner and must never follow the switch.
+export function learnerDestination(
+  pathname: string,
+  learner: {
+    id: string;
+    canViewSchedule?: boolean;
+    canViewWork?: boolean;
+    canViewFinance?: boolean;
+  },
+) {
+  const section = pathname.split("/")[2];
+  const target =
+    section === "lessons" ? "bookings" : section === "notes" ? "work" : section;
+  const allowed =
+    target === "payments"
+      ? learner.canViewFinance
+      : target === "bookings"
+        ? learner.canViewSchedule
+        : target === "work" || target === "materials"
+          ? learner.canViewWork
+          : target === "settings" || target === "inbox";
+  return (
+    "/portal" +
+    (allowed ? "/" + target : "") +
+    "?student=" +
+    encodeURIComponent(learner.id)
+  );
+}

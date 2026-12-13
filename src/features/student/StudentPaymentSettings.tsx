@@ -1,3 +1,4 @@
+import { PayerDetails } from "./PayerDetails";
 import { useQuery } from "@tanstack/react-query";
 import { CreditCard } from "lucide-react";
 import { useState } from "react";
@@ -131,10 +132,9 @@ export function StudentPaymentSettings({
                   Edit your contact details
                 </Link>
               )}
-              <small>
-                For a billing address or invoice recipient change, contact the
-                studio.
-              </small>
+              <Link to={portalContextLink("/portal/inbox", studentId)}>
+                Message the studio about invoice delivery
+              </Link>
             </div>
           </div>
           {checking ? (
@@ -146,6 +146,14 @@ export function StudentPaymentSettings({
                   ? `You are authorized to pay for ${studentName}.`
                   : "You are responsible for your own lesson payments."}
               </p>
+              {enabled && identity && (
+                <PayerDetails
+                  key={identity + ":" + studentId}
+                  identity={identity}
+                  studentId={studentId}
+                  studentName={studentName}
+                />
+              )}
               <div className="data-summary">
                 <CreditCard aria-hidden="true" />
                 <div>

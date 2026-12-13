@@ -19,7 +19,10 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { portalNavigation } from "../../app/portalNavigation";
+import {
+  learnerDestination,
+  portalNavigation,
+} from "../../app/portalNavigation";
 import { RecordRoute, RecordUnavailable } from "../../components/RecordRoute";
 import { WorkspaceSearch } from "../../components/WorkspaceSearch";
 import { WorkspaceToolbar } from "../../components/WorkspaceToolbar";
@@ -475,16 +478,20 @@ function PortalWorkspace({
             role === "guardian" &&
             !portalHome &&
             (contexts.length > 1 ? (
-              <label>
+              <label htmlFor="portal-student-picker">
                 Student
                 <select
+                  id="portal-student-picker"
                   value={studentId}
-                  onChange={(event) =>
-                    navigatePortal(
-                      "/portal?student=" +
-                        encodeURIComponent(event.target.value),
-                    )
-                  }
+                  onChange={(event) => {
+                    const learner = contexts.find(
+                      (item) => item.id === event.currentTarget.value,
+                    );
+                    if (learner)
+                      navigatePortal(
+                        learnerDestination(location.pathname, learner),
+                      );
+                  }}
                 >
                   {contexts.map((learner) => (
                     <option key={learner.id} value={learner.id}>
@@ -710,7 +717,7 @@ function PortalWorkspace({
             : `student:${person?.id || data.displayName}`
         }
       />
-      <nav className="mobile-nav student-mobile">
+      <nav className="mobile-nav student-mobile" aria-label="Quick navigation">
         {tabs.slice(0, 4).map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={portalPath(to)} end={!to}>
             <Icon />
@@ -719,6 +726,15 @@ function PortalWorkspace({
         ))}
         {tabs.length > 4 && (
           <button
+            aria-haspopup="dialog"
+            aria-expanded={mobileMenuOpen}
+            className={
+              tabs
+                .slice(4)
+                .some(({ to }) => location.pathname === "/portal/" + to)
+                ? "active"
+                : undefined
+            }
             type="button"
             onClick={(event) => {
               event.currentTarget.focus();
@@ -754,7 +770,7 @@ function PortalWorkspace({
             >
               Search
             </button>
-            {tabs.map(({ to, label, icon: Icon }) => (
+            {tabs.slice(4).map(({ to, label, icon: Icon }) => (
               <button
                 type="button"
                 key={to}

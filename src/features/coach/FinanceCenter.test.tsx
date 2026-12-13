@@ -93,7 +93,7 @@ describe("Finance Command Center", () => {
     expect(
       screen.getByRole("heading", { name: "Collections trend" }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "$65.00" }));
+    fireEvent.click(screen.getByRole("link", { name: /USD\s+65\.00/ }));
     expect(
       screen.getByRole("dialog", { name: "Gross collections" }),
     ).toBeInTheDocument();
