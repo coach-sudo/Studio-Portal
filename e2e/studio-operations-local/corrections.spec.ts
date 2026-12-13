@@ -114,6 +114,7 @@ for (const width of [320, 390, 768, 1440])
         });
       }
       if (label === "today") {
+        await page.getByText("All studio queues", { exact: true }).click();
         const row = page.locator(".note-followup-row").first();
         await expect(row).toBeVisible();
         if (width <= 600)
@@ -128,11 +129,16 @@ for (const width of [320, 390, 768, 1440])
           name: "Settings section",
         });
         await expect(selector).toBeVisible();
-        await selector.selectOption("pricing");
+        await selector.selectOption("booking");
+        await page
+          .getByRole("button", { name: "Pricing and Billing", exact: true })
+          .click();
         await expect(page).toHaveURL(/panel=pricing/);
         await expect(
           page.getByRole("heading", { name: "Rates & reminders" }),
         ).toBeVisible();
+        await page.goBack();
+        await expect(selector).toHaveValue("booking");
         await page.goBack();
         await expect(selector).toHaveValue("profile");
       }

@@ -20,6 +20,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import {
+  canOpenReferrals,
   learnerDestination,
   portalNavigation,
 } from "../../app/portalNavigation";
@@ -306,7 +307,7 @@ function PortalWorkspace({
     return () => window.removeEventListener("keydown", handler);
   }, []);
   const navigatePortal = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenu, setMoreMenu] = useState<"desktop" | "mobile">();
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   useEffect(() => {
     if (data?.settings.studioName)
@@ -376,12 +377,21 @@ function PortalWorkspace({
     access?.canManageProfile ?? linkedAccess?.canManageProfile ?? isDemo;
   const guardianManageLessons =
     access?.canManageLessons ?? linkedAccess?.canManageLessons ?? isDemo;
-  const tabs = portalNavigation(role, Boolean(person?.isMinor), {
+  const permissions = {
     canViewFinance: guardianFinance,
     canViewSchedule: guardianSchedule,
     canViewWork: guardianWork,
     canManageProfile: guardianProfile,
-  });
+  };
+  const tabs = portalNavigation(role, Boolean(person?.isMinor), permissions);
+  const sidebarTabs = tabs.filter(({ to }) =>
+    ["", "work", "materials", "bookings", "inbox", "payments"].includes(to),
+  );
+  const quickTabs = tabs.slice(0, 4);
+  const sidebarMore = tabs.filter((tab) => !sidebarTabs.includes(tab));
+  const quickMore = tabs.slice(4);
+  const isCurrent = ({ to }: { to: string }) =>
+    location.pathname === "/portal/" + to;
   const studentDisplayName =
     person?.preferredName || person?.fullName || "Student";
   const initials =
@@ -422,28 +432,20 @@ function PortalWorkspace({
           </button>
         </div>
         <nav aria-label="Portal navigation">
-          {tabs
-            .filter((t) =>
-              [
-                "",
-                "work",
-                "materials",
-                "bookings",
-                "inbox",
-                "payments",
-              ].includes(t.to),
-            )
-            .map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={portalPath(to)} end={!to}>
-                <Icon />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+          {sidebarTabs.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={portalPath(to)} end={!to}>
+              <Icon />
+              <span>{label}</span>
+            </NavLink>
+          ))}
           <button
             type="button"
+            aria-haspopup="dialog"
+            aria-expanded={moreMenu === "desktop"}
+            className={sidebarMore.some(isCurrent) ? "active" : undefined}
             onClick={(event) => {
               event.currentTarget.focus();
-              setMobileMenuOpen(true);
+              setMoreMenu("desktop");
             }}
           >
             <Menu aria-hidden="true" />
@@ -640,11 +642,15 @@ function PortalWorkspace({
             <Route
               path="referrals"
               element={
-                <StudentReferrals
-                  students={data.students}
-                  settings={data.settings}
-                  isDemo={isDemo}
-                />
+                canOpenReferrals(role, permissions) ? (
+                  <StudentReferrals
+                    students={data.students}
+                    settings={data.settings}
+                    isDemo={isDemo}
+                  />
+                ) : (
+                  <RecordUnavailable fallback={portalPath("")} />
+                )
               }
             />
             <Route
@@ -727,33 +733,25 @@ function PortalWorkspace({
         }
       />
       <nav className="mobile-nav student-mobile" aria-label="Quick navigation">
-        {tabs.slice(0, 4).map(({ to, label, icon: Icon }) => (
+        {quickTabs.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={portalPath(to)} end={!to}>
             <Icon />
             <span>{label}</span>
           </NavLink>
         ))}
-        {tabs.length > 4 && (
-          <button
-            aria-haspopup="dialog"
-            aria-expanded={mobileMenuOpen}
-            className={
-              tabs
-                .slice(4)
-                .some(({ to }) => location.pathname === "/portal/" + to)
-                ? "active"
-                : undefined
-            }
-            type="button"
-            onClick={(event) => {
-              event.currentTarget.focus();
-              setMobileMenuOpen(true);
-            }}
-          >
-            <Menu />
-            <span>More</span>
-          </button>
-        )}
+        <button
+          aria-haspopup="dialog"
+          aria-expanded={moreMenu === "mobile"}
+          className={quickMore.some(isCurrent) ? "active" : undefined}
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setMoreMenu("mobile");
+          }}
+        >
+          <Menu />
+          <span>More</span>
+        </button>
       </nav>
       {searchOpen && (
         <WorkspaceSearch
@@ -764,35 +762,37 @@ function PortalWorkspace({
           onClose={() => setSearchOpen(false)}
         />
       )}
-      {mobileMenuOpen && (
+      {moreMenu && (
         <Dialog
           title="Student portal menu"
           className="navigation-sheet"
-          onClose={() => setMobileMenuOpen(false)}
+          onClose={() => setMoreMenu(undefined)}
         >
           <nav className="workspace-more-group" aria-label="More destinations">
             <button
               onClick={() => {
-                setMobileMenuOpen(false);
+                setMoreMenu(undefined);
                 setSearchOpen(true);
               }}
             >
               Search
             </button>
-            {tabs.slice(4).map(({ to, label, icon: Icon }) => (
-              <button
-                type="button"
-                key={to}
-                onClick={() => {
-                  navigatePortal(portalPath(to));
-                  setMobileMenuOpen(false);
-                }}
-              >
-                <Icon aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
-            <SessionAction isDemo={isDemo} />
+            {(moreMenu === "desktop" ? sidebarMore : quickMore).map(
+              ({ to, label, icon: Icon }) => (
+                <button
+                  type="button"
+                  key={to}
+                  onClick={() => {
+                    navigatePortal(portalPath(to));
+                    setMoreMenu(undefined);
+                  }}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ),
+            )}
+            {moreMenu === "mobile" && <SessionAction isDemo={isDemo} />}
           </nav>
         </Dialog>
       )}

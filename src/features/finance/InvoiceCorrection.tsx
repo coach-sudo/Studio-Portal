@@ -225,6 +225,23 @@ export function InvoiceCorrection({
         onSubmit={(e) => {
           e.preventDefault();
           if (unchanged) return;
+          if (!due || due < invoice.issue_date) {
+            setError("Choose a due date on or after the issue date.");
+            return;
+          }
+          if (
+            changed &&
+            items.some(
+              (item) =>
+                !item.startsOn || !item.endsOn || item.endsOn < item.startsOn,
+            )
+          ) {
+            setError(
+              "Check the service dates. The end must be on or after the start.",
+            );
+            return;
+          }
+          setError("");
           if (review) void save();
           else setReview(true);
         }}

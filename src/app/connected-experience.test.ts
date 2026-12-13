@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { learnerDestination } from "./portalNavigation";
+import {
+  learnerDestination,
+  portalNavigation,
+  canOpenReferrals,
+} from "./portalNavigation";
 import { invoiceCorrection, type Invoice } from "../domain/invoices";
 
 describe("Connected learner workspaces", () => {
@@ -40,6 +44,22 @@ describe("Connected learner workspaces", () => {
           canViewFinance: true,
         }),
       ).toBe("/portal?student=new");
+  });
+  it("keeps referrals out of payer navigation and direct access", () => {
+    const payer = {
+      canViewFinance: true,
+      canViewWork: false,
+      canViewSchedule: false,
+      canManageProfile: false,
+    };
+    expect(canOpenReferrals("guardian", payer)).toBe(false);
+    expect(
+      portalNavigation("guardian", true, payer).map(({ to }) => to),
+    ).toEqual(["", "inbox", "payments", "settings"]);
+    expect(canOpenReferrals("student", payer)).toBe(true);
+    expect(canOpenReferrals("guardian", { ...payer, canViewWork: true })).toBe(
+      true,
+    );
   });
   it("limits authorized invoice corrections to the uncommitted portion", () => {
     const service = { kind: "service", lessonIds: [] };

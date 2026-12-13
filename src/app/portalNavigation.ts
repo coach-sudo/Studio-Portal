@@ -1,3 +1,4 @@
+import { canUseLearnerReferrals } from "../domain/referralAccess";
 import {
   BookOpen,
   CalendarDays,
@@ -23,15 +24,24 @@ const studentNavigation: NavigationItem[] = [
   { to: "settings", label: "Settings", icon: Settings },
 ];
 
+type PortalPermissions = {
+  canViewSchedule?: boolean;
+  canViewWork?: boolean;
+  canViewFinance?: boolean;
+  canManageProfile?: boolean;
+};
+
+export function canOpenReferrals(
+  role: "student" | "guardian",
+  permissions?: PortalPermissions,
+) {
+  return role === "student" || canUseLearnerReferrals(permissions ?? {});
+}
+
 export function portalNavigation(
   role: "student" | "guardian",
   isMinor: boolean,
-  permissions?: {
-    canViewSchedule?: boolean;
-    canViewWork?: boolean;
-    canViewFinance?: boolean;
-    canManageProfile?: boolean;
-  },
+  permissions?: PortalPermissions,
 ) {
   return studentNavigation
     .map((item) =>
@@ -45,6 +55,7 @@ export function portalNavigation(
         : item,
     )
     .filter((item) => {
+      if (item.to === "referrals") return canOpenReferrals(role, permissions);
       if (item.to === "payments")
         return role === "guardian"
           ? permissions?.canViewFinance !== false
