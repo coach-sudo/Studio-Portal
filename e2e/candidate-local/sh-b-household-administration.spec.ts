@@ -451,6 +451,13 @@ test("independent student retains a personal workspace", async ({
     fullPage: true,
     animations: "disabled",
   });
+  await page.goto("/portal/settings#preferences-notifications");
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/portal/settings\\?student=${ids.student}#preferences-notifications$`,
+    ),
+  );
+  await expect(page.locator("#preferences-notifications")).toBeVisible();
 });
 
 test("guardian switches learners and cached navigation rechecks revoked access", async ({

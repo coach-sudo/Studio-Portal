@@ -97,7 +97,8 @@ export function StudentPortal({
 }) {
   const location = useLocation();
   const store = useStudioStore(),
-    [params, setParams] = useSearchParams(),
+    [params] = useSearchParams(),
+    navigate = useNavigate(),
     previous = useRef<string | undefined>(undefined),
     validated = useRef<string | undefined>(undefined),
     [contextPage, setContextPage] = useState(1);
@@ -158,17 +159,21 @@ export function StudentPortal({
     if (selected && permitted && !authorized.isFetching) {
       validated.current = validationKey;
       previous.current = selected;
-      if (!requested)
-        setParams(
-          (p) => {
-            const next = new URLSearchParams(p);
-            next.set("student", selected);
-            if (role === "guardian" && contexts.length > 1)
-              next.set("household", "all");
-            return next;
+      if (!requested) {
+        const next = new URLSearchParams(params);
+        next.set("student", selected);
+        if (role === "guardian" && contexts.length > 1)
+          next.set("household", "all");
+        // Resolving the initial learner must preserve the requested tab and return path.
+        navigate(
+          {
+            pathname: location.pathname,
+            search: next.toString(),
+            hash: location.hash,
           },
-          { replace: true },
+          { replace: true, state: location.state },
         );
+      }
     } else if (requested && authorized.isSuccess && !authorized.isFetching) {
       previous.current = undefined;
       validated.current = undefined;
@@ -179,7 +184,11 @@ export function StudentPortal({
     requested,
     role,
     contexts.length,
-    setParams,
+    params,
+    navigate,
+    location.pathname,
+    location.hash,
+    location.state,
     authorized.isFetching,
     authorized.isSuccess,
     validationKey,

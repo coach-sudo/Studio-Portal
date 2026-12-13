@@ -25,7 +25,8 @@ export function PreferredCurrencySetting() {
           aria-describedby={field + "-description"}
           onChange={async (event) => {
             const next = event.target.value;
-            if (next !== "" && !isDisplayCurrency(next)) return;
+            if (next !== "" && next !== "original" && !isDisplayCurrency(next))
+              return;
             setStatus("");
             setBusy(true);
             try {
@@ -43,6 +44,7 @@ export function PreferredCurrencySetting() {
           }}
         >
           <option value="">Studio default{studio ? " · " + studio : ""}</option>
+          <option value="original">Original amounts only</option>
           {displayCurrencies.map((code) => (
             <option key={code} value={code}>
               {currencyNames.of(code)} ({code})
@@ -51,8 +53,9 @@ export function PreferredCurrencySetting() {
         </select>
       </label>
       <small id={field + "-description"}>
-        Estimates use this currency. Payments use the currency shown at
-        checkout.
+        {account.preferred === "original"
+          ? "Currency estimates are off."
+          : "Estimates only. Checkout shows the actual charge."}
       </small>
       {status && <small role="status">{status}</small>}
     </div>

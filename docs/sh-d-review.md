@@ -6,7 +6,7 @@ Use only synthetic staging accounts. Do not send email or complete a provider pa
 2. **Follow a family.** Open Named Household. Use a learner’s Lessons, Billing and Account shortcuts, then return. Compare the payer and access settings for the other learner without changing either.
 3. **Correct an invoice.** In Taylor Chen’s Billing open E2E-SHD-101. Edit the service amount or due date, review and save a synthetic correction. Verify the same number, old amount in Correction history, and no automatic email. Check that linked or settled items are protected.
 4. **Review as a student.** Find the schedule and feedback from Home. Check Payments, the amount due and original currency. Use Settings → Payment settings to review future billing details. Verify an older invoice keeps its original details.
-5. **Switch learners.** From guardian Payments switch between Riley and Jordan. Check each learner’s invoices and household breakdown. Switch from a lesson to the other learner’s schedule. Personal display preferences stay with the account.
+5. **Switch learners.** From guardian Payments switch between Riley and Jordan. Check each learner’s invoices and household breakdown. Switch from a lesson to the other learner’s schedule. In Settings → Preferences, select **Original amounts only** to disable estimates. Choose a currency to restore them. Personal display preferences stay with the account.
 6. **Review as a payer.** Open Avery’s invoice from Family Hub. Confirm the payment currency and check billing details. Scheduling and training should remain absent. Try a phone and keyboard, including closing a dialog and returning to the starting record.
 
 ## Cross-release checks

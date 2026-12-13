@@ -18,7 +18,10 @@ export function AccountDisplayCurrency({ children }: { children: ReactNode }) {
         user
           ? {
               id: user.id,
-              preferred: isDisplayCurrency(preferred) ? preferred : undefined,
+              preferred:
+                preferred === "original" || isDisplayCurrency(preferred)
+                  ? preferred
+                  : undefined,
             }
           : undefined,
       );
