@@ -131,81 +131,83 @@ export function FamilyHub({
           : "family-dashboard"
       }
     >
-      <Section
-        title="Upcoming lessons"
-        aside={
-          scheduleOnly && learners[0]?.canViewSchedule ? (
-            <Link
-              className="text-link"
-              to={portalContextLink("/portal/bookings", learners[0].id)}
-            >
-              Open schedule
-            </Link>
-          ) : undefined
-        }
-      >
-        <ol className="dashboard-timeline">
-          {schedule.slice(0, 8).map(({ lesson, learner, timezone }) => (
-            <li
-              className="dashboard-family-row"
-              key={learner.id + ":" + lesson.id}
-            >
-              <div className="family-lesson-date">
-                <time dateTime={lesson.startsAt}>
-                  {formatStudioDate(lesson.startsAt, timezone, {
-                    month: "short",
-                    day: "numeric",
-                    year: undefined,
-                  })}
-                </time>
-              </div>
-              <div className="family-lesson-context">
-                <strong>
-                  <LearnerInitials
-                    name={learner.preferredName || learner.fullName}
-                  />
-                  {learner.preferredName || learner.fullName}
-                </strong>
-                <span>{lesson.topic}</span>
-                <span>
-                  {formatStudioTime(lesson.startsAt, timezone)} ·{" "}
-                  {lesson.locationLabel}
-                </span>
-              </div>
+      {learners.some((learner) => learner.canViewSchedule) && (
+        <Section
+          title="Upcoming lessons"
+          aside={
+            scheduleOnly && learners[0]?.canViewSchedule ? (
               <Link
-                className="button-link"
-                to={portalContextLink(
-                  `/portal/lessons/${lesson.id}`,
-                  learner.id,
-                )}
+                className="text-link"
+                to={portalContextLink("/portal/bookings", learners[0].id)}
               >
-                View lesson
+                Open schedule
               </Link>
-            </li>
-          ))}
-        </ol>
-        {pending && <p role="status">Loading authorized lessons and work…</p>}
-        {!schedule.length && !pending && !errors.length && (
-          <p className="family-empty">No upcoming lessons.</p>
-        )}
-        {!scheduleOnly &&
-          learners.some((learner) => learner.canViewSchedule) && (
-            <details className="family-schedule-links">
-              <summary>Manage schedules</summary>
-              {learners
-                .filter((learner) => learner.canViewSchedule)
-                .map((learner) => (
-                  <Link
-                    key={learner.id}
-                    to={portalContextLink("/portal/bookings", learner.id)}
-                  >
+            ) : undefined
+          }
+        >
+          <ol className="dashboard-timeline">
+            {schedule.slice(0, 8).map(({ lesson, learner, timezone }) => (
+              <li
+                className="dashboard-family-row"
+                key={learner.id + ":" + lesson.id}
+              >
+                <div className="family-lesson-date">
+                  <time dateTime={lesson.startsAt}>
+                    {formatStudioDate(lesson.startsAt, timezone, {
+                      month: "short",
+                      day: "numeric",
+                      year: undefined,
+                    })}
+                  </time>
+                </div>
+                <div className="family-lesson-context">
+                  <strong>
+                    <LearnerInitials
+                      name={learner.preferredName || learner.fullName}
+                    />
                     {learner.preferredName || learner.fullName}
-                  </Link>
-                ))}
-            </details>
+                  </strong>
+                  <span>{lesson.topic}</span>
+                  <span>
+                    {formatStudioTime(lesson.startsAt, timezone)} ·{" "}
+                    {lesson.locationLabel}
+                  </span>
+                </div>
+                <Link
+                  className="button-link"
+                  to={portalContextLink(
+                    `/portal/lessons/${lesson.id}`,
+                    learner.id,
+                  )}
+                >
+                  View lesson
+                </Link>
+              </li>
+            ))}
+          </ol>
+          {pending && <p role="status">Loading authorized lessons and work…</p>}
+          {!schedule.length && !pending && !errors.length && (
+            <p className="family-empty">No upcoming lessons.</p>
           )}
-      </Section>
-      {!scheduleOnly && (
+          {!scheduleOnly &&
+            learners.some((learner) => learner.canViewSchedule) && (
+              <details className="family-schedule-links">
+                <summary>Manage schedules</summary>
+                {learners
+                  .filter((learner) => learner.canViewSchedule)
+                  .map((learner) => (
+                    <Link
+                      key={learner.id}
+                      to={portalContextLink("/portal/bookings", learner.id)}
+                    >
+                      {learner.preferredName || learner.fullName}
+                    </Link>
+                  ))}
+              </details>
+            )}
+        </Section>
+      )}
+      {!scheduleOnly && learners.some((learner) => learner.canViewWork) && (
         <Section title="Student responsibilities">
           <ul className="dashboard-attention">
             {work.slice(0, 6).map(({ assignment, learner, timezone }) => (
@@ -237,19 +239,19 @@ export function FamilyHub({
           {!work.length && !pending && !errors.length && (
             <p className="family-empty">No active assignments.</p>
           )}
-          {errors.map(({ learner, retry }) => (
-            <div className="portal-notice" key={learner.id}>
-              <p>
-                {learner.preferredName || learner.fullName}’s dashboard could
-                not be loaded.
-              </p>
-              <button type="button" onClick={() => void retry()}>
-                Retry
-              </button>
-            </div>
-          ))}
         </Section>
       )}
+      {errors.map(({ learner, retry }) => (
+        <div className="portal-notice" key={learner.id}>
+          <p>
+            {learner.preferredName || learner.fullName}’s dashboard could not be
+            loaded.
+          </p>
+          <button type="button" onClick={() => void retry()}>
+            Retry
+          </button>
+        </div>
+      ))}
       {!scheduleOnly && (
         <div className="family-action-rail">
           {learners.some(

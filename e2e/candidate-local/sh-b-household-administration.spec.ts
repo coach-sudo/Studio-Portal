@@ -311,7 +311,8 @@ test("reviewed household creation, membership moves, and learner access", async 
   ).toBeVisible();
 
   await page.goto(`/coach/students/${ids.student}/payments`);
-  await expect(page.getByText("Outstanding", { exact: true })).toBeVisible();
+  await expect(page.getByText("Amount due", { exact: true })).toBeVisible();
+  await expect(page.locator(".coach-billing-due")).toContainText("USD 100.00");
   await page.screenshot({
     path: info.outputPath("coach-billing.png"),
     animations: "disabled",
@@ -417,9 +418,15 @@ test("long account and billing content fits with actions still available", async
     page.getByRole("button", { name: "Send invoice" }),
   ).toBeVisible();
   await page.addStyleTag({ content: "html { font-size: 125%; }" });
+  await page
+    .getByText("Billing settings and forecasts", { exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Financial setup" }),
+  ).toBeVisible();
   await expectContained(
     page,
-    ".student-billing-workspace .section, .billing-contact-details, .student-billing-workspace > details",
+    ".student-billing-workspace .financial-setup .billing-amounts > strong, .student-billing-workspace .section, .billing-contact-details, .student-billing-workspace > details",
   );
   await page.screenshot({
     path: info.outputPath("coach-billing-enlarged.png"),
@@ -444,6 +451,13 @@ test("independent student retains a personal workspace", async ({
     fullPage: true,
     animations: "disabled",
   });
+  await page.goto("/portal/settings#preferences-notifications");
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/portal/settings\\?student=${ids.student}#preferences-notifications$`,
+    ),
+  );
+  await expect(page.locator("#preferences-notifications")).toBeVisible();
 });
 
 test("guardian switches learners and cached navigation rechecks revoked access", async ({

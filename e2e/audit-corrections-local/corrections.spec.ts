@@ -115,6 +115,7 @@ for (const width of [320, 390, 768, 1440])
       return route.fallback();
     });
     await page.goto(`/coach/students/${ids.student}/lessons/${ids.lesson}`);
+    await page.locator(".lesson-admin-disclosure > summary").click();
     const opener = page.getByRole("button", {
       name: "Correct lesson date/time",
       exact: true,

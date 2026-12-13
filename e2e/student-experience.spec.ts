@@ -20,7 +20,10 @@ test("@journey Journey 02: home and schedule present deterministic lesson delive
   ).toBeVisible();
   const messageCoach = page.getByRole("link", { name: "Message coach" });
   await expect(messageCoach).toBeVisible();
-  await expect(messageCoach).toHaveAttribute("href", "/portal/inbox");
+  await expect(messageCoach).toHaveAttribute(
+    "href",
+    `/portal/inbox?student=${runtime.ids?.student}`,
+  );
   await expect(
     page.getByRole("link", { name: "Join Google Meet" }),
   ).toBeVisible();

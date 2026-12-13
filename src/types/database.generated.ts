@@ -5843,6 +5843,10 @@ export type Database = {
         Args: { p_browser: string; p_state: string }
         Returns: Json
       }
+      correct_issued_invoice: {
+        Args: { p_change: Json; p_invoice: string; p_version: number }
+        Returns: Json
+      }
       correct_lesson_datetime: {
         Args: { p_key: string; p_value: Json }
         Returns: Json
@@ -6039,6 +6043,7 @@ export type Database = {
         Returns: Json
       }
       household_access_states: { Args: { p_student: string }; Returns: Json }
+      invoice_billing_details: { Args: { p_invoice: string }; Returns: Json }
       is_studio_coach: { Args: { target_studio: string }; Returns: boolean }
       lesson_bulk_candidates: {
         Args: {
@@ -6155,6 +6160,10 @@ export type Database = {
       package_credit_balance: {
         Args: { target_package: string }
         Returns: number
+      }
+      payer_billing_details: {
+        Args: { p_changes?: Json; p_student: string }
+        Returns: Json
       }
       portal_student_contexts: {
         Args: { p_page?: number; p_student?: string }

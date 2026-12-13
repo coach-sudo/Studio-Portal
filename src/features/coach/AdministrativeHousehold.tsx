@@ -875,11 +875,34 @@ export function AdministrativeHousehold({
                     data.settings.timezone,
                   )}
                 </small>
+                {!member.removed && (
+                  <nav
+                    className="connected-row"
+                    aria-label={member.full_name + " shortcuts"}
+                  >
+                    {link(
+                      studentPath(member.student_id) + "/lessons",
+                      "member-lessons-" + member.id,
+                      "Lessons",
+                    )}
+                    {link(
+                      studentPath(member.student_id) + "/payments",
+                      "member-finance-" + member.id,
+                      "Billing",
+                    )}
+                    {link(
+                      studentPath(member.student_id) + "/account",
+                      "member-access-" + member.id,
+                      "Account",
+                    )}
+                  </nav>
+                )}
                 <button
                   className="text-button"
+                  aria-label={"Manage membership for " + member.full_name}
                   onClick={() => setAssignment(member)}
                 >
-                  Manage membership for {member.full_name}
+                  Manage membership
                 </button>
               </article>
             ))}

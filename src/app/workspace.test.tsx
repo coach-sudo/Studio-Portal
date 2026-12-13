@@ -130,7 +130,7 @@ describe("connected workspace", () => {
     expect(
       await screen.findByRole("heading", { name: "Maya Kim" }),
     ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Back to students" }));
+    await user.click(screen.getByRole("button", { name: "Back to Today" }));
     await waitFor(() =>
       expect(screen.getByTestId("url")).toHaveTextContent("/coach/today"),
     );

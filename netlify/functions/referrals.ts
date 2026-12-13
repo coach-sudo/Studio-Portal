@@ -1,4 +1,5 @@
 import type { Config } from "@netlify/functions";
+import { canUseLearnerReferrals } from "../../src/domain/referralAccess";
 import { apiError, json } from "./_shared/http";
 import { serviceClient, userClient } from "./_shared/supabase";
 
@@ -15,6 +16,7 @@ export default async (request: Request) => {
       .from("memberships")
       .select("studio_id")
       .eq("role", "coach")
+      .eq("user_id", auth.user.id)
       .limit(1)
       .maybeSingle();
     if (membershipError) throw membershipError;
@@ -29,6 +31,23 @@ export default async (request: Request) => {
       (selectedStudent && !/^[0-9a-f-]{36}$/i.test(selectedStudent))
     )
       throw new Error("VALIDATION_FAILED");
+    // Check the signed-in learner context before reading referral rewards.
+    // Studio staff can list all learners. The portal always requests one.
+    if (!coach) {
+      if (!selectedStudent) throw new Error("FORBIDDEN");
+      const { data: context, error } = await user.rpc(
+        "portal_student_contexts",
+        {
+          p_student: selectedStudent,
+        },
+      );
+      if (error) throw error;
+      if (
+        context?.selected?.id !== selectedStudent ||
+        !canUseLearnerReferrals(context.selected)
+      )
+        throw new Error("FORBIDDEN");
+    }
     const db = serviceClient();
     const visibleStudents = coach
       ? await db

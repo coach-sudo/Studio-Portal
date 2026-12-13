@@ -1,3 +1,5 @@
+import { WorkspaceReturn } from "../../components/WorkspaceReturn";
+import { directLessonReceipt } from "../../domain/directLessonReceipt";
 import { currencyMinorDigits } from "../../domain/displayCurrency";
 import { DisplayMoney } from "../finance/PreferredMoney";
 import { useQueryClient } from "@tanstack/react-query";
@@ -322,6 +324,10 @@ export function Payments({
   };
   return (
     <div className="student-billing-workspace">
+      <WorkspaceReturn
+        from={/^\/coach\/students\/[^/]+\/lessons\/[^/?#]+/}
+        label="Back to lesson"
+      />
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
@@ -579,37 +585,53 @@ export function Payments({
               label="payments"
             />
             <div className="table-list">
-              {paymentPage.visible.map((p) => (
-                <article key={p.id}>
-                  <CircleDollarSign />
-                  <div>
-                    <strong>{p.reason}</strong>
-                    <small>
-                      {p.accountCredit
-                        ? "Account credit"
-                        : p.kind === "refund"
-                          ? "Refund"
-                          : p.kind === "adjustment"
-                            ? "Adjustment"
-                            : "Payment"}{" "}
-                      · {formatStudioDate(p.createdAt, data.settings.timezone)}
-                    </small>
-                    {p.externalReference?.startsWith("lesson-payment:") && (
+              {paymentPage.visible.map((p) => {
+                const receipt = directLessonReceipt(p.externalReference);
+                return (
+                  <article key={p.id}>
+                    <CircleDollarSign />
+                    <div>
+                      <strong>{p.reason}</strong>
                       <small>
-                        Receipt{" "}
-                        {p.externalReference.slice("lesson-payment:".length)}
+                        {p.accountCredit
+                          ? "Account credit"
+                          : p.kind === "refund"
+                            ? "Refund"
+                            : p.kind === "adjustment"
+                              ? "Adjustment"
+                              : "Payment"}{" "}
+                        ·{" "}
+                        {formatStudioDate(p.createdAt, data.settings.timezone)}
                       </small>
-                    )}
-                  </div>
-                  <strong>
-                    <DisplayMoney
-                      minor={p.amountMinor}
-                      currency={p.currency}
-                      date={p.createdAt}
-                    />
-                  </strong>
-                </article>
-              ))}
+                      {receipt && (
+                        <Link
+                          to={
+                            "/coach/students/" +
+                            student.id +
+                            "/lessons/" +
+                            receipt.lessonId
+                          }
+                        >
+                          View paid lesson
+                        </Link>
+                      )}
+                      {p.externalReference?.startsWith("lesson-payment:") && (
+                        <small>
+                          Receipt{" "}
+                          {p.externalReference.slice("lesson-payment:".length)}
+                        </small>
+                      )}
+                    </div>
+                    <strong>
+                      <DisplayMoney
+                        minor={p.amountMinor}
+                        currency={p.currency}
+                        date={p.createdAt}
+                      />
+                    </strong>
+                  </article>
+                );
+              })}
               {!paymentPage.total && (
                 <EmptyState
                   title={

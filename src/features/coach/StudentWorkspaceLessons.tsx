@@ -26,7 +26,6 @@ import {
   CircleDollarSign,
   FolderOpen,
   MessageSquare,
-  Plus,
   Trash2,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -46,7 +45,8 @@ import {
   checkSchedulingConflicts,
   studioCommand,
 } from "../../data/bookingCommands";
-import { formatMoney, packageSummary } from "../../domain/finance";
+import { bookingForLesson } from "../../domain/packageForecast";
+import { formatCurrencyAmount, packageSummary } from "../../domain/finance";
 import type { Lesson, Student, Note } from "../../domain/model";
 import {
   coachingContext,
@@ -260,6 +260,22 @@ function CoachLessonWorkspace({
     (item) => item.lessonId === lesson.id && item.studentId === student.id,
   );
   const draft = lessonDraft(data, student.id, lesson.id);
+  const booking = bookingForLesson(lesson, data);
+  const exactBooking =
+    booking &&
+    data.lessonParticipants.some(
+      (item) =>
+        item.bookingId === booking.id &&
+        item.studentId === student.id &&
+        item.lessonId === lesson.id,
+    );
+  const billing = "/coach/students/" + student.id + "/payments";
+  const owner = lesson.studentId === student.id;
+  const linkedPackage =
+    owner &&
+    data.packages.find(
+      (p) => p.id === lesson.packageId && p.studentId === student.id,
+    );
   const sharedLesson = isSharedLesson(data, lesson);
   const nextLesson = context.upcoming.find(
     (item) => item.id !== lesson.id && item.startsAt > lesson.startsAt,
@@ -477,7 +493,7 @@ function CoachLessonWorkspace({
         <Status tone={lesson.status === "scheduled" ? "good" : "neutral"}>
           {lesson.status}
         </Status>
-        <div className="form-actions lesson-primary-actions">
+        <div className="form-actions lesson-primary-actions connected-actions">
           <button className="primary" onClick={() => onAddNote(lesson.id)}>
             {draft ? "Continue draft" : "Write note"}
           </button>
@@ -537,28 +553,8 @@ function CoachLessonWorkspace({
               Open Google Meet
             </a>
           )}
-          {!isDemo && (
-            <LessonDatetimeCorrections
-              lesson={lesson}
-              timezone={data.settings.timezone}
-              onApplied={async () => {
-                await invalidateStudioDomains(queryClient, [
-                  "lessons",
-                  "booking",
-                  "finance",
-                ]);
-                setNotice(
-                  "Date/time correction recorded. Accounting and attendance are unchanged. Review linked financial and Calendar records in correction history.",
-                );
-              }}
-              onFinancialReview={() => setLessonAction("credits")}
-            />
-          )}
           {lesson.status === "scheduled" && (
-            <button
-              className="primary-button"
-              onClick={() => setLessonAction("reschedule")}
-            >
+            <button onClick={() => setLessonAction("reschedule")}>
               <CalendarDays /> Reschedule upcoming lesson
             </button>
           )}
@@ -586,7 +582,45 @@ function CoachLessonWorkspace({
             </strong>
           </div>
         </section>
-        <LessonReadinessPanel lesson={lesson} data={data} />
+        <nav
+          className="connected-row lesson-records"
+          aria-label="Related records"
+        >
+          {exactBooking && (
+            <Link
+              state={workspace.returnState()}
+              to={"/coach/bookings?booking=" + encodeURIComponent(booking.id)}
+            >
+              Open booking
+            </Link>
+          )}
+          {owner && lesson.invoiceId && (
+            <Link
+              state={workspace.returnState()}
+              to={billing + "?invoice=" + encodeURIComponent(lesson.invoiceId)}
+            >
+              Open invoice
+            </Link>
+          )}
+          {linkedPackage && (
+            <Link
+              state={workspace.returnState()}
+              to={
+                billing +
+                "?section=credits&package=" +
+                encodeURIComponent(linkedPackage.id)
+              }
+            >
+              {linkedPackage.name} · Credits
+            </Link>
+          )}
+          {!linkedPackage && !(owner && lesson.invoiceId) && (
+            <Link state={workspace.returnState()} to={billing}>
+              Student billing
+            </Link>
+          )}
+        </nav>
+        <LessonReadinessPanel lesson={lesson} data={data} inLesson />
         {student.focusArea && (
           <p>
             <strong>Coaching focus</strong> · {student.focusArea}
@@ -619,12 +653,29 @@ function CoachLessonWorkspace({
                   ? "Paid with lesson credit"
                   : (lesson.paymentStatus || "untracked").replaceAll("_", " ")}
                 {lesson.priceMinor != null
-                  ? ` · ${formatMoney(lesson.priceMinor)}`
+                  ? ` · ${formatCurrencyAmount(lesson.priceMinor, booking?.currency ?? data.bookingServices.find((s) => s.id === lesson.serviceId)?.currency ?? data.settings.currency)}`
                   : ""}
               </strong>
             </div>
           </div>
           <div className="form-actions">
+            {!isDemo && (
+              <LessonDatetimeCorrections
+                lesson={lesson}
+                timezone={data.settings.timezone}
+                onApplied={async () => {
+                  await invalidateStudioDomains(queryClient, [
+                    "lessons",
+                    "booking",
+                    "finance",
+                  ]);
+                  setNotice(
+                    "Date/time correction recorded. Accounting and attendance are unchanged. Review linked financial and Calendar records in correction history.",
+                  );
+                }}
+                onFinancialReview={() => setLessonAction("credits")}
+              />
+            )}
             <button onClick={() => setLessonAction("details")}>
               Edit lesson information
             </button>
@@ -788,9 +839,7 @@ function CoachLessonWorkspace({
             </div>
             <section className="lesson-command-section">
               <button
-                onClick={() =>
-                  navigate(`/coach/students/${student.id}/payments`)
-                }
+                onClick={() => workspace.open(billing + "?section=credits")}
               >
                 Manage credit balance
               </button>
@@ -823,14 +872,7 @@ function CoachLessonWorkspace({
         </Dialog>
       )}
       <div className="lesson-hub-grid">
-        <Section
-          title="Notes"
-          aside={
-            <button onClick={() => onAddNote(lesson.id)}>
-              <Plus /> {draft ? "Continue draft" : "Write note"}
-            </button>
-          }
-        >
+        <Section title="Notes">
           <div className="note-cards">
             {notes.map((note) => (
               <article key={note.id}>
@@ -866,14 +908,7 @@ function CoachLessonWorkspace({
             )}
           </div>
         </Section>
-        <Section
-          title="Practice"
-          aside={
-            <button onClick={() => onAddAssignment(lesson.id)}>
-              <Plus /> Assign practice
-            </button>
-          }
-        >
+        <Section title="Practice">
           <div className="table-list">
             {assignments.map((item) => (
               <article key={item.id} id={`practice-${item.id}`} tabIndex={-1}>

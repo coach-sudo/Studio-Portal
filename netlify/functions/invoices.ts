@@ -52,6 +52,7 @@ export default async (request: Request) => {
             if (typeof id !== "string" || !ids.includes(id) || delivery.has(id))
               continue;
             delivery.set(id, {
+              version: message.entity_snapshot?.invoiceVersion,
               status:
                 message.status === "draft"
                   ? "not_sent"

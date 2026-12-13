@@ -93,7 +93,7 @@ test("Today action and browser history preserve the origin", async ({
     .first()
     .click();
   await expect(page).toHaveURL(/\/lessons\//);
-  await page.getByRole("button", { name: "Back to students" }).click();
+  await page.getByRole("button", { name: "Back to Today" }).click();
   await expect(page).toHaveURL(/\/coach\/today\?view=day/);
   await expect(
     page.getByRole("checkbox", { name: "Plan", exact: true }).first(),

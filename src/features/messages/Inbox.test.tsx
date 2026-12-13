@@ -24,7 +24,7 @@ describe("unified inbox", () => {
 
   it("replaces text messaging with the shared portal inbox", async () => {
     renderApp("/portal");
-    expect(await screen.findByRole("link", { name: /Message coach/i })).toHaveAttribute("href", "/portal/inbox");
+    expect(await screen.findByRole("link", { name: /Message coach/i })).toHaveAttribute("href", "/portal/inbox?student=student-maya");
     expect(screen.queryByText(/Text coach/i)).not.toBeInTheDocument();
   });
 

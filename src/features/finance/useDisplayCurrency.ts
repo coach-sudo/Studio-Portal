@@ -5,7 +5,7 @@ import { supabase } from "../../lib/supabase";
 export const accountCurrencyKey = "preferred_display_currency";
 export type AccountCurrency = {
   id: string;
-  preferred?: DisplayCurrency;
+  preferred?: DisplayCurrency | "original";
 };
 export const CurrencyContext = createContext<AccountCurrency | undefined>(
   undefined,
@@ -20,13 +20,16 @@ export function useDisplayCurrency() {
   return {
     account,
     studio,
-    display: account ? (account.preferred ?? studio) : undefined,
+    display:
+      account && account.preferred !== "original"
+        ? (account.preferred ?? studio)
+        : undefined,
   };
 }
 
 export async function saveDisplayCurrency(
   accountId: string,
-  currency: DisplayCurrency | "",
+  currency: DisplayCurrency | "original" | "",
 ) {
   const session = await supabase?.auth.getSession();
   if (!supabase || session?.data.session?.user.id !== accountId)

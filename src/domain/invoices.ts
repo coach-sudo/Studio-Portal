@@ -67,13 +67,16 @@ export interface Invoice {
   notes: string;
   footer: string;
   branding: {
+    billToName?: string;
     studioName: string;
     email?: string;
     logoUrl?: string;
     logoStoragePath?: string;
   };
+  billingDetails?: { name: string; address: string };
   recipient: { name: string; email?: string; studentName?: string };
   delivery?: {
+    version?: number;
     status:
       | "not_sent"
       | "queued"
@@ -229,3 +232,39 @@ export function invoiceLineTotal(
     throw new Error("Choose a valid quantity and price.");
   return line.quantity * line.unitMinor;
 }
+
+export function invoiceCorrection(invoice: Invoice) {
+  if (
+    invoice.status !== "open" ||
+    invoice.credit_minor ||
+    invoice.paid_minor ||
+    invoice.waived_minor ||
+    invoice.checkout_key ||
+    invoice.checkout_session_id ||
+    invoice.checkout_amount != null ||
+    invoice.items.some(
+      (item) =>
+        item.cancelled ||
+        item.paidMinor ||
+        item.creditMinor ||
+        item.returnedMinor ||
+        item.waivedMinor,
+    )
+  )
+    return "locked";
+  return invoice.items.every(
+    (item) =>
+      item.kind === "service" &&
+      !item.lessonIds.length &&
+      !item.packageId &&
+      !item.verifiedLesson &&
+      !item.originalLesson &&
+      !item.lessonVersion,
+  )
+    ? "items"
+    : "wording";
+}
+export const invoiceName = (invoice: Invoice) =>
+  invoice.branding.billToName ||
+  invoice.billingDetails?.name ||
+  invoice.recipient.name;

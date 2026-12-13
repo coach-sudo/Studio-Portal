@@ -1,10 +1,13 @@
+import { InvoiceCorrection, InvoiceHistory } from "./InvoiceCorrection";
+import { invoiceCorrection } from "../../domain/invoices";
 import { currencyMinorDigits } from "../../domain/displayCurrency";
 import { DisplayMoney } from "./PreferredMoney";
 import { WritingArea } from "../../components/WritingArea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { supabase } from "../../lib/supabase";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   packageCoverageSchema,
   packageCoverageReasons,
@@ -38,7 +41,11 @@ import {
   type PackageInvoiceSelection,
 } from "../../domain/invoices";
 import type { StudioSnapshot } from "../../domain/model";
-import { formatStudioDateTime, studioDateKey } from "../../domain/presentation";
+import {
+  formatStudioDate,
+  formatStudioDateTime,
+  studioDateKey,
+} from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 import { InvoiceDocument } from "./InvoiceDocument";
@@ -57,6 +64,7 @@ export function InvoiceWorkspace({
   isDemo,
   studentId,
   readOnly = false,
+  canViewSchedule = false,
   lessonId,
   openComposer,
   openPackageComposer,
@@ -66,6 +74,7 @@ export function InvoiceWorkspace({
   isDemo: boolean;
   studentId?: string;
   readOnly?: boolean;
+  canViewSchedule?: boolean;
   lessonId?: string;
   openComposer?: boolean;
   openPackageComposer?: boolean;
@@ -91,6 +100,7 @@ export function InvoiceWorkspace({
     [statusFilter, setStatusFilter] = useState(""),
     [deliveryFilter, setDeliveryFilter] = useState(""),
     [sort, setSort] = useState("newest");
+  const [correcting, setCorrecting] = useState<Invoice>();
   const editing =
     internalEditor ??
     (!query.isLoading && !query.error
@@ -131,10 +141,27 @@ export function InvoiceWorkspace({
             : b.created_at.localeCompare(a.created_at),
         );
   const invoicePage = usePagedList(visibleInvoices);
-  const selected = invoices.find(
+  const record = invoices.find(
     (i) => i.id === (lessonId ? contextInvoice : params.get("invoice")),
   );
   const identity = useSearchIdentity();
+  const details = useQuery({
+    queryKey: ["invoice-billing-details", identity, record?.id],
+    enabled: !!identity && !!record && record.status !== "draft" && !isDemo,
+    queryFn: async () => {
+      const result = await supabase!.rpc("invoice_billing_details", {
+        p_invoice: record!.id,
+      });
+      if (result.error) throw result.error;
+      return result.data as Invoice["billingDetails"] | null;
+    },
+    gcTime: 0,
+    retry: false,
+  });
+  const selected =
+    record && details.data && !details.isError
+      ? { ...record, billingDetails: details.data }
+      : record;
   const selectedStudent = selected?.student_id;
   const paymentUnit =
     10 ** currencyMinorDigits(selected?.currency ?? data.settings.currency);
@@ -185,6 +212,14 @@ export function InvoiceWorkspace({
     editing === "lessons" ||
     (!!initial?.items.length &&
       initial.items.every((line) => line.verifiedLesson));
+  function deliveryLabel(invoice: Invoice) {
+    const delivery = invoice.delivery!;
+    return (
+      (delivery.version != null && delivery.version < invoice.version
+        ? "Earlier version · "
+        : "") + deliveryLabels[delivery.status]
+    );
+  }
   const deliveryLabels = {
     not_sent: "Email not sent yet",
     queued: "Email queued",
@@ -789,7 +824,7 @@ export function InvoiceWorkspace({
                     Due {inv.due_date} · {inv.items.length} item(s)
                   </small>
                   {!isDemo && inv.delivery && (
-                    <small>{deliveryLabels[inv.delivery.status]}</small>
+                    <small>{deliveryLabel(inv)}</small>
                   )}
                 </div>
                 <Status
@@ -906,15 +941,42 @@ export function InvoiceWorkspace({
             onSave={saveInvoice}
           />
         ))}
-      {selected && !editing && !review && (
+      {correcting && !readOnly && !isDemo && selected?.id === correcting.id && (
+        <InvoiceCorrection
+          key={correcting.id}
+          invoice={correcting}
+          services={data.bookingServices}
+          onClose={() => {
+            setCorrecting(undefined);
+            void query.refetch();
+          }}
+          onSaved={async () => {
+            setCorrecting(undefined);
+            setNotice("Invoice corrected. No email sent.");
+            setPayment("");
+            await refresh();
+          }}
+        />
+      )}
+      {selected && !editing && !review && correcting?.id !== selected.id && (
         <Drawer
           title={selected.number}
           description={`${selected.recipient.name} · ${selected.status === "open" ? "Issued" : selected.status.replaceAll("_", " ")}`}
           onClose={() => !busy && close()}
         >
-          <div className="header-actions">
+          {details.isError && (
+            <p role="alert">
+              Billing details unavailable.{" "}
+              <button onClick={() => void details.refetch()}>
+                Retry details
+              </button>
+            </p>
+          )}
+          <div className="header-actions invoice-record-actions">
             <button
               disabled={
+                details.isLoading ||
+                details.isError ||
                 busy ||
                 (isDemo && !!selected.branding.logoStoragePath && !logoUrl)
               }
@@ -936,6 +998,16 @@ export function InvoiceWorkspace({
             >
               <Download size={16} /> Download PDF
             </button>
+            {!readOnly &&
+              !isDemo &&
+              invoiceCorrection(selected) !== "locked" && (
+                <button
+                  disabled={busy || details.isLoading || details.isError}
+                  onClick={() => setCorrecting(selected)}
+                >
+                  Edit invoice
+                </button>
+              )}
             {!readOnly && selected.status === "draft" && (
               <button onClick={() => setEditing(selected)}>
                 Edit / issue draft
@@ -975,6 +1047,22 @@ export function InvoiceWorkspace({
               downloading the PDF.
             </p>
           )}
+          {!readOnly &&
+            !isDemo &&
+            !details.isLoading &&
+            !details.isError &&
+            selected.status !== "draft" && (
+              <InvoiceHistory
+                key={selected.id + ":" + selected.version}
+                invoice={selected}
+              />
+            )}
+          <InvoiceLinks
+            invoice={selected}
+            data={data}
+            coach={!readOnly}
+            schedule={canViewSchedule}
+          />
           <InvoiceDocument
             invoice={selected}
             logoUrl={logoUrl}
@@ -1004,13 +1092,13 @@ export function InvoiceWorkspace({
                 timezone={data.settings.timezone}
               />
             )}
-          {!isDemo && selected.delivery && (
+          {!isDemo && !readOnly && selected.delivery && (
             <p role="status" className="portal-notice">
               {selected.delivery.error === "delivery_outcome_unverified"
                 ? readOnly
                   ? "Email delivery could not be confirmed."
                   : "Gmail acceptance is uncertain. Check Gmail Sent before sending another email."
-                : deliveryLabels[selected.delivery.status]}
+                : deliveryLabel(selected)}
               {selected.delivery.error &&
               selected.delivery.error !== "delivery_outcome_unverified"
                 ? `. ${selected.delivery.error}`
@@ -2005,5 +2093,74 @@ function InvoiceEditor({
         </div>
       </div>
     </Drawer>
+  );
+}
+
+function InvoiceLinks({
+  invoice,
+  data,
+  coach,
+  schedule,
+}: {
+  invoice: Invoice;
+  data: StudioSnapshot;
+  coach: boolean;
+  schedule: boolean;
+}) {
+  const studentId = invoice.student_id;
+  const base = "/coach/students/" + encodeURIComponent(studentId);
+  const learner = data.students.find(
+    (s) => s.id === studentId && s.studioId === invoice.studio_id,
+  );
+  const linked = new Set(
+    invoice.items
+      .filter((line) => !line.cancelled)
+      .flatMap((line) => line.lessonIds),
+  );
+  const lessons =
+    coach || schedule
+      ? data.lessons.filter(
+          (l) =>
+            l.studentId === studentId &&
+            l.studioId === invoice.studio_id &&
+            linked.has(l.id),
+        )
+      : [];
+  const packages = data.packages.filter(
+    (p) =>
+      p.studentId === studentId &&
+      invoice.items.some((line) => !line.cancelled && line.packageId === p.id),
+  );
+  if (!learner || (!coach && !lessons.length && !packages.length)) return null;
+  return (
+    <nav className="connected-row invoice-links" aria-label="Related records">
+      {coach && <Link to={base}>{learner.fullName}</Link>}
+      {lessons.map((l) => (
+        <Link
+          key={l.id}
+          to={
+            coach
+              ? base + "/lessons/" + l.id
+              : "/portal/lessons/" + l.id + "?student=" + studentId
+          }
+        >
+          {l.topic} · {formatStudioDate(l.startsAt, data.settings.timezone)}
+        </Link>
+      ))}
+      {coach
+        ? packages.map((pkg) => (
+            <Link
+              key={pkg.id}
+              to={base + "/payments?section=credits&package=" + pkg.id}
+            >
+              {pkg.name}
+            </Link>
+          ))
+        : packages.length > 0 && (
+            <Link to={"/portal/payments?student=" + studentId + "#my-packages"}>
+              My packages
+            </Link>
+          )}
+    </nav>
   );
 }

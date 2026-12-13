@@ -19,7 +19,11 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { portalNavigation } from "../../app/portalNavigation";
+import {
+  canOpenReferrals,
+  learnerDestination,
+  portalNavigation,
+} from "../../app/portalNavigation";
 import { RecordRoute, RecordUnavailable } from "../../components/RecordRoute";
 import { WorkspaceSearch } from "../../components/WorkspaceSearch";
 import { WorkspaceToolbar } from "../../components/WorkspaceToolbar";
@@ -94,7 +98,8 @@ export function StudentPortal({
 }) {
   const location = useLocation();
   const store = useStudioStore(),
-    [params, setParams] = useSearchParams(),
+    [params] = useSearchParams(),
+    navigate = useNavigate(),
     previous = useRef<string | undefined>(undefined),
     validated = useRef<string | undefined>(undefined),
     [contextPage, setContextPage] = useState(1);
@@ -155,17 +160,21 @@ export function StudentPortal({
     if (selected && permitted && !authorized.isFetching) {
       validated.current = validationKey;
       previous.current = selected;
-      if (!requested)
-        setParams(
-          (p) => {
-            const next = new URLSearchParams(p);
-            next.set("student", selected);
-            if (role === "guardian" && contexts.length > 1)
-              next.set("household", "all");
-            return next;
+      if (!requested) {
+        const next = new URLSearchParams(params);
+        next.set("student", selected);
+        if (role === "guardian" && contexts.length > 1)
+          next.set("household", "all");
+        // Resolving the initial learner must preserve the requested tab and return path.
+        navigate(
+          {
+            pathname: location.pathname,
+            search: next.toString(),
+            hash: location.hash,
           },
-          { replace: true },
+          { replace: true, state: location.state },
         );
+      }
     } else if (requested && authorized.isSuccess && !authorized.isFetching) {
       previous.current = undefined;
       validated.current = undefined;
@@ -176,7 +185,11 @@ export function StudentPortal({
     requested,
     role,
     contexts.length,
-    setParams,
+    params,
+    navigate,
+    location.pathname,
+    location.hash,
+    location.state,
     authorized.isFetching,
     authorized.isSuccess,
     validationKey,
@@ -294,7 +307,7 @@ function PortalWorkspace({
     return () => window.removeEventListener("keydown", handler);
   }, []);
   const navigatePortal = useNavigate();
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreMenu, setMoreMenu] = useState<"desktop" | "mobile">();
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   useEffect(() => {
     if (data?.settings.studioName)
@@ -364,12 +377,21 @@ function PortalWorkspace({
     access?.canManageProfile ?? linkedAccess?.canManageProfile ?? isDemo;
   const guardianManageLessons =
     access?.canManageLessons ?? linkedAccess?.canManageLessons ?? isDemo;
-  const tabs = portalNavigation(role, Boolean(person?.isMinor), {
+  const permissions = {
     canViewFinance: guardianFinance,
     canViewSchedule: guardianSchedule,
     canViewWork: guardianWork,
     canManageProfile: guardianProfile,
-  });
+  };
+  const tabs = portalNavigation(role, Boolean(person?.isMinor), permissions);
+  const sidebarTabs = tabs.filter(({ to }) =>
+    ["", "work", "materials", "bookings", "inbox", "payments"].includes(to),
+  );
+  const quickTabs = tabs.slice(0, 4);
+  const sidebarMore = tabs.filter((tab) => !sidebarTabs.includes(tab));
+  const quickMore = tabs.slice(4);
+  const isCurrent = ({ to }: { to: string }) =>
+    location.pathname === "/portal/" + to;
   const studentDisplayName =
     person?.preferredName || person?.fullName || "Student";
   const initials =
@@ -410,28 +432,20 @@ function PortalWorkspace({
           </button>
         </div>
         <nav aria-label="Portal navigation">
-          {tabs
-            .filter((t) =>
-              [
-                "",
-                "work",
-                "materials",
-                "bookings",
-                "inbox",
-                "payments",
-              ].includes(t.to),
-            )
-            .map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={portalPath(to)} end={!to}>
-                <Icon />
-                <span>{label}</span>
-              </NavLink>
-            ))}
+          {sidebarTabs.map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} to={portalPath(to)} end={!to}>
+              <Icon />
+              <span>{label}</span>
+            </NavLink>
+          ))}
           <button
             type="button"
+            aria-haspopup="dialog"
+            aria-expanded={moreMenu === "desktop"}
+            className={sidebarMore.some(isCurrent) ? "active" : undefined}
             onClick={(event) => {
               event.currentTarget.focus();
-              setMobileMenuOpen(true);
+              setMoreMenu("desktop");
             }}
           >
             <Menu aria-hidden="true" />
@@ -475,16 +489,20 @@ function PortalWorkspace({
             role === "guardian" &&
             !portalHome &&
             (contexts.length > 1 ? (
-              <label>
+              <label htmlFor="portal-student-picker">
                 Student
                 <select
+                  id="portal-student-picker"
                   value={studentId}
-                  onChange={(event) =>
-                    navigatePortal(
-                      "/portal?student=" +
-                        encodeURIComponent(event.target.value),
-                    )
-                  }
+                  onChange={(event) => {
+                    const learner = contexts.find(
+                      (item) => item.id === event.currentTarget.value,
+                    );
+                    if (learner)
+                      navigatePortal(
+                        learnerDestination(location.pathname, learner),
+                      );
+                  }}
                 >
                   {contexts.map((learner) => (
                     <option key={learner.id} value={learner.id}>
@@ -624,11 +642,15 @@ function PortalWorkspace({
             <Route
               path="referrals"
               element={
-                <StudentReferrals
-                  students={data.students}
-                  settings={data.settings}
-                  isDemo={isDemo}
-                />
+                canOpenReferrals(role, permissions) ? (
+                  <StudentReferrals
+                    students={data.students}
+                    settings={data.settings}
+                    isDemo={isDemo}
+                  />
+                ) : (
+                  <RecordUnavailable fallback={portalPath("")} />
+                )
               }
             />
             <Route
@@ -710,25 +732,26 @@ function PortalWorkspace({
             : `student:${person?.id || data.displayName}`
         }
       />
-      <nav className="mobile-nav student-mobile">
-        {tabs.slice(0, 4).map(({ to, label, icon: Icon }) => (
+      <nav className="mobile-nav student-mobile" aria-label="Quick navigation">
+        {quickTabs.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={portalPath(to)} end={!to}>
             <Icon />
             <span>{label}</span>
           </NavLink>
         ))}
-        {tabs.length > 4 && (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.currentTarget.focus();
-              setMobileMenuOpen(true);
-            }}
-          >
-            <Menu />
-            <span>More</span>
-          </button>
-        )}
+        <button
+          aria-haspopup="dialog"
+          aria-expanded={moreMenu === "mobile"}
+          className={quickMore.some(isCurrent) ? "active" : undefined}
+          type="button"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setMoreMenu("mobile");
+          }}
+        >
+          <Menu />
+          <span>More</span>
+        </button>
       </nav>
       {searchOpen && (
         <WorkspaceSearch
@@ -739,35 +762,37 @@ function PortalWorkspace({
           onClose={() => setSearchOpen(false)}
         />
       )}
-      {mobileMenuOpen && (
+      {moreMenu && (
         <Dialog
           title="Student portal menu"
           className="navigation-sheet"
-          onClose={() => setMobileMenuOpen(false)}
+          onClose={() => setMoreMenu(undefined)}
         >
           <nav className="workspace-more-group" aria-label="More destinations">
             <button
               onClick={() => {
-                setMobileMenuOpen(false);
+                setMoreMenu(undefined);
                 setSearchOpen(true);
               }}
             >
               Search
             </button>
-            {tabs.map(({ to, label, icon: Icon }) => (
-              <button
-                type="button"
-                key={to}
-                onClick={() => {
-                  navigatePortal(portalPath(to));
-                  setMobileMenuOpen(false);
-                }}
-              >
-                <Icon aria-hidden="true" />
-                <span>{label}</span>
-              </button>
-            ))}
-            <SessionAction isDemo={isDemo} />
+            {(moreMenu === "desktop" ? sidebarMore : quickMore).map(
+              ({ to, label, icon: Icon }) => (
+                <button
+                  type="button"
+                  key={to}
+                  onClick={() => {
+                    navigatePortal(portalPath(to));
+                    setMoreMenu(undefined);
+                  }}
+                >
+                  <Icon aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ),
+            )}
+            {moreMenu === "mobile" && <SessionAction isDemo={isDemo} />}
           </nav>
         </Dialog>
       )}

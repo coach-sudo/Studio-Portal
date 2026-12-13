@@ -263,7 +263,9 @@ test("Public Classic and Spotlight Actor sections retain readable contrast", asy
         page.getByRole("heading", { name: "Contrast Actor", exact: true }),
       ).toBeVisible();
       await expect(
-        page.locator(".actor-section-heading > span").first(),
+        page.getByText(
+          "A published biography with accessible section numbering.",
+        ),
       ).toBeVisible();
       await layout(page, "main");
     }

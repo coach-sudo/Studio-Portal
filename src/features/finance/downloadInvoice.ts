@@ -56,7 +56,7 @@ export async function downloadInvoice(
       undefined,
       logo ? Uint8Array.from(atob(logo), (c) => c.charCodeAt(0)) : undefined,
       undefined,
-      `${window.location.origin}/portal/payments?invoice=${encodeURIComponent(invoice.id)}`,
+      `${window.location.origin}/portal/payments?invoice=${encodeURIComponent(invoice.id)}&student=${encodeURIComponent(invoice.student_id)}`,
     );
     blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
   } else {

@@ -1,0 +1,380 @@
+/* Keep related destinations in the record flow, without another card. */
+.connected-row,
+.payer-details {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.connected-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+.connected-row :is(a, button),
+.training-work .text-link,
+.payer-overview > a {
+  min-block-size: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  text-underline-offset: 0.2em;
+}
+.connected-row a,
+.training-work .text-link {
+  font-size: 0.925rem;
+  font-weight: 600;
+}
+.connected-row a:not(.button-link),
+.today-student-link {
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.24em;
+}
+.today-student-link {
+  color: inherit;
+  font: inherit;
+  text-decoration-line: underline;
+}
+.connected-row a:hover,
+.today-student-link:hover {
+  text-decoration-color: currentColor;
+}
+.student-record-header .student-record-identity h1,
+.lesson-facts strong,
+.invoice-paper,
+.invoice-correction,
+.dashboard-featured-name,
+.student-page .student-header,
+.family-learner-name,
+.dashboard-welcome h1 {
+  overflow-wrap: anywhere;
+}
+.student-record-header .record-actions,
+.student-record-header .student-record-identity {
+  min-inline-size: 0;
+}
+.student-record-header:has(+ .record-tabs) {
+  row-gap: 0.5rem;
+}
+.lesson-primary-actions.connected-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.connected-actions + .lesson-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  background: transparent;
+  gap: 0.5rem 1rem;
+  border: 0;
+  border-block: 1px solid var(--app-border);
+  padding-block: 0.85rem;
+}
+.connected-actions + .lesson-facts > div {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  min-inline-size: 0;
+}
+.lesson-records {
+  margin-block: 0.25rem;
+}
+.lesson-hub-grid .empty-state,
+.training-home .training-dashboard .empty-state {
+  min-block-size: 0;
+  padding: 0.375rem 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-align: start;
+  justify-content: start;
+}
+.training-home .training-dashboard .empty-state > svg,
+.lesson-hub-grid .empty-state > svg {
+  display: none;
+}
+.training-home .training-work .empty-state small {
+  display: none;
+}
+.training-home .training-work .empty-state strong,
+.training-home .training-practice-section .family-empty {
+  font-weight: 400;
+  font-size: 0.96rem;
+  color: var(--muted);
+  margin: 0;
+}
+.training-home .training-lesson .connected-row,
+.payer-details .connected-row {
+  justify-content: space-between;
+}
+.training-home .training-dashboard .portal-account-summary {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.training-home .portal-account-summary .portal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: start;
+  padding: 0.625rem 1rem;
+  gap: 0.25rem 0.8rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-control);
+  background: var(--app-surface);
+}
+.training-home .portal-account-summary .portal-row > button {
+  width: auto;
+  min-block-size: 44px;
+}
+.training-home .portal-account-summary .portal-row > div {
+  flex: 1 1 10rem;
+}
+.training-home .training-dashboard .section > header {
+  padding-bottom: 0.3rem;
+}
+.training-home .training-work .section > header h2 {
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+}
+.training-home .training-work .section > header a {
+  white-space: normal;
+}
+.student-page.connected-payments > .student-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.connected-payments .payment-package-links {
+  gap: 1rem;
+}
+.connected-payments nav.payment-package-links a.button-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.connected-payments .contextual-billing-rows > article,
+.payer-overview .contextual-billing-rows > article {
+  border: 0;
+  border-radius: 0;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--app-border);
+  background: transparent;
+  align-items: center;
+}
+.connected-payments .contextual-billing-rows > article:last-child,
+.payer-overview .contextual-billing-rows > article:last-child {
+  border-bottom: 0;
+}
+.connected-payments > .disclosure-section {
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--app-border);
+  background: transparent;
+  margin: 0;
+}
+.connected-payments > .disclosure-section > summary {
+  padding: 0.65rem 0.25rem;
+  min-height: 44px;
+}
+.payer-overview {
+  margin-block-start: var(--space-3);
+}
+.payer-details {
+  padding-block: 0.625rem;
+  border-block: 1px solid var(--app-border);
+}
+.payer-details address {
+  font-style: normal;
+}
+.payer-details .workflow-form,
+.invoice-correction fieldset {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.invoice-correction fieldset {
+  padding: 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius-control);
+}
+.invoice-correction :is(input, textarea, select, label),
+.payer-details :is(input, label) {
+  min-width: 0;
+  max-width: 100%;
+}
+.invoice-correction .form-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--app-surface);
+  padding-block: 0.625rem;
+  z-index: 1;
+}
+.invoice-links {
+  border-block: 1px solid var(--app-border);
+  margin-block: 0.75rem;
+}
+.student-mobile button.active {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+}
+@media (max-width: 640px) {
+  .student-record-header .record-actions {
+    gap: 0.4rem;
+  }
+  .student-record-header .record-actions > .button-link,
+  .student-record-header .record-actions > button {
+    padding-inline: 0.6rem;
+  }
+  .lesson-primary-actions.connected-actions > * {
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+    width: auto;
+    white-space: normal;
+    padding-inline: 0.55rem;
+  }
+  .connected-actions + .lesson-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .connected-payments .student-header .payment-header-actions {
+    width: auto;
+    flex-wrap: wrap;
+  }
+  .student-page.connected-payments .payment-header-actions a:not(.primary) {
+    padding-inline: 0.6rem;
+  }
+  .student-page.connected-payments .contextual-billing-actions {
+    flex-wrap: wrap;
+  }
+  .connected-payments .package-offer-price strong,
+  .billing-amounts.total-amounts > strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .training-home .training-work {
+    gap: 0.75rem;
+  }
+  .training-home .training-work > div + div {
+    border-top: 1px solid var(--app-border);
+    padding-block-start: 0.45rem;
+  }
+  .training-home .training-work .section > header {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .invoice-correction.workflow-form,
+  .invoice-correction .workflow-form,
+  .payer-details .workflow-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .invoice-correction :is(input, textarea, select),
+  .payer-details input {
+    font-size: 1rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connected-row a,
+  .connected-actions button,
+  .training-dashboard a {
+    transition: none;
+  }
+}
+
+.student-page.connected-payments > .student-header {
+  flex-direction: row;
+  align-items: center;
+  text-align: start;
+}
+#billing .data-summary a {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  font-size: 0.925rem;
+}
+:root[data-portal-theme="dark"] .invoice-record-actions button:not(.primary) {
+  background: var(--app-surface-soft);
+  color: var(--ink);
+  border: 1px solid var(--app-border);
+}
+.invoice-paper .form-actions.invoice-due-now {
+  position: static;
+  background: transparent;
+  color: inherit;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.invoice-due-now strong {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.lesson-student-tools > summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+@media (max-width: 640px) {
+  .student-record-page .current-lesson .student-record-identity > div > p {
+    display: none;
+  }
+  .student-record-page .current-lesson .student-record-identity h1 {
+    font-size: 1.55rem;
+  }
+  .student-record-page:has(.current-lesson)
+    :is(.workspace-subnav, .record-tabs) {
+    column-gap: 0.1rem;
+  }
+  .student-record-page:has(.current-lesson)
+    :is(.workspace-subnav, .record-tabs)
+    > a {
+    padding-inline: 0.36rem;
+  }
+  .student-page.connected-payments > .student-header > div {
+    width: auto;
+    flex: 0 1 auto;
+    margin: 0;
+  }
+  .student-page.connected-payments .student-header h1 {
+    text-align: left;
+  }
+}
+
+.invoice-correction.workflow-form .form-actions.full {
+  position: static;
+  box-shadow: none;
+  margin: 0;
+  background: transparent;
+}
+.invoice-correction textarea {
+  min-block-size: 5rem;
+}
+.invoice-correction :is(input, textarea, select) {
+  scroll-margin-block: 5rem;
+}
+.invoice-record-actions.header-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+}
+.invoice-record-actions.header-actions > button {
+  width: 100%;
+  min-block-size: 44px;
+  white-space: normal;
+  font-size: 0.875rem;
+}
+@media (max-width: 480px) {
+  .invoice-record-actions.header-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .invoice-record-actions.header-actions > button:only-child {
+    grid-column: 1/-1;
+  }
+}

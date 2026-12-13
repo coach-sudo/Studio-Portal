@@ -1,3 +1,6 @@
+import { useInvoices } from "../../data/invoices";
+import { OpenInvoiceList } from "../finance/OpenInvoiceList";
+import { studioDateKey } from "../../domain/presentation";
 import { GiftedLessons } from "../gifts/GiftedLessons";
 import { ContextPhoto } from "../../components/ContextPhoto";
 import {
@@ -19,7 +22,7 @@ import "../../styles/dashboards.css";
 import { JoinLessonBanner } from "../../components/JoinLessonBanner";
 import { recordLink } from "../../app/recordLinks";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
-import { EmptyState, Section } from "../../components/Primitives";
+import { Section } from "../../components/Primitives";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import {
   trainingArrangement,
@@ -121,7 +124,9 @@ export function StudentHome({
         actions={
           <div className="training-header-actions">
             {data.settings.showContactButtons && (
-              <Link to={`${base}/inbox`}>
+              <Link
+                to={portalContextLink(`${base}/inbox`, data.students[0].id)}
+              >
                 <MessageSquare size={16} aria-hidden="true" />
                 Message coach
               </Link>
@@ -200,6 +205,7 @@ export function GuardianHome({
   const [params] = useSearchParams();
   const studentId = data.students[0].id;
   const multiple = learners.length > 1;
+  const financeOnly = canViewFinance && !canViewWork && !canViewSchedule;
   const all =
     multiple && (params.get("household") === "all" || !params.has("student"));
   const authorizedLearners = learners.map((learner) =>
@@ -274,6 +280,9 @@ export function GuardianHome({
               scheduleOnly
             />
           )}
+          {financeOnly && (
+            <PayerOverview data={data} studentId={studentId} isDemo={isDemo} />
+          )}
           <HomePriorities
             data={data}
             base={base}
@@ -285,6 +294,45 @@ export function GuardianHome({
           />
         </>
       )}
+    </div>
+  );
+}
+
+function PayerOverview({
+  data,
+  studentId,
+  isDemo,
+}: {
+  data: Snapshot;
+  studentId: string;
+  isDemo: boolean;
+}) {
+  const query = useInvoices(isDemo, data.invoices, true);
+  const path = (suffix: string) =>
+    portalContextLink("/portal/" + suffix, studentId);
+  return (
+    <div className="payer-overview">
+      {query.isError ? (
+        <p role="alert">
+          Invoices unavailable.{" "}
+          <button onClick={() => void query.refetch()}>Retry invoices</button>
+        </p>
+      ) : query.isLoading ? (
+        <p role="status">Loading invoices…</p>
+      ) : (
+        <OpenInvoiceList
+          invoices={query.data?.filter(
+            (i) => i.studio_id === data.studioId && i.student_id === studentId,
+          )}
+          today={studioDateKey(new Date(), data.settings.timezone)}
+          primaryOriginal
+          invoiceLink={(i) =>
+            path("payments?invoice=" + encodeURIComponent(i.id))
+          }
+          allLink={path("payments?section=invoices")}
+        />
+      )}
+      <Link to={path("settings#billing")}>Payment settings</Link>
     </div>
   );
 }
@@ -371,17 +419,30 @@ function HomePriorities({
                   )}
                   <button
                     className="primary"
-                    onClick={() => navigate(`${base}/lessons/${lesson.id}`)}
+                    onClick={() =>
+                      open(
+                        portalContextLink(
+                          `${base}/lessons/${lesson.id}`,
+                          student.id,
+                        ),
+                        { state: workspace.returnState() },
+                      )
+                    }
                   >
                     View lesson <ArrowRight size={18} aria-hidden="true" />
                   </button>
                 </div>
               </article>
             ) : (
-              <EmptyState
-                title="No upcoming lesson"
-                detail="Your next scheduled lesson appears here."
-              />
+              <div className="connected-row">
+                <strong>No upcoming lesson</strong>
+                <Link
+                  className="button-link"
+                  to={portalContextLink(base + "/bookings", student.id)}
+                >
+                  Open schedule
+                </Link>
+              </div>
             )}
           </Section>
         </div>
@@ -422,10 +483,7 @@ function HomePriorities({
                   ))}
                 </div>
               ) : (
-                <EmptyState
-                  title="No active practice"
-                  detail="New studio assignments appear here."
-                />
+                <p className="family-empty">No active practice</p>
               )}
             </Section>
           </div>

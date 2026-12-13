@@ -1,3 +1,4 @@
+import { canUseLearnerReferrals } from "../domain/referralAccess";
 import {
   BookOpen,
   CalendarDays,
@@ -23,15 +24,24 @@ const studentNavigation: NavigationItem[] = [
   { to: "settings", label: "Settings", icon: Settings },
 ];
 
+type PortalPermissions = {
+  canViewSchedule?: boolean;
+  canViewWork?: boolean;
+  canViewFinance?: boolean;
+  canManageProfile?: boolean;
+};
+
+export function canOpenReferrals(
+  role: "student" | "guardian",
+  permissions?: PortalPermissions,
+) {
+  return role === "student" || canUseLearnerReferrals(permissions ?? {});
+}
+
 export function portalNavigation(
   role: "student" | "guardian",
   isMinor: boolean,
-  permissions?: {
-    canViewSchedule?: boolean;
-    canViewWork?: boolean;
-    canViewFinance?: boolean;
-    canManageProfile?: boolean;
-  },
+  permissions?: PortalPermissions,
 ) {
   return studentNavigation
     .map((item) =>
@@ -45,6 +55,7 @@ export function portalNavigation(
         : item,
     )
     .filter((item) => {
+      if (item.to === "referrals") return canOpenReferrals(role, permissions);
       if (item.to === "payments")
         return role === "guardian"
           ? permissions?.canViewFinance !== false
@@ -57,4 +68,34 @@ export function portalNavigation(
         return permissions?.canManageProfile !== false;
       return true;
     });
+}
+
+// Carry only a permitted destination. Invoice, lesson, draft and checkout IDs
+// belong to the previous learner and must never follow the switch.
+export function learnerDestination(
+  pathname: string,
+  learner: {
+    id: string;
+    canViewSchedule?: boolean;
+    canViewWork?: boolean;
+    canViewFinance?: boolean;
+  },
+) {
+  const section = pathname.split("/")[2];
+  const target =
+    section === "lessons" ? "bookings" : section === "notes" ? "work" : section;
+  const allowed =
+    target === "payments"
+      ? learner.canViewFinance
+      : target === "bookings"
+        ? learner.canViewSchedule
+        : target === "work" || target === "materials"
+          ? learner.canViewWork
+          : target === "settings" || target === "inbox";
+  return (
+    "/portal" +
+    (allowed ? "/" + target : "") +
+    "?student=" +
+    encodeURIComponent(learner.id)
+  );
 }

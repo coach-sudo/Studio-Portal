@@ -4,12 +4,14 @@ import sharp from "sharp";
 vi.mock("./portal-url", () => ({ portalOrigin: () => "https://studio.test" }));
 const mock = vi.hoisted(() => ({
   invoice: vi.fn(),
+  details: vi.fn(),
   signed: vi.fn(),
   download: vi.fn(),
   service: vi.fn(),
 }));
 vi.mock("./supabase", () => ({
   userClient: () => ({
+    rpc: mock.details,
     auth: { getUser: async () => ({ data: { user: { id: "student" } } }) },
     from: () => ({ select: () => ({ eq: () => ({ single: mock.invoice }) }) }),
   }),
@@ -27,6 +29,9 @@ const request = (format = "logo") =>
   });
 beforeEach(() => {
   vi.clearAllMocks();
+  mock.details.mockResolvedValue({
+    data: { name: "Synthetic bill-to", address: "10 Test Street" },
+  });
   mock.invoice.mockResolvedValue({
     data: {
       studio_id: studio,
@@ -90,6 +95,8 @@ it("normalizes an older logo larger than the new upload limit into the PDF", asy
         studioName: "DAJ Studio",
         logoStoragePath: `${studio}/${studio}/logo.png`,
       },
+      id: "20000000-0000-4000-8000-000000000001",
+      student_id: "30000000-0000-4000-8000-000000000001",
       number: "INV-TEST",
       status: "open",
       recipient: { name: "Taylor" },
@@ -111,5 +118,8 @@ it("normalizes an older logo larger than the new upload limit into the PDF", asy
   expect(
     new TextDecoder().decode((await response.arrayBuffer()).slice(0, 4)),
   ).toBe("%PDF");
+  expect(mock.details).toHaveBeenCalledWith("invoice_billing_details", {
+    p_invoice: "20000000-0000-4000-8000-000000000001",
+  });
   expect(mock.download).toHaveBeenCalledWith(`${studio}/${studio}/logo.png`);
 });

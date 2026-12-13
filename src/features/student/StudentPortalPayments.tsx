@@ -480,6 +480,9 @@ export function Payments({
             label="Back to schedule or lesson"
           />
           <h1>Payments</h1>
+          {payingForLearner && household && household.length > 1 && student && (
+            <p>For {student.preferredName || student.fullName}</p>
+          )}
         </div>
         {!recurringOnly && student && (
           <div className="payment-header-actions">
@@ -524,7 +527,7 @@ export function Payments({
       {!paying && !recurringOnly && student && (
         <nav className="payment-package-links" aria-label="Packages">
           {canManagePackagePayment && (
-            <a className="button-link primary" href="#lesson-packages">
+            <a className="button-link" href="#lesson-packages">
               Buy packages
             </a>
           )}
@@ -614,24 +617,6 @@ export function Payments({
           {notice}
         </p>
       )}
-      {!paying &&
-        !recurringOnly &&
-        student &&
-        household &&
-        household.length > 1 &&
-        !isDemo && (
-          <HouseholdInvoiceSummary
-            students={household}
-            data={data}
-            studentId={student.id}
-            invoices={{
-              items: scopedInvoices ?? [],
-              pending: invoices.isPending,
-              unavailable: invoices.isError,
-              retry: () => void invoices.refetch(),
-            }}
-          />
-        )}
       {student && (
         <>
           {!paying && !recurringOnly && (
@@ -702,10 +687,100 @@ export function Payments({
               isDemo={isDemo}
               studentId={student.id}
               readOnly
+              canViewSchedule={canViewSchedule}
             />
           </details>
         </>
       )}
+      {!paying && !recurringOnly && (
+        <details className="disclosure-section">
+          <summary>Payment history ({payments.length})</summary>
+          <Section title="Receipts and refunds">
+            <ListControls
+              {...paymentPage}
+              total={payments.length}
+              onPage={paymentPage.setPage}
+              onPageSize={paymentPage.setPageSize}
+              label="payments"
+            />
+            <div className="table-list">
+              {paymentPage.visible.map((entry) => {
+                const directReceipt = directLessonReceipt(
+                  entry.externalReference,
+                );
+                return (
+                  <article key={entry.id} className="payment-history-row">
+                    <FileText />
+                    <div>
+                      <strong>
+                        {entry.kind === "refund" ? "Refund" : "Payment"}
+                      </strong>
+                      {entry.reason && !/\bcredits?\b/i.test(entry.reason) && (
+                        <small>{entry.reason}</small>
+                      )}
+                      <small>
+                        {formatStudioDate(
+                          entry.createdAt,
+                          data.settings.timezone,
+                        )}{" "}
+                        ·{" "}
+                        {directReceipt
+                          ? `Receipt ${entry.id}`
+                          : entry.externalReference?.startsWith(
+                                "lesson-payment:",
+                              )
+                            ? `Receipt ${entry.externalReference.slice("lesson-payment:".length)}`
+                            : "Studio ledger"}
+                      </small>
+                      {directReceipt && student && canViewSchedule && (
+                        <Link
+                          to={portalContextLink(
+                            `/portal/lessons/${directReceipt.lessonId}`,
+                            student.id,
+                          )}
+                        >
+                          View paid lesson
+                        </Link>
+                      )}
+                    </div>
+                    <strong className="payment-history-amount">
+                      <DisplayMoney
+                        minor={entry.amountMinor}
+                        currency={entry.currency}
+                        date={entry.createdAt}
+                      />
+                    </strong>
+                  </article>
+                );
+              })}
+              {!payments.length && (
+                <EmptyState
+                  title="No payment history"
+                  detail="Receipts, refunds, and adjustments will appear here."
+                />
+              )}
+            </div>
+          </Section>
+        </details>
+      )}
+      {!paying &&
+        !recurringOnly &&
+        student &&
+        household &&
+        household.length > 1 &&
+        !isDemo && (
+          <HouseholdInvoiceSummary
+            students={household}
+            data={data}
+            studentId={student.id}
+            invoices={{
+              items: scopedInvoices ?? [],
+              pending: invoices.isPending,
+              unavailable: invoices.isError,
+              retry: () => void invoices.refetch(),
+            }}
+          />
+        )}
       {canManagePackagePayment &&
         student &&
         (!recurringOnly || availableDefinitions.length > 0) && (
@@ -801,7 +876,9 @@ export function Payments({
                     </div>
                     <button
                       className="primary"
-                      onClick={() => {
+                      onClick={(event) => {
+                        // WebKit does not focus a button on pointer activation.
+                        event.currentTarget.focus({ preventScroll: true });
                         setPreviousPackagePrice(undefined);
                         setPurchaseDefinition(definition);
                         setRenewalMode(recurringOnly ? "" : "one_time");
@@ -843,77 +920,6 @@ export function Payments({
             </Section>
           </div>
         )}
-      {!paying && !recurringOnly && (
-        <details className="disclosure-section">
-          <summary>Payment history ({payments.length})</summary>
-          <Section title="Receipts and refunds">
-            <ListControls
-              {...paymentPage}
-              total={payments.length}
-              onPage={paymentPage.setPage}
-              onPageSize={paymentPage.setPageSize}
-              label="payments"
-            />
-            <div className="table-list">
-              {paymentPage.visible.map((entry) => {
-                const directReceipt = directLessonReceipt(
-                  entry.externalReference,
-                );
-                return (
-                  <article key={entry.id} className="payment-history-row">
-                    <FileText />
-                    <div>
-                      <strong>
-                        {entry.kind === "refund" ? "Refund" : "Payment"}
-                      </strong>
-                      {entry.reason && !/\bcredits?\b/i.test(entry.reason) && (
-                        <small>{entry.reason}</small>
-                      )}
-                      <small>
-                        {formatStudioDate(
-                          entry.createdAt,
-                          data.settings.timezone,
-                        )}{" "}
-                        ·{" "}
-                        {directReceipt
-                          ? `Receipt ${entry.id}`
-                          : entry.externalReference?.startsWith(
-                                "lesson-payment:",
-                              )
-                            ? `Receipt ${entry.externalReference.slice("lesson-payment:".length)}`
-                            : "Studio ledger"}
-                      </small>
-                      {directReceipt && student && canViewSchedule && (
-                        <Link
-                          to={portalContextLink(
-                            `/portal/lessons/${directReceipt.lessonId}`,
-                            student.id,
-                          )}
-                        >
-                          View paid lesson
-                        </Link>
-                      )}
-                    </div>
-                    <strong className="payment-history-amount">
-                      <DisplayMoney
-                        minor={entry.amountMinor}
-                        currency={entry.currency}
-                        date={entry.createdAt}
-                      />
-                    </strong>
-                  </article>
-                );
-              })}
-              {!payments.length && (
-                <EmptyState
-                  title="No payment history"
-                  detail="Receipts, refunds, and adjustments will appear here."
-                />
-              )}
-            </div>
-          </Section>
-        </details>
-      )}
       {!paying && !recurringOnly && student && (
         <div id="my-packages" tabIndex={-1}>
           {!isDemo && (

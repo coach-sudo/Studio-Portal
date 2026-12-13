@@ -95,7 +95,7 @@ const displayedMoney = (minor: number, currency: string, date?: string) =>
   currency === "CREDITS" ? (
     minor + " credits"
   ) : (
-    <DisplayMoney minor={minor} currency={currency} date={date} symbol />
+    <DisplayMoney minor={minor} currency={currency} date={date} showOriginal />
   );
 const asReport = (key: string | null): ReportName | undefined =>
   key && Object.hasOwn(reports, key) ? (key as ReportName) : undefined;
