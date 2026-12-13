@@ -1047,12 +1047,16 @@ export function InvoiceWorkspace({
               downloading the PDF.
             </p>
           )}
-          {!readOnly && !isDemo && selected.status !== "draft" && (
-            <InvoiceHistory
-              key={selected.id + ":" + selected.version}
-              invoice={selected}
-            />
-          )}
+          {!readOnly &&
+            !isDemo &&
+            !details.isLoading &&
+            !details.isError &&
+            selected.status !== "draft" && (
+              <InvoiceHistory
+                key={selected.id + ":" + selected.version}
+                invoice={selected}
+              />
+            )}
           <InvoiceLinks
             invoice={selected}
             data={data}

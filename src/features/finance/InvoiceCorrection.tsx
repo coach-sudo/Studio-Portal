@@ -66,8 +66,15 @@ export function InvoiceHistory({ invoice }: { invoice: Invoice }) {
               <details>
                 <summary>Previous version</summary>
                 <p>
-                  {invoiceName(previous)} · {previous.introduction}
+                  {invoiceName({
+                    ...previous,
+                    billingDetails: invoice.billingDetails,
+                  })}
                 </p>
+                {invoice.billingDetails?.address && (
+                  <p>{invoice.billingDetails.address}</p>
+                )}
+                <p>{previous.introduction}</p>
                 {previous.items.map((item) => (
                   <p key={item.id}>
                     {item.description} · {item.quantity} ×{" "}
@@ -116,7 +123,6 @@ export function InvoiceCorrection({
       endsOn: item.endsOn,
     })),
   );
-  const [changed, setChanged] = useState(false);
   const [due, setDue] = useState(invoice.due_date),
     [billTo, setBillTo] = useState(invoiceName(invoice)),
     [reason, setReason] = useState("");
@@ -136,6 +142,27 @@ export function InvoiceCorrection({
       endsOn,
     }),
   );
+  const changed =
+    allowed &&
+    (items.length !== invoice.items.length ||
+      items.some((item, index) => {
+        const original = invoice.items[index];
+        return (
+          item.referenceId !== original.referenceId ||
+          item.description.trim() !== original.description ||
+          item.quantity !== original.quantity ||
+          item.unitMinor !== original.unitMinor ||
+          item.startsOn !== original.startsOn ||
+          item.endsOn !== original.endsOn
+        );
+      }));
+  const unchanged =
+    !changed &&
+    due === invoice.due_date &&
+    billTo.trim() === invoiceName(invoice) &&
+    introduction === invoice.introduction &&
+    notes === invoice.notes &&
+    footer === invoice.footer;
   let total = invoice.total_minor;
   if (changed) {
     try {
@@ -147,7 +174,7 @@ export function InvoiceCorrection({
   const money = (value: number) =>
     formatCurrencyAmount(value, invoice.currency);
   const save = async () => {
-    if (busy) return;
+    if (busy || unchanged) return;
     setBusy(true);
     setError("");
     try {
@@ -197,6 +224,7 @@ export function InvoiceCorrection({
         className="workflow-form invoice-correction"
         onSubmit={(e) => {
           e.preventDefault();
+          if (unchanged) return;
           if (review) void save();
           else setReview(true);
         }}
@@ -228,7 +256,6 @@ export function InvoiceCorrection({
               <div className="full">
                 {lines.map((line, index) => {
                   const change = (patch: Partial<typeof line>) => {
-                    setChanged(true);
                     setLines(
                       lines.map((row) =>
                         row === line ? { ...row, ...patch } : row,
@@ -336,7 +363,6 @@ export function InvoiceCorrection({
                         <button
                           type="button"
                           onClick={() => {
-                            setChanged(true);
                             setLines(lines.filter((row) => row !== line));
                           }}
                         >
@@ -351,7 +377,7 @@ export function InvoiceCorrection({
                     type="button"
                     onClick={() => {
                       const service = eligible[0];
-                      setChanged(true);
+
                       setLines([
                         ...lines,
                         {
@@ -456,7 +482,11 @@ export function InvoiceCorrection({
           <button
             className="primary"
             disabled={
-              busy || total <= 0 || reason.trim().length < 3 || !billTo.trim()
+              busy ||
+              unchanged ||
+              total <= 0 ||
+              reason.trim().length < 3 ||
+              !billTo.trim()
             }
           >
             {busy
