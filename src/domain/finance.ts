@@ -1,3 +1,4 @@
+import { currencyMinorDigits } from "./displayCurrency";
 import type { CreditEntry, PackageAccount, PaymentEntry } from "./model";
 
 export const creditBalance = (packageId: string, entries: CreditEntry[]) =>
@@ -34,7 +35,7 @@ export const packageSummary = (
 });
 export const formatMoney = (minor: number, currency = "USD") =>
   new Intl.NumberFormat("en-US", { style: "currency", currency }).format(
-    minor / 100,
+    minor / 10 ** currencyMinorDigits(currency),
   );
 
 export const formatCurrencyAmount = (minor: number, currency: string) =>
@@ -42,4 +43,4 @@ export const formatCurrencyAmount = (minor: number, currency: string) =>
     style: "currency",
     currency,
     currencyDisplay: "code",
-  }).format(minor / 100);
+  }).format(minor / 10 ** currencyMinorDigits(currency));

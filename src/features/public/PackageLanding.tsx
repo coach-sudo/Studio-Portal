@@ -3,7 +3,7 @@ import { CircleDollarSign, Gift, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { readApiClientError } from "../../data/apiClientError";
-import { formatMoney } from "../../domain/finance";
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { packageBenefitLines } from "../../domain/packagePresentation";
 
 type Catalog = {
@@ -69,10 +69,10 @@ export default function PackageLanding() {
                 </span>
               </div>
               <b>
-                {formatMoney(
-                  catalog.package.priceMinor,
-                  catalog.package.currency,
-                )}
+                <DisplayMoney
+                  minor={catalog.package.priceMinor}
+                  currency={catalog.package.currency}
+                />
               </b>
             </div>
             <ul className="package-benefits">

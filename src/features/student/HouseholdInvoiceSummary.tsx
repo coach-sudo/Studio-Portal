@@ -3,6 +3,7 @@ import type { PortalContext } from "../../data/portalContext";
 import { portalContextLink } from "../../domain/coachingContext";
 import { directLessonReceipt } from "../../domain/directLessonReceipt";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
+import type { Invoice } from "../../domain/invoices";
 import type { StudioSnapshot } from "../../domain/model";
 import { HouseholdBillingBalances } from "../finance/HouseholdBillingBalances";
 import { HouseholdPaymentHistory } from "../finance/HouseholdPaymentHistory";
@@ -17,10 +18,17 @@ export function HouseholdInvoiceSummary({
   data,
   students,
   studentId,
+  invoices,
 }: {
   data: StudioSnapshot;
   students: Learner[];
   studentId: string;
+  invoices: {
+    items: readonly Invoice[];
+    pending: boolean;
+    unavailable: boolean;
+    retry: () => void;
+  };
 }) {
   const payer = useTrainingPayers(
     studentId,
@@ -34,6 +42,7 @@ export function HouseholdInvoiceSummary({
   return (
     <HouseholdBillingBalances
       title="Household payments"
+      issuedInvoices={invoices}
       nameFilter
       learners={students.map(({ id, preferredName, fullName }) => ({
         id,

@@ -1,7 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
 import { Section, Status } from "../../components/Primitives";
+import { DisplayMoney } from "./PreferredMoney";
 import { formatCurrencyAmount } from "../../domain/finance";
-import { invoiceDue, type Invoice } from "../../domain/invoices";
+import {
+  hasOpenInvoiceBalance,
+  invoiceDue,
+  type Invoice,
+} from "../../domain/invoices";
 import { formatStudioDate } from "../../domain/presentation";
 import "./ContextualBilling.css";
 
@@ -10,16 +15,18 @@ export function OpenInvoiceList({
   today,
   invoiceLink,
   allLink,
+  primaryOriginal = false,
 }: {
   invoices: Invoice[] | undefined;
   today: string;
   invoiceLink: (invoice: Invoice) => string;
   allLink: string;
+  primaryOriginal?: boolean;
 }) {
   const { state } = useLocation();
   const open =
     invoices
-      ?.filter((invoice) => invoiceDue(invoice) > 0)
+      ?.filter(hasOpenInvoiceBalance)
       .sort(
         (a, b) =>
           a.due_date.localeCompare(b.due_date) || a.id.localeCompare(b.id),
@@ -55,7 +62,14 @@ export function OpenInvoiceList({
                 <Status tone="neutral">Partially paid</Status>
               ) : null}
               <strong>
-                {formatCurrencyAmount(invoiceDue(invoice), invoice.currency)}
+                {primaryOriginal ? (
+                  formatCurrencyAmount(invoiceDue(invoice), invoice.currency)
+                ) : (
+                  <DisplayMoney
+                    minor={invoiceDue(invoice)}
+                    currency={invoice.currency}
+                  />
+                )}
               </strong>
               <Link
                 state={state}

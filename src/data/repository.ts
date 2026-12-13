@@ -641,6 +641,7 @@ export async function loadStudioSnapshot(
       definitionId: r.definition_id || undefined,
       studentId: r.student_id,
       name: r.name,
+      createdAt: r.created_at,
       expiresAt: r.expires_at,
       priceMinor: Number(r.price_minor),
       currency: r.currency,

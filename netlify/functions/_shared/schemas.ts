@@ -183,6 +183,8 @@ export const publicManageBookingSchema = z.object({
 export const publicBookingSchema = z
   .object({
     serviceId: z.string().min(1),
+    studentId: uuid.optional(),
+    quotedUnitMinor: z.number().int().nonnegative().max(99999999).optional(),
     giftPackageId: uuid.optional(),
     offeringId: z.string().uuid().optional(),
     startsAt: z.string().datetime(),
@@ -234,6 +236,7 @@ export const publicBookingSchema = z
         value.recurrence !== "none" ||
         value.offeringId ||
         value.continuation ||
+        value.studentId ||
         value.discountCode ||
         value.referralCode ||
         value.createPortalProfile)

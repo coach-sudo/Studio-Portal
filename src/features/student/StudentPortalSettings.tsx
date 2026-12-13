@@ -1,3 +1,4 @@
+import { PreferredCurrencySetting } from "../finance/PreferredCurrencySetting";
 import { Link, useLocation } from "react-router-dom";
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import { useQueryClient } from "@tanstack/react-query";
@@ -474,6 +475,7 @@ export function StudentSettings({
           tabIndex={-1}
         >
           <Section title="Preferences & notifications">
+            <PreferredCurrencySetting />
             <p className="section-intro">
               These preferences control optional updates. Issued invoices can be
               emailed to the responsible payer when email delivery is permitted.

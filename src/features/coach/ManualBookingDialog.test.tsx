@@ -220,3 +220,30 @@ it("rejects a DST gap and requires a repeated-hour occurrence", async () => {
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
   expect(save.mock.calls[0][0].starts_at).toBe("2031-11-02T06:30:00.000Z");
 });
+it("sends a JPY override in whole yen", async () => {
+  mock.preview.mockResolvedValue({
+    conflicts: [],
+    externalCalendarChecked: false,
+  });
+  const data = structuredClone(demoSnapshot);
+  data.bookingServices.forEach((service) => {
+    service.currency = "JPY";
+  });
+  const save = vi.fn().mockResolvedValue(undefined);
+  render(
+    <ManualBookingDialog
+      data={data}
+      isDemo={false}
+      onClose={vi.fn()}
+      onSave={save}
+    />,
+  );
+  const price = screen.getByLabelText(/Custom price \(JPY\)/);
+  expect(price).toHaveAttribute("step", "1");
+  fireEvent.change(price, { target: { value: "4500" } });
+  fireEvent.submit(
+    screen.getByRole("button", { name: "Create booking" }).closest("form")!,
+  );
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][0].price_minor).toBe(4500);
+});

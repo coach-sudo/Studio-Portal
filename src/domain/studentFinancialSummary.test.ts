@@ -50,9 +50,29 @@ describe("student financial setup summary", () => {
     const { data, student } = fixture();
     data.lessons[0].startsAt = "2026-10-01T12:00:00Z";
     data.lessons[0].endsAt = "2026-10-01T13:00:00Z";
-    expect(studentFinancialSummary(student, data, now).outstandingMinor).toBe(
-      8500,
-    );
+    expect(studentFinancialSummary(student, data, now).outstanding).toEqual([
+      { minor: 8500, currency: "USD" },
+    ]);
+  });
+  it("keeps original balances separate by currency", () => {
+    const { data, student } = fixture();
+    const usdLesson = data.lessons[0];
+    const eurService = {
+      ...data.bookingServices[0],
+      id: "eur-service",
+      currency: "EUR",
+    };
+    data.bookingServices.push(eurService);
+    data.lessons.push({
+      ...usdLesson,
+      id: "eur-lesson",
+      serviceId: eurService.id,
+      priceMinor: 7000,
+    });
+    expect(studentFinancialSummary(student, data, now).outstanding).toEqual([
+      { currency: "USD", minor: 8500 },
+      { currency: "EUR", minor: 7000 },
+    ]);
   });
   it("does not count one booking balance twice for recurring lessons", () => {
     const { data, student } = fixture(),
@@ -83,9 +103,9 @@ describe("student financial setup summary", () => {
       displayName: student.fullName,
       status: "confirmed",
     }));
-    expect(studentFinancialSummary(student, data, now).outstandingMinor).toBe(
-      8500,
-    );
+    expect(studentFinancialSummary(student, data, now).outstanding).toEqual([
+      { minor: 8500, currency: "USD" },
+    ]);
   });
   it("does not infer coverage from an unrelated account payment", () => {
     const { data, student } = fixture();
@@ -100,9 +120,9 @@ describe("student financial setup summary", () => {
         createdAt: "",
       },
     ];
-    expect(studentFinancialSummary(student, data, now).outstandingMinor).toBe(
-      8500,
-    );
+    expect(studentFinancialSummary(student, data, now).outstanding).toEqual([
+      { minor: 8500, currency: "USD" },
+    ]);
   });
   it("excludes cancelled lessons and recorded waivers", () => {
     const { data, student } = fixture();
@@ -113,8 +133,6 @@ describe("student financial setup summary", () => {
       paymentStatus: "due",
       status: "cancelled",
     });
-    expect(studentFinancialSummary(student, data, now).outstandingMinor).toBe(
-      0,
-    );
+    expect(studentFinancialSummary(student, data, now).outstanding).toEqual([]);
   });
 });

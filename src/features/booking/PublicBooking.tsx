@@ -35,9 +35,14 @@ export function PublicBooking({ personalGift }: { personalGift?: PersonalGiftBoo
   const { slug: routeSlug, token } = useParams();
   const slug = personalGift?.serviceSlug || routeSlug;
   const [searchParams] = useSearchParams();
-  const giftPackageId = personalGift?.packageId || searchParams.get("gift") || undefined;
-  const sourceSeriesId = personalGift ? null : searchParams.get("continueSeries");
-  const continuationStudentId = searchParams.get("student");
+  const giftPackageId =
+    personalGift?.packageId || searchParams.get("gift") || undefined;
+  const sourceSeriesId = personalGift
+    ? null
+    : searchParams.get("continueSeries");
+  const continuationStudentId = personalGift
+    ? null
+    : searchParams.get("student");
   const continuationStart = searchParams.get("start");
   const continuationCadence = searchParams.get("cadence");
   const continuation: BookingContinuation | undefined =
@@ -117,26 +122,30 @@ export function PublicBooking({ personalGift }: { personalGift?: PersonalGiftBoo
         .select(
           "id,full_name,preferred_name,email,is_minor,guardian_name,guardian_email",
         );
-      if (continuationStudentId && sourceSeriesId) {
+      if (continuationStudentId) {
         const access = await supabase.rpc("can_manage_student_lessons", {
           target_student: continuationStudentId,
         });
         if (access.error || !access.data) return;
       }
       const { data: owned } = await (
-        continuationStudentId && sourceSeriesId
+        continuationStudentId
           ? students.eq("id", continuationStudentId)
           : students.eq("user_id", session.user.id).limit(1)
       ).maybeSingle();
       let student = owned;
-      if (!student && !sourceSeriesId) {
-        const { data: relation } = await supabase
+      if (!student && !continuationStudentId && !sourceSeriesId) {
+        const { data: relations } = await supabase
           .from("student_relationships")
           .select("student_id")
           .eq("user_id", session.user.id)
-          .limit(1)
-          .maybeSingle();
+          .limit(2);
+        const relation = relations?.length === 1 ? relations[0] : undefined;
         if (relation?.student_id) {
+          const permission = await supabase.rpc("can_manage_student_lessons", {
+            target_student: relation.student_id,
+          });
+          if (permission.error || !permission.data) return;
           const { data: related } = await supabase
             .from("students")
             .select(
@@ -173,12 +182,18 @@ export function PublicBooking({ personalGift }: { personalGift?: PersonalGiftBoo
       : Promise.resolve({ data: { session: null } } as any);
     sessionRequest
       .then(({ data }) =>
-        fetch("/api/v2/public/booking/services", {
-          signal: controller.signal,
-          headers: data.session
-            ? { Authorization: `Bearer ${data.session.access_token}` }
-            : undefined,
-        }),
+        fetch(
+          "/api/v2/public/booking/services" +
+            (continuationStudentId && data.session
+              ? "?student=" + encodeURIComponent(continuationStudentId)
+              : ""),
+          {
+            signal: controller.signal,
+            headers: data.session
+              ? { Authorization: `Bearer ${data.session.access_token}` }
+              : undefined,
+          },
+        ),
       )
       .then((response) => (response.ok ? response.json() : Promise.reject()))
       .then(
@@ -232,7 +247,7 @@ export function PublicBooking({ personalGift }: { personalGift?: PersonalGiftBoo
       active = false;
       controller.abort();
     };
-  }, [personalGift]);
+  }, [personalGift, continuationStudentId]);
   useEffect(() => {
     applyStudioBranding(studio.branding);
   }, [studio.branding]);
@@ -409,7 +424,11 @@ export function PublicBooking({ personalGift }: { personalGift?: PersonalGiftBoo
         </section>
       ) : !catalogLoading && selected ? (
         <BookingFlow
-          key={giftPackageId ?? continuation?.sourceSeriesId ?? selected.id}
+          key={
+            giftPackageId ??
+            continuation?.sourceSeriesId ??
+            selected.id + ":" + (booker?.studentId ?? "guest")
+          }
           service={
             giftPackageId
               ? {

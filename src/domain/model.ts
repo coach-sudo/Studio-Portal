@@ -426,6 +426,7 @@ export interface PackageAccount extends Versioned {
   definitionId?: UUID;
   studentId: UUID;
   name: string;
+  createdAt?: string;
   expiresAt?: string;
   priceMinor: number;
   currency: string;

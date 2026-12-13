@@ -17,6 +17,7 @@ import "../../components/StudentFinancialSummary.css";
 import { StudentCreditHistory } from "../../components/StudentCreditHistory";
 import { PackageCreditReview } from "./PackageCreditReview";
 import { PaidPackageRecovery } from "./PaidPackageRecovery";
+import { CreditBalanceSummary } from "./CreditBalanceSummary";
 
 export function LiveCreditAccount(props: {
   studentId: string;
@@ -228,6 +229,7 @@ function CreditControls({
   return (
     <Section
       title="Lesson credits"
+      flush
       aside={
         <button
           disabled={coverage.isFetching}
@@ -239,19 +241,8 @@ function CreditControls({
     >
       {current ? (
         <>
-          <div className="account-metrics">
-            {[
-              ["Unused Credits", current.summary.remaining],
-              ["Available to Book", current.summary.available],
-              ["Reserved for Upcoming Lessons", current.summary.reserved],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <small>{label}</small>
-                <strong>{value}</strong>
-              </div>
-            ))}
-          </div>
-          <div className="header-actions">
+          <CreditBalanceSummary {...current.summary} />
+          <div className="credit-setting">
             <strong>
               Use credits automatically:{" "}
               {current.summary.autoApply === null
@@ -333,7 +324,7 @@ function CreditControls({
             </div>
           )}
           {current.lessonsVisible && (
-            <details className="disclosure-section" open>
+            <details className="billing-tool-history" open={!current.total}>
               <summary>
                 Upcoming coverage · {current.counts?.covered} covered ·{" "}
                 {current.counts?.eligible} eligible ·{" "}
@@ -341,21 +332,23 @@ function CreditControls({
               </summary>
               {rows(current)}
               {!current.total && <p>No upcoming lessons.</p>}
-              <div className="header-actions">
-                <button
-                  disabled={page === 1 || coverage.isFetching}
-                  onClick={() => setPage(page - 1)}
-                >
-                  Previous coverage
-                </button>
-                <span>Page {page}</span>
-                <button
-                  disabled={!current.hasMore || coverage.isFetching}
-                  onClick={() => setPage(page + 1)}
-                >
-                  Next coverage
-                </button>
-              </div>
+              {(current.hasMore || page > 1) && (
+                <div className="header-actions">
+                  <button
+                    disabled={page === 1 || coverage.isFetching}
+                    onClick={() => setPage(page - 1)}
+                  >
+                    Previous coverage
+                  </button>
+                  <span>Page {page}</span>
+                  <button
+                    disabled={!current.hasMore || coverage.isFetching}
+                    onClick={() => setPage(page + 1)}
+                  >
+                    Next coverage
+                  </button>
+                </div>
+              )}
             </details>
           )}
         </>
@@ -533,17 +526,15 @@ function CreditControls({
             {reviewed ? (
               <div className="full">
                 <p>
-                  Unused Credits change from {reviewed.balance.remaining} to{" "}
+                  Total remaining changes from {reviewed.balance.remaining} to{" "}
                   {reviewed.total}.
                 </p>
                 <p>
-                  Available to Book changes from {reviewed.balance.available} to{" "}
+                  Available changes from {reviewed.balance.available} to{" "}
                   {reviewed.total - reviewed.balance.reserved} before automatic
                   reservations.
                 </p>
-                <p>
-                  Reserved for Upcoming Lessons: {reviewed.balance.reserved}
-                </p>
+                <p>Reserved: {reviewed.balance.reserved}</p>
                 <p>Reason: {reason.trim()}</p>
               </div>
             ) : (

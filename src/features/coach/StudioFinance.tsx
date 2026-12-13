@@ -1,3 +1,4 @@
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { WritingArea } from "../../components/WritingArea";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleDollarSign } from "lucide-react";
@@ -278,7 +279,13 @@ export function FinanceView({
                       <strong>
                         {studentName(data, pkg.studentId)} · {pkg.name}
                       </strong>
-                      <small>{formatMoney(pkg.priceMinor, pkg.currency)}</small>
+                      <small>
+                        <DisplayMoney
+                          minor={pkg.priceMinor}
+                          currency={pkg.currency}
+                          date={pkg.createdAt}
+                        />
+                      </small>
                     </div>
                     <Status
                       tone={
@@ -409,9 +416,11 @@ function CatalogOffering({
           {definition.sessionDurationMinutes} min
         </span>
         <strong>
-          {offer
-            ? formatCurrencyAmount(offer.priceMinor, offer.currency)
-            : "Price unavailable"}
+          {offer ? (
+            <DisplayMoney minor={offer.priceMinor} currency={offer.currency} />
+          ) : (
+            "Price unavailable"
+          )}
         </strong>
       </div>
       {needsReview && <Status tone="warn">Pricing needs review</Status>}
@@ -778,8 +787,11 @@ function PackageDefinitionDialog({
                 <span>
                   <strong>{service.name}</strong>
                   <small>
-                    {formatMoney(service.priceMinor, service.currency)} per
-                    lesson
+                    <DisplayMoney
+                      minor={service.priceMinor}
+                      currency={service.currency}
+                    />{" "}
+                    per lesson
                   </small>
                 </span>
               </label>

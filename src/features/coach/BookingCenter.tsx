@@ -1,3 +1,8 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
+import {
+  applicableStudentRate,
+  coachLessonPrice,
+} from "../../domain/studentPricing";
 import { CoachLessonBilling } from "../finance/CoachLessonBilling";
 import { lessonBillingStatus } from "../../domain/lessonPayment";
 import {
@@ -907,6 +912,7 @@ function ServiceDialog({
     checked
       ? [...new Set([...items, item])]
       : items.filter((current) => current !== item);
+  const priceUnit = 10 ** currencyMinorDigits(value.currency);
   return (
     <Drawer
       title={service ? "Edit service" : "Add service"}
@@ -976,17 +982,19 @@ function ServiceDialog({
         <fieldset className="editor-group full">
           <legend>Pricing</legend>
           <label>
-            Price (USD)
+            Price ({value.currency})
             <input
               type="number"
               min="0"
-              step="0.01"
+              step={1 / priceUnit}
               required
-              value={value.priceMinor / 100}
+              value={value.priceMinor / priceUnit}
               onChange={(event) =>
                 setValue({
                   ...value,
-                  priceMinor: Math.round(Number(event.target.value) * 100),
+                  priceMinor: Math.round(
+                    Number(event.target.value) * priceUnit,
+                  ),
                 })
               }
             />
@@ -1021,37 +1029,42 @@ function ServiceDialog({
             </label>
           )}
           <label>
-            Extra charge for in-person lessons (USD)
+            Extra charge for in-person lessons ({value.currency})
             <input
               type="number"
               min="0"
-              step="0.01"
+              step={1 / priceUnit}
               value={
-                Number(value.locationPriceAdjustments.in_person || 0) / 100
+                Number(value.locationPriceAdjustments.in_person || 0) /
+                priceUnit
               }
               onChange={(event) =>
                 setValue({
                   ...value,
                   locationPriceAdjustments: {
                     ...value.locationPriceAdjustments,
-                    in_person: Math.round(Number(event.target.value) * 100),
+                    in_person: Math.round(
+                      Number(event.target.value) * priceUnit,
+                    ),
                   },
                 })
               }
             />
           </label>
           <label>
-            Deposit (USD)
+            Deposit ({value.currency})
             <input
               type="number"
               min="0"
-              max={value.priceMinor / 100}
-              step="0.01"
-              value={value.depositMinor / 100}
+              max={value.priceMinor / priceUnit}
+              step={1 / priceUnit}
+              value={value.depositMinor / priceUnit}
               onChange={(event) =>
                 setValue({
                   ...value,
-                  depositMinor: Math.round(Number(event.target.value) * 100),
+                  depositMinor: Math.round(
+                    Number(event.target.value) * priceUnit,
+                  ),
                 })
               }
             />
@@ -2202,8 +2215,16 @@ function createDemoManualBooking(
       payload.historical && payload.historical_financial === "record_only"
         ? 0
         : payload.price_minor == null
-          ? service.priceMinor +
-            Number(service.locationPriceAdjustments[location] || 0)
+          ? coachLessonPrice(
+              service,
+              location,
+              applicableStudentRate(
+                draft.studentPricingRules,
+                student,
+                service.id,
+                Date.parse(startsAt),
+              ),
+            )
           : Number(payload.price_minor),
     now = new Date().toISOString();
   const outcome = (

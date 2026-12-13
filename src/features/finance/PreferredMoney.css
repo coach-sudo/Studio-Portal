@@ -1,0 +1,37 @@
+.display-currency-setting {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+  max-inline-size: 32rem;
+}
+.display-currency-setting label {
+  font-weight: 600;
+}
+.display-currency-setting select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.display-money {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.display-money-detail {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.display-original-balances {
+  flex-basis: 100%;
+  font-size: 0.875rem;
+}
+.display-converted-balance {
+  display: grid;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.display-converted-balance > small {
+  display: block;
+}
+.display-original-balances strong {
+  font-weight: 400;
+}

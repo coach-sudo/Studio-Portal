@@ -1,3 +1,4 @@
+import { StudioDisplayCurrency } from "../features/finance/DisplayCurrencyContext";
 import {
   Menu,
   PanelLeftClose,
@@ -134,7 +135,9 @@ export function AppShell() {
             <UserRound size={17} aria-hidden="true" />
           </Link>
         </WorkspaceToolbar>
-        <Outlet />
+        <StudioDisplayCurrency currency={data?.settings.currency}>
+          <Outlet />
+        </StudioDisplayCurrency>
       </main>
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {coachNavigation.slice(0, 4).map(({ to, label, icon: Icon }) => (

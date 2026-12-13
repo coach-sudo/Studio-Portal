@@ -1,3 +1,4 @@
+import { StudioDisplayCurrency } from "../finance/DisplayCurrencyContext";
 import { z } from "zod";
 import { workSectionSearch } from "../../hooks/useWorkView";
 import {
@@ -379,7 +380,7 @@ function PortalWorkspace({
       .slice(0, 2) || "SS";
   const identityPhoto =
     role === "student" ? person?.profilePhotoUrl : undefined;
-  return (
+  const portal = (
     <div
       className={`student-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
     >
@@ -771,5 +772,10 @@ function PortalWorkspace({
         </Dialog>
       )}
     </div>
+  );
+  return (
+    <StudioDisplayCurrency currency={data.settings.currency}>
+      {portal}
+    </StudioDisplayCurrency>
   );
 }

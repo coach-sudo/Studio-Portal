@@ -1,3 +1,5 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { CircleDollarSign } from "lucide-react";
@@ -14,7 +16,6 @@ import { studioCommand } from "../../data/bookingCommands";
 import { useInvoices } from "../../data/invoices";
 import {
   formatMoney,
-  formatCurrencyAmount,
   packageSummary,
   studentBalanceMinor,
 } from "../../domain/finance";
@@ -24,6 +25,7 @@ import {
   recentLessonDuration,
   sortPackageDefinitions,
 } from "../../domain/packageSelection";
+import { bookingForLesson } from "../../domain/packageForecast";
 import { formatStudioDate, studioDateKey } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
@@ -174,9 +176,10 @@ export function Payments({
     (pkg) => !pkg.expiresAt || Date.parse(pkg.expiresAt) > Date.now(),
   );
   const autoApplyOnAssign = pkgs.length > 0 && pkgs.every((p) => p.autoApply);
+  const balanceUnit = 10 ** currencyMinorDigits(data.settings.currency);
   const adjustBalance = async (event: FormEvent) => {
     event.preventDefault();
-    const amountMinor = Math.round(Number(balanceAmount) * 100);
+    const amountMinor = Math.round(Number(balanceAmount) * balanceUnit);
     if (!amountMinor || balanceReason.trim().length < 3) return;
     try {
       if (isDemo) {
@@ -202,7 +205,7 @@ export function Payments({
             currency: data.settings.currency,
             reason: balanceReason.trim(),
           },
-          reason: "Coach adjusted student dollar balance",
+          reason: "Coach adjusted student account credit",
         });
         await invalidateStudioDomains(queryClient, [
           "finance",
@@ -213,7 +216,7 @@ export function Payments({
       setAdjustingBalance(false);
       setBalanceAmount("0.00");
       setNotice(
-        `${amountMinor > 0 ? "Added" : "Removed"} ${formatMoney(Math.abs(amountMinor))} ${amountMinor > 0 ? "of account credit" : "from the account balance"}.`,
+        `${amountMinor > 0 ? "Added" : "Removed"} ${formatMoney(Math.abs(amountMinor), data.settings.currency)} ${amountMinor > 0 ? "of account credit" : "from the account balance"}.`,
       );
     } catch (reason) {
       setNotice(
@@ -482,10 +485,19 @@ export function Payments({
                       {canRecordDirectLessonPayment(lesson) &&
                         lesson.priceMinor !== undefined && (
                           <strong>
-                            {formatMoney(
-                              lesson.priceMinor - (lesson.paidMinor ?? 0),
-                              data.settings.currency,
-                            )}
+                            <DisplayMoney
+                              minor={
+                                lesson.priceMinor - (lesson.paidMinor ?? 0)
+                              }
+                              currency={
+                                bookingForLesson(lesson, data)?.currency ??
+                                data.bookingServices.find(
+                                  ({ id }) => id === lesson.serviceId,
+                                )?.currency ??
+                                data.settings.currency
+                              }
+                              showOriginal
+                            />
                           </strong>
                         )}
                       <Link
@@ -590,7 +602,11 @@ export function Payments({
                     )}
                   </div>
                   <strong>
-                    {formatCurrencyAmount(p.amountMinor, p.currency)}
+                    <DisplayMoney
+                      minor={p.amountMinor}
+                      currency={p.currency}
+                      date={p.createdAt}
+                    />
                   </strong>
                 </article>
               ))}
@@ -659,10 +675,14 @@ export function Payments({
         </ul>
         {!activePackages.length && <p>No active packages.</p>}
       </Section>
-      <section className="billing-disclosure-list" aria-label="Billing tools">
+      <section
+        className="billing-disclosure-list billing-tools"
+        aria-label="Billing tools"
+      >
         <h2>Billing tools</h2>
         <details
           className="disclosure-section"
+          name="student-billing-tools"
           ref={creditsDisclosure}
           open={
             params.get("section") === "credits" ||
@@ -678,40 +698,43 @@ export function Payments({
             initialPackageId={selectedPackage}
           />
         </details>
-        <details className="disclosure-section">
+        {pricing}
+        <details className="disclosure-section" name="student-billing-tools">
           <summary>Billing settings and forecasts</summary>
           <StudentFinancialSetup data={data} student={student} />
         </details>
-        <details className="disclosure-section">
+        <details className="disclosure-section" name="student-billing-tools">
           <summary>Payment reminders</summary>
           <PaymentReminderSteps data={data} student={student} isDemo={isDemo} />
         </details>
-        <details className="disclosure-section" id="payment-arrangements">
-          <summary>Dollar balance adjustments</summary>
-          <div className="metric-strip compact-metrics">
-            <div>
-              <small>Dollar account credit</small>
-              <strong>
-                {formatCurrencyAmount(
-                  Math.max(
-                    0,
-                    studentBalanceMinor(
-                      student.id,
-                      data.payments,
-                      data.settings.currency,
-                    ),
+        <details
+          className="disclosure-section"
+          id="payment-arrangements"
+          name="student-billing-tools"
+        >
+          <summary>Account credit</summary>
+          <div className="credit-setting">
+            <strong>
+              <DisplayMoney
+                minor={Math.max(
+                  0,
+                  studentBalanceMinor(
+                    student.id,
+                    data.payments,
+                    data.settings.currency,
                   ),
-                  data.settings.currency,
                 )}
-              </strong>
-            </div>
+                currency={data.settings.currency}
+              />
+            </strong>
+            <button onClick={() => setAdjustingBalance(true)}>
+              Adjust account credit
+            </button>
           </div>
-          <button onClick={() => setAdjustingBalance(true)}>
-            Adjust dollar balance
-          </button>
         </details>
         {isDemo && (
-          <Section title="Packages" marked>
+          <details className="disclosure-section" name="student-billing-tools">
+            <summary>Package history</summary>
             <ListControls
               page={packagePage.page}
               pageCount={packagePage.pageCount}
@@ -728,7 +751,11 @@ export function Payments({
                   <div>
                     <strong>{pkg.name}</strong>
                     <small>
-                      {formatCurrencyAmount(pkg.priceMinor, pkg.currency)}
+                      <DisplayMoney
+                        minor={pkg.priceMinor}
+                        currency={pkg.currency}
+                        date={pkg.createdAt}
+                      />
                     </small>
                   </div>
                   <Status tone="good">
@@ -749,9 +776,8 @@ export function Payments({
                 />
               )}
             </div>
-          </Section>
+          </details>
         )}
-        {pricing}
       </section>
       {recording &&
         (paymentLesson ? (
@@ -844,7 +870,7 @@ export function Payments({
       )}
       {adjustingBalance && (
         <Dialog
-          title="Adjust dollar balance"
+          title="Adjust account credit"
           description="This is money on the account, separate from lesson credits. Positive amounts add studio credit; negative amounts correct or remove it."
           onClose={() => setAdjustingBalance(false)}
         >
@@ -854,13 +880,12 @@ export function Payments({
               <input
                 required
                 type="number"
-                step="0.01"
+                step={1 / balanceUnit}
                 min="-10000"
                 max="10000"
                 value={balanceAmount}
                 onChange={(event) => setBalanceAmount(event.target.value)}
               />
-              <small>Examples: 25.00 adds $25; -10.00 removes $10.</small>
             </label>
             <label className="full">
               Reason

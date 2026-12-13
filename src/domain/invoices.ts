@@ -108,6 +108,10 @@ export const invoiceDue = (invoice: Invoice) =>
           (invoice.waived_minor ?? 0),
       );
 
+export const hasOpenInvoiceBalance = (invoice: Invoice) =>
+  (invoice.status === "open" || invoice.status === "partially_paid") &&
+  invoiceDue(invoice) > 0;
+
 export function lessonInvoiceFor(
   invoices: readonly Invoice[],
   lessonId: string,

@@ -289,7 +289,10 @@ export function StudentBookings({
           <h1>Schedule</h1>
         </div>
         {canManageLessons && (
-          <a className="button-link primary" href="/book">
+          <a
+            className="button-link primary"
+            href={`/book?student=${encodeURIComponent(studentId)}`}
+          >
             <CalendarDays />
             Book a lesson
           </a>

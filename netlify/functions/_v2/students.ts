@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { AppError, json } from "../_shared/http";
 import { dispatchOutbox } from "../_shared/outbox-dispatch";
 import { portalOrigin } from "../_shared/portal-url";
@@ -648,6 +649,39 @@ export async function handleStudentsCommands(
         ? [`calendar_attendees_queued:${queuedCalendarUpdates}`]
         : [],
     });
+  }
+
+  if (domain === "pricing" && input.command === "save_arrangement") {
+    const studioId = await requireCoach();
+    const { data, error } = await db.auth.getUser();
+    if (error || !data.user) throw new Error("FORBIDDEN");
+    const { studentId, serviceId, ...terms } = z
+      .object({
+        studentId: z.uuid(),
+        serviceId: z.uuid(),
+        startsAt: z.iso.datetime({ offset: true }).optional(),
+        endsAt: z.iso.datetime({ offset: true }).optional(),
+        endOnly: z.boolean().default(false),
+        priceMinor: z.number().int().min(0).max(100000000).optional(),
+        depositMinor: z.number().int().min(0).max(100000000).optional(),
+        locationPriceAdjustments: z
+          .record(z.string(), z.number().int())
+          .optional(),
+        reason: z.string().trim().max(1000).optional(),
+      })
+      .parse(input.payload);
+    const result = await serviceClient().rpc("save_student_rate_arrangement", {
+      p_actor: data.user.id,
+      p_studio: studioId,
+      p_student: studentId,
+      p_service: serviceId,
+      p_version: input.expectedVersion,
+      p_value: terms,
+      p_key: "pricing:" + input.idempotencyKey,
+      ...(input.entityId ? { p_rule: z.uuid().parse(input.entityId) } : {}),
+    });
+    if (result.error) throw result.error;
+    return json({ resource: result.data, queuedSideEffects: [] });
   }
 
   if (domain === "pricing" && input.command === "upsert_student_rate") {

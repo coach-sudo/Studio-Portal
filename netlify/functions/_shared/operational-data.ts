@@ -319,6 +319,7 @@ export async function loadOperationalData(
       definitionId: row.definition_id ?? undefined,
       studentId: row.student_id,
       name: row.name,
+      createdAt: row.created_at,
       expiresAt: row.expires_at ?? undefined,
       priceMinor: row.price_minor,
       currency: row.currency,

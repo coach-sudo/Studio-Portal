@@ -1,3 +1,9 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
+import {
+  applicableStudentRate,
+  coachLessonPrice,
+} from "../../domain/studentPricing";
+import { DisplayMoney } from "../finance/PreferredMoney";
 import { seriesDates } from "../../domain/booking";
 import { CheckCircle2, MoreHorizontal, RefreshCw } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -308,6 +314,19 @@ export function ManualBookingDialog({
       : [];
   const formId = useId();
   const candidates = zonedInputInstants(startsAt, timezone);
+  const previewStart = candidates.length === 1 ? candidates[0] : fold;
+  const rate =
+    service && previewStart
+      ? applicableStudentRate(
+          data.studentPricingRules,
+          data.students.find((item) => item.id === studentId),
+          service.id,
+          Date.parse(previewStart),
+        )
+      : undefined;
+  const basePrice = service ? coachLessonPrice(service, location, rate) : 0;
+  const priceCurrency = service?.currency ?? data.settings.currency;
+  const priceUnit = 10 ** currencyMinorDigits(priceCurrency);
   useEffect(() => {
     if (service && !service.locationOptions.includes(location))
       setLocation(service.defaultLocation);
@@ -503,7 +522,9 @@ export function ManualBookingDialog({
             location,
             location_label: locationLabel,
             price_minor:
-              customPrice === "" ? null : Math.round(Number(customPrice) * 100),
+              customPrice === ""
+                ? null
+                : Math.round(Number(customPrice) * priceUnit),
             mark_paid: recurrence ? false : markPaid,
             ...repeatFields,
             reason,
@@ -666,6 +687,21 @@ export function ManualBookingDialog({
             }}
           />
         </label>
+        {service && previewStart && mode === "schedule" && (
+          <p className="full">
+            {customPrice !== ""
+              ? "Manual price"
+              : rate
+                ? "Individualized price"
+                : "Service price"}{" "}
+            <DisplayMoney
+              minor={customPrice !== "" ? Math.round(Number(customPrice) * priceUnit) : basePrice}
+              currency={service.currency}
+              showOriginal
+            />
+            {recurrence ? " for the first lesson" : ""}
+          </p>
+        )}
         {dateError && (
           <p id={`${formId}-error`} className="inline-error full" role="alert">
             {dateError}
@@ -817,24 +853,16 @@ export function ManualBookingDialog({
           </label>
         )}
         <label htmlFor={`${formId}-price`}>
-          Custom price (USD)
+          Custom price ({priceCurrency})
           <input
             id={`${formId}-price`}
             type="number"
             disabled={mode === "historical" && financial === "record_only"}
             min="0"
-            step="0.01"
+            step={1 / priceUnit}
             value={customPrice}
             onChange={(event) => setCustomPrice(event.target.value)}
-            placeholder={
-              service
-                ? String(
-                    (service.priceMinor +
-                      Number(service.locationPriceAdjustments[location] || 0)) /
-                      100,
-                  )
-                : ""
-            }
+            placeholder={service ? String(basePrice / priceUnit) : ""}
           />
           <small>
             Leave blank to apply the service rate and any pricing rule for this

@@ -1,3 +1,5 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
+import { PreferredCurrencySetting } from "../finance/PreferredCurrencySetting";
 import { WritingArea } from "../../components/WritingArea";
 import {
   CalendarClock,
@@ -299,7 +301,10 @@ export function StudioSettings({
           </p>
         )}
         {panel === "profile" && (
-          <SettingsOverview studio={data.studioId} isDemo={isDemo} />
+          <>
+            <PreferredCurrencySetting />
+            <SettingsOverview studio={data.studioId} isDemo={isDemo} />
+          </>
         )}
         {panel === "profile" && (
           <StudioForm
@@ -582,7 +587,18 @@ export function StudioForm({
               id="gift-coach-bio"
               value={form.bookingPage.giftCoachIntro?.bio || ""}
               maxLength={650}
-              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, bio: e.target.value } } })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  bookingPage: {
+                    ...form.bookingPage,
+                    giftCoachIntro: {
+                      ...form.bookingPage.giftCoachIntro,
+                      bio: e.target.value,
+                    },
+                  },
+                })
+              }
             />
           </label>
           <label htmlFor="gift-coach-headshot">
@@ -591,7 +607,18 @@ export function StudioForm({
               id="gift-coach-headshot"
               type="url"
               value={form.bookingPage.giftCoachIntro?.headshotUrl || ""}
-              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, headshotUrl: e.target.value } } })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  bookingPage: {
+                    ...form.bookingPage,
+                    giftCoachIntro: {
+                      ...form.bookingPage.giftCoachIntro,
+                      headshotUrl: e.target.value,
+                    },
+                  },
+                })
+              }
             />
           </label>
           <label htmlFor="gift-coach-website">
@@ -600,7 +627,18 @@ export function StudioForm({
               id="gift-coach-website"
               type="url"
               value={form.bookingPage.giftCoachIntro?.websiteUrl || ""}
-              onChange={(e) => setForm({ ...form, bookingPage: { ...form.bookingPage, giftCoachIntro: { ...form.bookingPage.giftCoachIntro, websiteUrl: e.target.value } } })}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  bookingPage: {
+                    ...form.bookingPage,
+                    giftCoachIntro: {
+                      ...form.bookingPage.giftCoachIntro,
+                      websiteUrl: e.target.value,
+                    },
+                  },
+                })
+              }
             />
           </label>
         </details>
@@ -629,7 +667,7 @@ export function StudioForm({
           <small>Used for studio booking times and report dates.</small>
         </label>
         <label>
-          Currency
+          Studio base currency
           <select
             value={form.currency}
             onChange={(e) => setForm({ ...form, currency: e.target.value })}
@@ -639,7 +677,7 @@ export function StudioForm({
             <option>GBP</option>
             <option>EUR</option>
           </select>
-          <small>Default currency for future studio transactions.</small>
+          <small>Used for new studio transactions and default reporting.</small>
         </label>
         <fieldset className="full option-fieldset">
           <legend>Studio colors</legend>
@@ -889,7 +927,8 @@ function PricingForm({
   const [rates, setRates] = useState(value.lessonRatesMinor),
     [reminders, setReminders] = useState(value.reminderHours.join(", ")),
     [reminderError, setReminderError] = useState("");
-  const dollars = (minor: number) => minor / 100;
+  const priceUnit = 10 ** currencyMinorDigits(value.currency);
+  const majorPrice = (minor: number) => minor / priceUnit;
   return (
     <Section title="Rates & reminders" marked>
       <form
@@ -920,12 +959,12 @@ function PricingForm({
             <input
               type="number"
               min="0"
-              step="0.01"
-              value={dollars(rates[duration])}
+              step={1 / priceUnit}
+              value={majorPrice(rates[duration])}
               onChange={(e) =>
                 setRates({
                   ...rates,
-                  [duration]: Math.round(Number(e.target.value) * 100),
+                  [duration]: Math.round(Number(e.target.value) * priceUnit),
                 })
               }
             />
@@ -936,12 +975,12 @@ function PricingForm({
           <input
             type="number"
             min="0"
-            step="0.01"
-            value={dollars(rates.intro)}
+            step={1 / priceUnit}
+            value={majorPrice(rates.intro)}
             onChange={(e) =>
               setRates({
                 ...rates,
-                intro: Math.round(Number(e.target.value) * 100),
+                intro: Math.round(Number(e.target.value) * priceUnit),
               })
             }
           />

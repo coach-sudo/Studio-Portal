@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Section } from "../../components/Primitives";
-import { formatMoney } from "../../domain/finance";
+import { DisplayBalanceTotal, DisplayMoney } from "../finance/PreferredMoney";
 import type { ReadinessData } from "../../domain/lessonReadiness";
 import type { Student } from "../../domain/model";
 import { studentFinancialSummary } from "../../domain/studentFinancialSummary";
@@ -14,23 +14,23 @@ export function StudentFinancialSetup({
   student,
   now = Date.now(),
 }: {
-  data: ReadinessData;
+  data: ReadinessData & {
+    bookingServices?: readonly { id: string; currency: string }[];
+  };
   student: Student;
   now?: number;
 }) {
   const {
     payer,
-    upcoming,
     forecasts,
-    currentRate,
     next,
-    outstandingMinor,
+    outstanding,
     requiresReconciliation,
     nextPaymentDueAt,
   } = studentFinancialSummary(student, data, now);
   return (
     <div className="financial-setup">
-      <Section title="Financial setup" marked>
+      <Section title="Financial setup" flush>
         {packageCoverageRecommendations(
           student.id,
           student.studioId,
@@ -45,9 +45,7 @@ export function StudentFinancialSetup({
           <div>
             <dt>Billing structure</dt>
             <dd>
-              {forecasts.length
-                ? "Package credits / PAYG as applicable"
-                : "Pay as you go"}
+              {forecasts.length ? "Credits and pay as you go" : "Pay as you go"}
             </dd>
           </div>
           <div>
@@ -56,68 +54,91 @@ export function StudentFinancialSetup({
               {payer.name || "Not configured"}
               {payer.needsConfiguration ? " · Needs configuration" : ""}{" "}
               <Link to={`/coach/students/${student.id}/account`}>
-                Manage responsibility
+                Manage payer
               </Link>
             </dd>
           </div>
           <div>
-            <dt>Default rate</dt>
-            <dd>
-              {currentRate == null
-                ? "Not configured"
-                : formatMoney(currentRate, data.settings.currency)}
-            </dd>
-          </div>
-          <div>
             <dt>Payment method</dt>
-            <dd>
-              {student.paymentMethodSummary ||
-                "No saved payment method summary"}
-            </dd>
+            <dd>{student.paymentMethodSummary || "None saved"}</dd>
           </div>
           <div>
-            <dt>Recorded outstanding balance</dt>
+            <dt>Outstanding balance</dt>
             <dd>
-              {formatMoney(outstandingMinor, data.settings.currency)}
-              {requiresReconciliation
-                ? " · Some lessons require reconciliation"
-                : ""}
+              {outstanding.length ? (
+                <DisplayBalanceTotal
+                  amounts={outstanding}
+                  className="billing-amounts"
+                />
+              ) : requiresReconciliation ? (
+                "Review needed"
+              ) : (
+                "None recorded"
+              )}
+              {requiresReconciliation && outstanding.length > 0 && (
+                <small>Some lessons need reconciliation</small>
+              )}
             </dd>
           </div>
           <div>
             <dt>Next lesson</dt>
             <dd>
-              {next
-                ? `${formatStudioDateTime(next.lesson.startsAt, data.settings.timezone)} · ${coverageLabels[next.readiness.financial.state]}${next.readiness.financial.amountDueMinor ? ` · ${formatMoney(next.readiness.financial.amountDueMinor, data.settings.currency)}` : ""}`
-                : "None scheduled"}
+              {next ? (
+                <>
+                  {formatStudioDateTime(
+                    next.lesson.startsAt,
+                    data.settings.timezone,
+                  )}{" "}
+                  · {coverageLabels[next.readiness.financial.state]}
+                  {next.readiness.financial.amountDueMinor > 0 && (
+                    <>
+                      {" "}
+                      ·{" "}
+                      <DisplayMoney
+                        minor={next.readiness.financial.amountDueMinor}
+                        currency={next.currency}
+                        showOriginal
+                      />
+                    </>
+                  )}
+                </>
+              ) : (
+                "None scheduled"
+              )}
             </dd>
           </div>
-          <div>
-            <dt>Next payment timing</dt>
-            <dd>
-              {nextPaymentDueAt
-                ? formatStudioDateTime(nextPaymentDueAt, data.settings.timezone)
-                : next?.readiness.financial.amountDueMinor
-                  ? "No separate due date recorded; review before the lesson."
-                  : "No recorded payment due for the next lesson."}
-            </dd>
-          </div>
+          {(nextPaymentDueAt ||
+            Boolean(next?.readiness.financial.amountDueMinor)) && (
+            <div>
+              <dt>Next payment due</dt>
+              <dd>
+                {nextPaymentDueAt
+                  ? formatStudioDateTime(
+                      nextPaymentDueAt,
+                      data.settings.timezone,
+                    )
+                  : "No due date recorded"}
+              </dd>
+            </div>
+          )}
         </dl>
         {forecasts.map((forecast) => (
-          <div className="communication-card" key={forecast.packageId}>
+          <div className="billing-forecast" key={forecast.packageId}>
             <strong>
               {data.packages.find((pkg) => pkg.id === forecast.packageId)?.name}
             </strong>
             <p>
-              {forecast.currentCredits} available credits ·{" "}
-              {forecast.reservedLessonIds.length} already reserved ·{" "}
-              {forecast.expectedConsumption} expected additional credits ·{" "}
-              {forecast.projectedCredits} projected balance
+              {forecast.projectedCredits} credits projected after upcoming
+              lessons
+              {forecast.expectedConsumption > 0 &&
+                ` · ${forecast.expectedConsumption} planned`}
+              {forecast.reservedLessonIds.length > 0 &&
+                ` · ${forecast.reservedLessonIds.length} reserved`}
             </p>
             <p>
               {forecast.uncoveredLessonIds.length
                 ? `Package shortfall: ${forecast.uncoveredLessonIds.length} uncovered upcoming lesson(s).`
-                : "Currently scheduled eligible lessons are covered."}
+                : "Upcoming eligible lessons are covered."}
               {forecast.firstUncoveredLessonId
                 ? ` First uncovered: ${formatStudioDateTime(data.lessons.find((lesson) => lesson.id === forecast.firstUncoveredLessonId)!.startsAt, data.settings.timezone)}.`
                 : ""}
@@ -130,13 +151,6 @@ export function StudentFinancialSetup({
             )}
           </div>
         ))}
-        {!forecasts.length && (
-          <p>No package is assigned. {upcoming.length} upcoming lesson(s).</p>
-        )}
-        <p>
-          Forecasts do not consume credits. The payment and credit ledgers
-          remain authoritative.
-        </p>
       </Section>
     </div>
   );

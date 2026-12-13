@@ -7,7 +7,9 @@ import type { Student } from "./model";
 /** Booking balances are counted once even when a series maps several lessons to one booking. */
 export function studentFinancialSummary(
   student: Student,
-  data: ReadinessData,
+  data: ReadinessData & {
+    bookingServices?: readonly { id: string; currency: string }[];
+  },
   now: number,
 ) {
   const upcoming = data.lessons
@@ -20,8 +22,16 @@ export function studentFinancialSummary(
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const next = upcoming[0];
   const counted = new Set<string>();
-  let outstandingMinor = 0,
-    requiresReconciliation = false;
+  const outstanding = new Map<string, number>();
+  function currencyFor(lesson: (typeof data.lessons)[number]) {
+    return (
+      bookingForLesson(lesson, data)?.currency ||
+      data.bookingServices?.find(({ id }) => id === lesson.serviceId)
+        ?.currency ||
+      data.settings.currency
+    );
+  }
+  let requiresReconciliation = false;
   for (const lesson of data.lessons.filter(
     (lesson) =>
       lesson.studentId === student.id &&
@@ -35,33 +45,33 @@ export function studentFinancialSummary(
     );
     if (!counted.has(key)) {
       counted.add(key);
-      outstandingMinor += readiness.financial.amountDueMinor;
+      if (readiness.financial.amountDueMinor > 0) {
+        const currency = currencyFor(lesson);
+        outstanding.set(
+          currency,
+          (outstanding.get(currency) ?? 0) + readiness.financial.amountDueMinor,
+        );
+      }
     }
   }
-  const currentRate =
-    data.studentPricingRules
-      .filter(
-        (rule) =>
-          rule.studentId === student.id &&
-          rule.active &&
-          !rule.serviceId &&
-          (!rule.startsAt || Date.parse(rule.startsAt) <= now) &&
-          (!rule.endsAt || Date.parse(rule.endsAt) > now),
-      )
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.priceMinor ??
-    student.defaultRateMinor;
   return {
     payer: paymentResponsibility(student, data.linkedContacts),
     upcoming,
     next: next
-      ? { lesson: next, readiness: evaluateLessonReadiness(next, data, now) }
+      ? {
+          lesson: next,
+          readiness: evaluateLessonReadiness(next, data, now),
+          currency: currencyFor(next),
+        }
       : undefined,
     nextPaymentDueAt: next
       ? bookingForLesson(next, data)?.balanceDueAt
       : undefined,
     forecasts: forecastPackages(student.id, data, now),
-    currentRate,
-    outstandingMinor,
+    outstanding: Array.from(outstanding, ([currency, minor]) => ({
+      currency,
+      minor,
+    })),
     requiresReconciliation,
   };
 }

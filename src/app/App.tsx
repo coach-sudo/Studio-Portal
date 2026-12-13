@@ -1,3 +1,4 @@
+import { AccountDisplayCurrency } from "../features/finance/DisplayCurrencyContext";
 import { WorkspaceLocationProvider } from "../hooks/useWorkspaceLocation";
 import { PageSkeleton } from "../components/Primitives";
 import { lazy, Suspense } from "react";
@@ -107,10 +108,12 @@ const CoachReferrals = lazy(() =>
 export function App() {
   return (
     <StudioStoreProvider>
-      <WorkspaceLocationProvider>
-        <AppRoutes />
-        <InstallPrompt />
-      </WorkspaceLocationProvider>
+      <AccountDisplayCurrency>
+        <WorkspaceLocationProvider>
+          <AppRoutes />
+          <InstallPrompt />
+        </WorkspaceLocationProvider>
+      </AccountDisplayCurrency>
     </StudioStoreProvider>
   );
 }
