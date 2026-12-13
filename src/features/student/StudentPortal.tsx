@@ -190,7 +190,7 @@ export function StudentPortal({
         (!permitted || validated.current !== validationKey));
 
     if (checkingAccess)
-      return <PageSkeleton label="Checking student accessâ€¦" />;
+      return <PageSkeleton label="Checking student access…" />;
     if (authorized.isError)
       return (
         <main className="public-empty">
@@ -202,7 +202,7 @@ export function StudentPortal({
       );
     // Resolve and authorize the learner URL before starting workspace queries.
     if (!requested && permitted)
-      return <PageSkeleton label="Checking student accessâ€¦" />;
+      return <PageSkeleton label="Checking student access…" />;
   }
 
   if (!selected || !permitted) {
@@ -298,7 +298,7 @@ function PortalWorkspace({
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
   useEffect(() => {
     if (data?.settings.studioName)
-      document.title = `${data.settings.studioName} â€” ${role === "guardian" ? "Guardian" : "Student"} Â· Coachâ€™D`;
+      document.title = `${data.settings.studioName} — ${role === "guardian" ? "Guardian" : "Student"} · Coach’D`;
   }, [data?.settings.studioName, role]);
   useEffect(
     () => applyStudioBranding(data?.settings.branding),
@@ -333,7 +333,7 @@ function PortalWorkspace({
       </main>
     );
   if (isLoading || (isFetching && !data))
-    return <PageSkeleton label="Preparing your workspaceâ€¦" />;
+    return <PageSkeleton label="Preparing your workspace…" />;
   if (!data) return <RecordUnavailable fallback="/portal" />;
   const person = data.students[0];
   const linkedAccess =
@@ -394,7 +394,7 @@ function PortalWorkspace({
           )}
           {!data.settings.branding?.logoUrl && (
             <span className="shell-mark" aria-hidden="true">
-              Câ€™D
+              C’D
             </span>
           )}
           <div className="wordmark">Coach'D</div>
@@ -495,7 +495,7 @@ function PortalWorkspace({
               </label>
             ) : (
               <span className="portal-current-learner">
-                {studentDisplayName}â€™s workspace
+                {studentDisplayName}’s workspace
               </span>
             ))
           }
@@ -512,7 +512,7 @@ function PortalWorkspace({
         <Suspense
           fallback={
             <div className="loading" role="status">
-              Opening this sectionâ€¦
+              Opening this section…
             </div>
           }
         >
