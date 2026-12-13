@@ -69,6 +69,7 @@ export function LessonArrival({
   return (
     <ArrivalControl
       key={identity + ":" + lesson?.id + ":" + student + ":" + lesson?.version}
+      showLabel={!lesson?.locationLabel?.startsWith("In person · ")}
       lesson={lesson?.id}
       student={student}
       token={token}
@@ -76,10 +77,12 @@ export function LessonArrival({
   );
 }
 function ArrivalControl({
+  showLabel,
   lesson,
   student,
   token,
 }: {
+  showLabel: boolean;
   lesson?: string;
   student?: string;
   token?: string;
@@ -153,7 +156,7 @@ function ArrivalControl({
       {info && (
         <>
           <small>
-            {info.label && "In person · " + info.label + " · "}
+            {showLabel && info.label && "In person · " + info.label + " · "}
             {info.missing
               ? "Contact the studio for directions."
               : info.override

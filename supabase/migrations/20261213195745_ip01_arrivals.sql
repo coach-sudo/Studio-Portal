@@ -23,7 +23,8 @@ create index arrival_pending on lesson_ops.arrival(changed) where pending is not
 -- Lock the reviewed location while creating an in-person checkout or hold.
 create function lesson_ops.check_arrival_revision() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- if new.location='in_person' and new.status in ('held','pending_payment') then
+ -- Legacy privileged writers have no reviewed revision. The public handler always requires it.
+ if new.location='in_person' and new.status in ('held','pending_payment') and new.policy_snapshot ? 'arrivalRevision' then
   perform from lesson_ops.studio_arrival c where c.studio_id=new.studio_id and enabled
     and c.revision::text=new.policy_snapshot->>'arrivalRevision' for share;
   if not found then raise exception 'VERSION_CONFLICT: Review the current studio location.'; end if;

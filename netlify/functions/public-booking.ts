@@ -915,7 +915,7 @@ async function createBooking(request: Request, context: Context) {
           "VALIDATION_FAILED: No eligible package has enough credits for these lessons.",
         );
     }
-    if (occurrenceStarts.length > 1) {
+    if (occurrenceStarts.length > 1 || (input.location === "in_person" && !input.offeringId)) {
       const [
         { data: rules, error: ruleError },
         { data: exceptions, error: exceptionError },
@@ -947,10 +947,18 @@ async function createBooking(request: Request, context: Context) {
             return (
               local.weekday === rule.weekday &&
               local.minutes >= timeMinutes(rule.starts_at_local) &&
+              (input.location !== "in_person" ||
+                ((local.minutes - timeMinutes(rule.starts_at_local)) % service.slot_interval_minutes === 0 && Date.parse(value) % 60000 === 0)) &&
               local.minutes + Number(service.duration_minutes) <=
                 timeMinutes(rule.ends_at_local)
             );
           }),
+          extraWindow = input.location === "in_person" && (exceptions || []).some(
+            item => item.kind === "available" &&
+              Date.parse(item.starts_at) <= Date.parse(value) &&
+              Date.parse(item.ends_at) >= occurrenceEnd &&
+              (Date.parse(value) - Date.parse(item.starts_at)) % (service.slot_interval_minutes * 60000) === 0,
+          ),
           blocked = (exceptions || []).some(
             (item) =>
               item.kind === "unavailable" &&
@@ -961,7 +969,7 @@ async function createBooking(request: Request, context: Context) {
                 new Date(item.ends_at).getTime(),
               ),
           );
-        if (!withinRule || blocked)
+        if ((!withinRule && !extraWindow) || blocked)
           throw new Error(`SLOT_UNAVAILABLE: ${formatStudioDateTime(value, bookingTimezone)} is unavailable. Review the proposed dates.`);
       }
     }

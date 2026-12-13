@@ -396,7 +396,7 @@ export function StudentBookings({
                       {lesson.meetingProvider === "google_meet" ||
                       lesson.locationType === "virtual"
                         ? "Google Meet"
-                        : "In person"}
+                        : lesson.locationLabel || "In person"}
                     </small>
                     <span>
                       {series && (

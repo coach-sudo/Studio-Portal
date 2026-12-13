@@ -41,6 +41,11 @@ begin
  insert into public.students(id,studio_id,full_name,email) values(guest,studio,'Guest',guest||'@example.test');
  insert into public.booking_services(id,studio_id,slug,name,category,duration_minutes,price_minor,currency,location_options)
  values(svc,studio,'demo','Demo','private',60,6000,'USD',array['google_meet','in_person']);
+ begin
+   insert into public.bookings(studio_id,reference,service_id,guest_name,guest_email,starts_at,ends_at,timezone,location,status,payment_policy,payment_status,total_minor,paid_minor,currency,policy_snapshot,manage_token_hash)
+   values(studio,bk::text,svc,'Guest',guest||'@example.test',now()+interval '6 days',now()+interval '6 days 1 hour','UTC','in_person','pending_payment','pay_now','processing',6000,0,'USD',jsonb_build_object('arrivalRevision',gen_random_uuid()),hash);
+   raise exception 'stale review accepted';
+ exception when others then if sqlerrm not like 'VERSION_CONFLICT:%' then raise; end if; end;
  insert into public.bookings(id,studio_id,reference,service_id,student_id,guest_name,guest_email,starts_at,ends_at,timezone,location,status,payment_policy,payment_status,total_minor,paid_minor,currency,policy_snapshot,pricing_snapshot,manage_token_hash,stripe_checkout_session_id)
  values(bk,studio,bk::text,svc,guest,'Guest',guest||'@example.test',now()+interval '6 days',now()+interval '6 days 1 hour','UTC','in_person','pending_payment','pay_now','processing',6000,0,'USD',jsonb_build_object('arrivalRevision',saved->>'revision','arrivalGuest',true),'{}',hash,bk::text);
  insert into public.lessons(id,student_id,studio_id,topic,starts_at,ends_at,status,location_type,meeting_provider,location_label,price_minor,payment_status)

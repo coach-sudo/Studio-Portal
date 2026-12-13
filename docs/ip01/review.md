@@ -29,7 +29,7 @@ The rollback SQL fixture exercises service-only grants, ownership, payer denial,
 
 Migration `20261213195745_ip01_arrivals.sql` adds private configuration, per-lesson snapshots, release audit, checkout review holds, booking and lesson triggers, and one service-only RPC. No backfill. Public labels remain on lessons. The existing automation worker removes expired snapshots after 30 days and queues eligible updates through the existing outbox. Old messages and copied details cannot be recalled.
 
-Keep production on SH-D pending independent review, coach acceptance and separate release authorization. An older client cannot submit a reviewed in-person location revision. A rollback after migration must account for the insert guard and retire candidate writes before reverting the app. Do not drop audit data or silently revert pricing. Verify generated types, migration replay, grants, deployed browser results, held provider behavior, delayed settlements, refunds and disputes before a production decision.
+Keep production on SH-D pending independent review, coach acceptance and separate release authorization. The new public handler requires a current location revision. Trusted legacy writers without a revision retain their service-role path. Retire candidate writes before reverting the app and pause public in-person booking during rollback. Do not drop audit data or silently revert pricing. Verify generated types, migration replay, grants, deployed browser results, held provider behavior, delayed settlements, refunds and disputes before a production decision.
 
 ## Scope and follow-up
 
