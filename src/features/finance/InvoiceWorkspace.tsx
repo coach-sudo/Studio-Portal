@@ -1,3 +1,4 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
 import { DisplayMoney } from "./PreferredMoney";
 import { WritingArea } from "../../components/WritingArea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -135,6 +136,12 @@ export function InvoiceWorkspace({
   );
   const identity = useSearchIdentity();
   const selectedStudent = selected?.student_id;
+  const paymentUnit =
+    10 ** currencyMinorDigits(selected?.currency ?? data.settings.currency);
+  const paymentDue = selected ? invoiceDue(selected) : 0;
+  const paymentMinor = payment
+    ? Math.round(Number(payment) * paymentUnit)
+    : paymentDue;
   const payer = useQuery({
     queryKey: ["training-payment-payers", identity, selectedStudent],
     enabled: !isDemo && readOnly && !!identity && !!selectedStudent,
@@ -1045,9 +1052,7 @@ export function InvoiceWorkspace({
                   <small>Amount charged</small>{" "}
                   <strong>
                     <DisplayMoney
-                      minor={Math.round(
-                        Number(payment || invoiceDue(selected) / 100) * 100,
-                      )}
+                      minor={paymentMinor}
                       currency={selected.currency}
                       payable
                     />
@@ -1059,9 +1064,7 @@ export function InvoiceWorkspace({
                 onSubmit={(e: FormEvent) => {
                   e.preventDefault();
                   void command(readOnly ? "checkout" : "record_payment", {
-                    amountMinor: Math.round(
-                      Number(payment || invoiceDue(selected) / 100) * 100,
-                    ),
+                    amountMinor: paymentMinor,
                     method,
                   });
                 }}
@@ -1070,11 +1073,11 @@ export function InvoiceWorkspace({
                   Amount ({selected.currency})
                   <input
                     type="number"
-                    min="0.01"
-                    max={invoiceDue(selected) / 100}
-                    step="0.01"
+                    min={1 / paymentUnit}
+                    max={paymentDue / paymentUnit}
+                    step={1 / paymentUnit}
                     required
-                    value={payment || String(invoiceDue(selected) / 100)}
+                    value={payment || String(paymentDue / paymentUnit)}
                     onChange={(e) => setPayment(e.target.value)}
                   />
                 </label>
@@ -1101,9 +1104,7 @@ export function InvoiceWorkspace({
                     disabled={busy}
                     onClick={() =>
                       void command("checkout", {
-                        amountMinor: Math.round(
-                          Number(payment || invoiceDue(selected) / 100) * 100,
-                        ),
+                        amountMinor: paymentMinor,
                       })
                     }
                   >
@@ -1742,11 +1743,17 @@ function InvoiceEditor({
                     <input
                       type="number"
                       min={0}
-                      step="0.01"
-                      value={l.unitMinor / 100}
+                      step={1 / 10 ** currencyMinorDigits(document.currency)}
+                      value={
+                        l.unitMinor /
+                        10 ** currencyMinorDigits(document.currency)
+                      }
                       onChange={(e) =>
                         change(l.id, {
-                          unitMinor: Math.round(Number(e.target.value) * 100),
+                          unitMinor: Math.round(
+                            Number(e.target.value) *
+                              10 ** currencyMinorDigits(document.currency),
+                          ),
                         })
                       }
                     />

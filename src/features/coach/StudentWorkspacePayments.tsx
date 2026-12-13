@@ -1,3 +1,4 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
 import { DisplayMoney } from "../finance/PreferredMoney";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -175,9 +176,10 @@ export function Payments({
     (pkg) => !pkg.expiresAt || Date.parse(pkg.expiresAt) > Date.now(),
   );
   const autoApplyOnAssign = pkgs.length > 0 && pkgs.every((p) => p.autoApply);
+  const balanceUnit = 10 ** currencyMinorDigits(data.settings.currency);
   const adjustBalance = async (event: FormEvent) => {
     event.preventDefault();
-    const amountMinor = Math.round(Number(balanceAmount) * 100);
+    const amountMinor = Math.round(Number(balanceAmount) * balanceUnit);
     if (!amountMinor || balanceReason.trim().length < 3) return;
     try {
       if (isDemo) {
@@ -203,7 +205,7 @@ export function Payments({
             currency: data.settings.currency,
             reason: balanceReason.trim(),
           },
-          reason: "Coach adjusted student dollar balance",
+          reason: "Coach adjusted student account credit",
         });
         await invalidateStudioDomains(queryClient, [
           "finance",
@@ -214,7 +216,7 @@ export function Payments({
       setAdjustingBalance(false);
       setBalanceAmount("0.00");
       setNotice(
-        `${amountMinor > 0 ? "Added" : "Removed"} ${formatMoney(Math.abs(amountMinor))} ${amountMinor > 0 ? "of account credit" : "from the account balance"}.`,
+        `${amountMinor > 0 ? "Added" : "Removed"} ${formatMoney(Math.abs(amountMinor), data.settings.currency)} ${amountMinor > 0 ? "of account credit" : "from the account balance"}.`,
       );
     } catch (reason) {
       setNotice(
@@ -721,7 +723,7 @@ export function Payments({
             </div>
           </div>
           <button onClick={() => setAdjustingBalance(true)}>
-            Adjust dollar balance
+            Adjust account credit
           </button>
         </details>
         {isDemo && (
@@ -862,7 +864,7 @@ export function Payments({
       )}
       {adjustingBalance && (
         <Dialog
-          title="Adjust dollar balance"
+          title="Adjust account credit"
           description="This is money on the account, separate from lesson credits. Positive amounts add studio credit; negative amounts correct or remove it."
           onClose={() => setAdjustingBalance(false)}
         >
@@ -872,13 +874,12 @@ export function Payments({
               <input
                 required
                 type="number"
-                step="0.01"
+                step={1 / balanceUnit}
                 min="-10000"
                 max="10000"
                 value={balanceAmount}
                 onChange={(event) => setBalanceAmount(event.target.value)}
               />
-              <small>Examples: 25.00 adds $25; -10.00 removes $10.</small>
             </label>
             <label className="full">
               Reason

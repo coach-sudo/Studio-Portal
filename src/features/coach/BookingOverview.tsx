@@ -1,3 +1,4 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
 import {
   applicableStudentRate,
   coachLessonPrice,
@@ -324,6 +325,8 @@ export function ManualBookingDialog({
         )
       : undefined;
   const basePrice = service ? coachLessonPrice(service, location, rate) : 0;
+  const priceCurrency = service?.currency ?? data.settings.currency;
+  const priceUnit = 10 ** currencyMinorDigits(priceCurrency);
   useEffect(() => {
     if (service && !service.locationOptions.includes(location))
       setLocation(service.defaultLocation);
@@ -521,7 +524,7 @@ export function ManualBookingDialog({
             price_minor:
               customPrice === ""
                 ? null
-                : Math.round(Math.round(Number(customPrice) * 100)),
+                : Math.round(Number(customPrice) * priceUnit),
             mark_paid: recurrence ? false : markPaid,
             ...repeatFields,
             reason,
@@ -692,7 +695,7 @@ export function ManualBookingDialog({
                 ? "Individualized price"
                 : "Service price"}{" "}
             <DisplayMoney
-              minor={customPrice !== "" ? Number(customPrice) * 100 : basePrice}
+              minor={customPrice !== "" ? Math.round(Number(customPrice) * priceUnit) : basePrice}
               currency={service.currency}
               showOriginal
             />
@@ -850,24 +853,16 @@ export function ManualBookingDialog({
           </label>
         )}
         <label htmlFor={`${formId}-price`}>
-          Custom price (USD)
+          Custom price ({priceCurrency})
           <input
             id={`${formId}-price`}
             type="number"
             disabled={mode === "historical" && financial === "record_only"}
             min="0"
-            step="0.01"
+            step={1 / priceUnit}
             value={customPrice}
             onChange={(event) => setCustomPrice(event.target.value)}
-            placeholder={
-              service
-                ? String(
-                    (service.priceMinor +
-                      Number(service.locationPriceAdjustments[location] || 0)) /
-                      100,
-                  )
-                : ""
-            }
+            placeholder={service ? String(basePrice / priceUnit) : ""}
           />
           <small>
             Leave blank to apply the service rate and any pricing rule for this

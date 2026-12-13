@@ -1,3 +1,4 @@
+import { currencyMinorDigits } from "../../domain/displayCurrency";
 import { PreferredCurrencySetting } from "../finance/PreferredCurrencySetting";
 import { WritingArea } from "../../components/WritingArea";
 import {
@@ -926,7 +927,8 @@ function PricingForm({
   const [rates, setRates] = useState(value.lessonRatesMinor),
     [reminders, setReminders] = useState(value.reminderHours.join(", ")),
     [reminderError, setReminderError] = useState("");
-  const dollars = (minor: number) => minor / 100;
+  const priceUnit = 10 ** currencyMinorDigits(value.currency);
+  const majorPrice = (minor: number) => minor / priceUnit;
   return (
     <Section title="Rates & reminders" marked>
       <form
@@ -957,12 +959,12 @@ function PricingForm({
             <input
               type="number"
               min="0"
-              step="0.01"
-              value={dollars(rates[duration])}
+              step={1 / priceUnit}
+              value={majorPrice(rates[duration])}
               onChange={(e) =>
                 setRates({
                   ...rates,
-                  [duration]: Math.round(Number(e.target.value) * 100),
+                  [duration]: Math.round(Number(e.target.value) * priceUnit),
                 })
               }
             />
@@ -973,12 +975,12 @@ function PricingForm({
           <input
             type="number"
             min="0"
-            step="0.01"
-            value={dollars(rates.intro)}
+            step={1 / priceUnit}
+            value={majorPrice(rates.intro)}
             onChange={(e) =>
               setRates({
                 ...rates,
-                intro: Math.round(Number(e.target.value) * 100),
+                intro: Math.round(Number(e.target.value) * priceUnit),
               })
             }
           />
