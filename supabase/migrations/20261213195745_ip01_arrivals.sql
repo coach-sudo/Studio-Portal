@@ -210,4 +210,34 @@ begin
 end $$;
 revoke all on function public.ip01_arrival(jsonb) from public,anon,authenticated;
 grant execute on function public.ip01_arrival(jsonb) to service_role;
+-- The per-lesson location is a disposable snapshot, like a projection.
+-- Keep the foreign key cascade, audited releases and all other dependency checks.
+create or replace function lesson_ops.dependencies(p_lesson uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare c record;n bigint;seal text;found jsonb:='{}';predicate text;
+begin
+ for c in select ns.nspname schema_name,cl.relname table_name,a.attname column_name,t.typname
+  from pg_catalog.pg_attribute a join pg_catalog.pg_class cl on cl.oid=a.attrelid
+  join pg_catalog.pg_namespace ns on ns.oid=cl.relnamespace join pg_catalog.pg_type t on t.oid=a.atttypid
+  where cl.relkind in ('r','p') and a.attnum>0 and not a.attisdropped
+   and not (ns.nspname='public' and cl.relname in ('lessons','audit_events','calendar_projections','lesson_participants'))
+   and not (ns.nspname='lesson_ops' and cl.relname='arrival' and a.attname='lesson_id')
+   and ((ns.nspname='public' and t.typname in ('uuid','_uuid','jsonb','json')) or exists(select 1 from pg_catalog.pg_constraint fk
+     where fk.contype='f' and fk.confrelid='public.lessons'::regclass and fk.conrelid=cl.oid and a.attnum=any(fk.conkey)))
+  order by cl.oid,a.attnum loop
+  if c.typname='uuid' then predicate:=format('%I=$1',c.column_name);
+  elsif c.typname='_uuid' then predicate:=format('$1=any(%I)',c.column_name);
+  elsif c.typname in ('jsonb','json') then predicate:=format('(exists(select 1 from jsonb_path_query(%1$I::jsonb,''$.** ? (@.type() == "string")'') v where lower(v#>>''{}'')=$1::text) or exists(select 1 from jsonb_path_query(%1$I::jsonb,''$.** ? (@.type() == "object").keyvalue().key'') v where lower(v#>>''{}'')=$1::text))',c.column_name);
+  else predicate:=format('%I::text=$1::text',c.column_name); end if;
+  execute format('select count(*),md5(coalesce(string_agg(to_jsonb(t)::text,''|'' order by to_jsonb(t)::text),'''')) from %I.%I t where %s',c.schema_name,c.table_name,predicate) into n,seal using p_lesson;
+  if n>0 then found:=found||jsonb_build_object(c.schema_name||'.'||c.table_name||'.'||c.column_name,jsonb_build_object('count',n,'fingerprint',seal)); end if;
+ end loop;
+ if exists(select 1 from lesson_ops.effects where lesson_id=p_lesson) then
+  found:=found||jsonb_build_object('lesson_change_effects',jsonb_build_object('count',(select count(*) from lesson_ops.effects where lesson_id=p_lesson)));
+ end if;
+ if exists(select 1 from lesson_ops.arrival_audit where lesson_id=p_lesson) then
+  found:=found||jsonb_build_object('arrival_history',true);
+ end if;
+ return found;
+end $$;
+
 commit;

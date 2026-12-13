@@ -23,10 +23,12 @@ begin
  if public.ip01_arrival(req||'{"op":"public"}')-'revision' is distinct from '{"label":"Demo City","message":"Public"}'::jsonb then raise exception 'public';end if;
  insert into public.lessons(id,student_id,studio_id,topic,starts_at,ends_at,status,location_type,meeting_provider,location_label,price_minor,payment_status)
  values(lesson,student,studio,'Synthetic',now()+interval '5 days',now()+interval '5 days 1 hour','scheduled','in_person','in_person','',6000,'due');
+ if lesson_ops.dependencies(lesson) ? 'lesson_ops.arrival.lesson_id' then raise exception 'snapshot blocks corrections'; end if;
  portal:=jsonb_build_object('actor',learner,'lesson',lesson,'op','view');
  req:=jsonb_build_object('actor',coach,'lesson',lesson);
  if public.ip01_arrival(portal) ? 'details' then raise exception 'unpaid'; end if;
  perform public.ip01_arrival(req||'{"op":"release"}');
+ if not (lesson_ops.dependencies(lesson) ? 'arrival_history') then raise exception 'missing release history'; end if;
  if public.ip01_arrival(portal)#>>'{details,street}' is distinct from 'Secret' then raise exception 'override'; end if;
  if public.ip01_arrival(portal||jsonb_build_object('actor',payer)) is not null then raise exception 'payer';end if;
  if public.ip01_arrival(portal||jsonb_build_object('actor',guardian))#>>'{details,street}' is distinct from 'Secret' then raise exception 'guardian';end if;

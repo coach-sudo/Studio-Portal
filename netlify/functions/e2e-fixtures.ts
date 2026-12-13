@@ -669,24 +669,6 @@ async function setup(
   });
   if (membershipError) throwFixtureError("membership", membershipError);
 
-  // The paid booking journey needs an enabled location on the disposable stack.
-  if (Netlify.env.get("E2E_EPHEMERAL") === "true" &&
-      /^http:\/\/(127\.0\.0\.1|localhost):/.test(Netlify.env.get("SUPABASE_URL") || "")) {
-    const actor = users.coach.id;
-    const current = await db.rpc("ip01_arrival", {
-      p: { op: "settings", actor, studio: studioId },
-    });
-    if (current.error) throwFixtureError("arrival settings", current.error);
-    if (current.data && typeof current.data === "object" && !Array.isArray(current.data) && !current.data.revision) {
-      const saved = await db.rpc("ip01_arrival", {
-        p: { op: "save", actor, studio: studioId, enabled: true,
-          details: { city: "Example District", message: "Directions after payment.",
-            street: "Synthetic street", country: "Example country", entry: "Synthetic instructions" } },
-      });
-      if (saved.error) throwFixtureError("arrival fixture", saved.error);
-    }
-  }
-
   // Seed the deterministic authorization row before the linked contact. The
   // linked-contact trigger then updates this row in place instead of creating
   // a random relationship id that fixture cleanup could not target.
