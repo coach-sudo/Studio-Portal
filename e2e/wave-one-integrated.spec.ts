@@ -41,11 +41,11 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
   };
   const metric = (label: string) =>
     page
-      .locator(".account-metrics > div")
+      .locator(".credit-balance-summary > div")
       .filter({
-        has: page.locator("small", { hasText: new RegExp(`^${label}$`) }),
+        has: page.locator("dt", { hasText: new RegExp(`^${label}$`) }),
       })
-      .locator("strong");
+      .locator("dd");
   const outstanding = page
     .getByLabel("Billing summary")
     .getByText("Amount due", { exact: true })
@@ -62,13 +62,11 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
       available: number;
     };
     expect(totals).toMatchObject({ remaining: 2, reserved: 2, available: 0 });
-    await expect(metric("Unused Credits")).toHaveText(String(totals.remaining));
-    await expect(metric("Available to Book")).toHaveText(
-      String(totals.available),
+    await expect(metric("Total remaining")).toHaveText(
+      String(totals.remaining),
     );
-    await expect(metric("Reserved for Upcoming Lessons")).toHaveText(
-      String(totals.reserved),
-    );
+    await expect(metric("Available")).toHaveText(String(totals.available));
+    await expect(metric("Reserved")).toHaveText(String(totals.reserved));
     const wallet = await f.db.rpc("student_credit_coverage", {
       p_student: f.studentId,
     });
@@ -204,9 +202,9 @@ test("@journey @mobile @a11y Wave 1 credits, cancellation, protected deletion an
     await openPayments(f.secondStudent);
     await expect(outstanding).toContainText("USD");
     await expect(outstanding).toContainText("0.00");
-    await expect(metric("Unused Credits")).toHaveText("0");
-    await expect(metric("Available to Book")).toHaveText("0");
-    await expect(metric("Reserved for Upcoming Lessons")).toHaveText("0");
+    await expect(metric("Total remaining")).toHaveText("0");
+    await expect(metric("Available")).toHaveText("0");
+    await expect(metric("Reserved")).toHaveText("0");
     await expect(page.getByText(f.rows[0].topic!, { exact: true })).toHaveCount(
       0,
     );

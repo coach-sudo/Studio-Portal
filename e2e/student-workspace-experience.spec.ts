@@ -162,6 +162,21 @@ test("@journey @mobile @a11y student context, household, credit truth and failur
     await expect(
       page.getByText("Use credits automatically: Off", { exact: true }),
     ).toBeVisible();
+    const billingTools = page.getByRole("region", { name: "Billing tools" });
+    await billingTools.getByText("Billing settings and forecasts").click();
+    await expect(
+      billingTools.getByRole("heading", { name: "Financial setup" }),
+    ).toBeVisible();
+    await expect(
+      billingTools.getByRole("heading", { name: "Lesson credits" }),
+    ).toBeHidden();
+    await billingTools
+      .locator(":scope > details > summary")
+      .filter({ hasText: "Manage credits" })
+      .click();
+    await expect(
+      billingTools.getByRole("heading", { name: "Financial setup" }),
+    ).toBeHidden();
     await expect(page.getByLabel("Billing summary")).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Invoices", exact: true }),
@@ -238,13 +253,12 @@ test("@journey @mobile @a11y student context, household, credit truth and failur
     await page
       .getByRole("button", { name: "Manage credits", exact: true })
       .click();
-    for (const label of [
-      "Unused Credits",
-      "Available to Book",
-      "Reserved for Upcoming Lessons",
-    ])
+    for (const label of ["Total remaining", "Available", "Reserved"])
       await expect(
-        page.getByText(label, { exact: true }).locator("..").locator("strong"),
+        page
+          .locator(".credit-balance-summary > div")
+          .filter({ has: page.getByText(label, { exact: true }) })
+          .locator("dd"),
       ).toHaveText("0");
     await expect(page.getByText("No upcoming lessons.")).toBeVisible();
     f.sql(`insert into packages(id,student_id,name,auto_apply) values('${packages[2]}','${f.secondStudent}','Legacy automatic package',true),('${packages[3]}','${f.secondStudent}','Legacy manual package',false);

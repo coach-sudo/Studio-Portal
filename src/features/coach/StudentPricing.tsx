@@ -210,10 +210,15 @@ export function StudentPricing({
     service ? formatCurrencyAmount(minor, service.currency) : "";
 
   return (
-    <details className="disclosure-section" id="student-pricing">
+    <details
+      className="disclosure-section"
+      id="student-pricing"
+      name="student-billing-tools"
+    >
       <summary>
         Student pricing
-        {visibleRates.length ? ` · ${visibleRates.length} arrangements` : ""}
+        {visibleRates.length > 0 &&
+          ` · ${visibleRates.length} arrangement${visibleRates.length === 1 ? "" : "s"}`}
       </summary>
       <div className="workflow-content">
         <Toggle

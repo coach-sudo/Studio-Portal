@@ -134,7 +134,7 @@ it("reviews a removal before sending the confirmed total and balance", async () 
   await user.type(screen.getByLabelText("Reason"), "Duplicate grant");
   await user.click(screen.getByRole("button", { name: "Review adjustment" }));
   expect(
-    await screen.findByText("Unused Credits change from 2 to 1."),
+    await screen.findByText("Total remaining changes from 2 to 1."),
   ).toBeInTheDocument();
   expect(mocks.command).not.toHaveBeenCalled();
   await user.click(

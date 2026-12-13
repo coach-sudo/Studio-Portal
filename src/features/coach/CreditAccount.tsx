@@ -18,6 +18,7 @@ import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { supabase } from "../../lib/supabase";
 import { useStudioStore } from "../../state/StudioStore";
 import { LiveCreditAccount } from "./LiveCreditAccount";
+import { CreditBalanceSummary } from "./CreditBalanceSummary";
 
 export function CreditAccount({
   data,
@@ -274,6 +275,7 @@ function DemoCreditAccount({
   return (
     <Section
       title="Lesson credits"
+      flush
       aside={
         !readOnly && (
           <button
@@ -290,25 +292,7 @@ function DemoCreditAccount({
         )
       }
     >
-      <p className="section-intro">
-        One credit covers one lesson of any service or duration.
-      </p>
-      <div className="metric-strip compact-metrics">
-        {[
-          ["Available to use", totals.available],
-          ["Reserved for lessons", totals.reserved],
-          ["Total remaining", totals.remaining],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <strong>{value}</strong>
-          </div>
-        ))}
-      </div>
-      <p>
-        {totals.available} available to apply now. {totals.reserved} credits are
-        already assigned to lessons and are included in the remaining total.
-      </p>
+      <CreditBalanceSummary {...totals} />
       {totals.expired > 0 && (
         <p>{totals.expired} expired credit(s), excluded from available.</p>
       )}
@@ -354,7 +338,7 @@ function DemoCreditAccount({
         </Dialog>
       )}
       {!readOnly && (
-        <div className="header-actions">
+        <div className="credit-setting">
           <span>
             Automatically use credits:{" "}
             {enabled === null
@@ -422,7 +406,7 @@ function DemoCreditAccount({
             </article>
           ))}
       </div>
-      <details>
+      <details className="billing-tool-history">
         <summary>Credit history · {history.length} entries</summary>
         <div className="table-list">
           {history.map((e) => (

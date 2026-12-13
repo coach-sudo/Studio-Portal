@@ -675,10 +675,14 @@ export function Payments({
         </ul>
         {!activePackages.length && <p>No active packages.</p>}
       </Section>
-      <section className="billing-disclosure-list" aria-label="Billing tools">
+      <section
+        className="billing-disclosure-list billing-tools"
+        aria-label="Billing tools"
+      >
         <h2>Billing tools</h2>
         <details
           className="disclosure-section"
+          name="student-billing-tools"
           ref={creditsDisclosure}
           open={
             params.get("section") === "credits" ||
@@ -694,40 +698,43 @@ export function Payments({
             initialPackageId={selectedPackage}
           />
         </details>
-        <details className="disclosure-section">
+        {pricing}
+        <details className="disclosure-section" name="student-billing-tools">
           <summary>Billing settings and forecasts</summary>
           <StudentFinancialSetup data={data} student={student} />
         </details>
-        <details className="disclosure-section">
+        <details className="disclosure-section" name="student-billing-tools">
           <summary>Payment reminders</summary>
           <PaymentReminderSteps data={data} student={student} isDemo={isDemo} />
         </details>
-        <details className="disclosure-section" id="payment-arrangements">
-          <summary>Dollar balance adjustments</summary>
-          <div className="metric-strip compact-metrics">
-            <div>
-              <small>Dollar account credit</small>
-              <strong>
-                <DisplayMoney
-                  minor={Math.max(
-                    0,
-                    studentBalanceMinor(
-                      student.id,
-                      data.payments,
-                      data.settings.currency,
-                    ),
-                  )}
-                  currency={data.settings.currency}
-                />
-              </strong>
-            </div>
+        <details
+          className="disclosure-section"
+          id="payment-arrangements"
+          name="student-billing-tools"
+        >
+          <summary>Account credit</summary>
+          <div className="credit-setting">
+            <strong>
+              <DisplayMoney
+                minor={Math.max(
+                  0,
+                  studentBalanceMinor(
+                    student.id,
+                    data.payments,
+                    data.settings.currency,
+                  ),
+                )}
+                currency={data.settings.currency}
+              />
+            </strong>
+            <button onClick={() => setAdjustingBalance(true)}>
+              Adjust account credit
+            </button>
           </div>
-          <button onClick={() => setAdjustingBalance(true)}>
-            Adjust account credit
-          </button>
         </details>
         {isDemo && (
-          <Section title="Packages" marked>
+          <details className="disclosure-section" name="student-billing-tools">
+            <summary>Package history</summary>
             <ListControls
               page={packagePage.page}
               pageCount={packagePage.pageCount}
@@ -769,9 +776,8 @@ export function Payments({
                 />
               )}
             </div>
-          </Section>
+          </details>
         )}
-        {pricing}
       </section>
       {recording &&
         (paymentLesson ? (
