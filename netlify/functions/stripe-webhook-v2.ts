@@ -222,6 +222,15 @@ export default async (request: Request, context: Context) => {
     ) {
       const payment = event.data.object.payment_intent;
       const intent = typeof payment === "string" ? payment : payment?.id;
+      if (intent && (event.type==="charge.dispute.created"||event.type==="charge.refunded"||(event.type==="refund.updated"&&event.data.object.status==="succeeded"))) {
+        // Suspend future access for the verified checkout without rewriting payment history.
+        const sessions=await stripe.checkout.sessions.list({payment_intent:intent,limit:1});
+        for(const session of sessions.data){
+          if(session.livemode!==event.livemode||(!session.metadata?.booking_id&&!session.metadata?.studio_invoice_id))continue;
+          const held=await db.rpc("ip01_arrival",{p:{op:"review",session:session.id}});
+          if(held.error)throw held.error;
+        }
+      }
       if (intent) {
         const attempt = await trainingCheckout<{ status: string } | null>(
           "review",

@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { lessonPaymentLabel } from "../../domain/lessonExperience";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -308,6 +309,7 @@ export function ManageBooking({
             <small>
               {locationLabel(booking.location)} · {booking.reference}
             </small>
+{booking.location==="in_person"&&booking.status==="confirmed"&&<LessonArrival token={token}/>}
           </div>
           <dl>
             <div>

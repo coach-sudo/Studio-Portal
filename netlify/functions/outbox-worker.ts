@@ -1,3 +1,4 @@
+import {queueArrivalUpdates} from "./_shared/arrival-mail";
 import {
   workerEnabled,
   disabledWorkerResponse,
@@ -45,6 +46,7 @@ export default async () => {
     studios = await db.from("studios").select("id");
   if (studios.error) throw studios.error;
   const deadline = Date.now() + 10_000;
+  await queueArrivalUpdates(db, Date.now()+2000).catch(()=>console.warn("Arrival evaluation unavailable"));
   for (const studio of studios.data ?? []) {
     if (!workerEnabled("automations"))
       return disabledWorkerResponse("automations");

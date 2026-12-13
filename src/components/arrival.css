@@ -1,0 +1,93 @@
+.arrival-panel,
+.arrival-card,
+.arrival-setup {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  text-align: left;
+}
+.arrival-setup,
+.arrival-card {
+  padding: 1rem;
+  border: 1px solid var(--line, #85858566);
+  border-radius: 16px;
+}
+.arrival-card p,
+.arrival-panel p {
+  white-space: pre-wrap;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.arrival-setup summary {
+  cursor: pointer;
+  padding: 0.75rem 0;
+  font-weight: 600;
+}
+.arrival-setup details + details {
+  border-top: 1px solid var(--line, #85858566);
+}
+.arrival-setup label {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.7rem;
+  min-width: 0;
+}
+.arrival-setup :is(input:not([type="checkbox"]), textarea) {
+  width: 100%;
+  min-width: 0;
+  font-size: 1rem;
+}
+.arrival-setup textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+.arrival-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.arrival-panel button,
+.arrival-setup button {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  min-height: 44px;
+  justify-self: start;
+}
+.arrival-panel a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.booking-flow
+  :is(
+    .booking-summary dd,
+    .choice-grid button,
+    .choice-grid small,
+    .arrival-card strong
+  ) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+  max-width: 100%;
+}
+.booking-flow > * {
+  min-width: 0;
+}
+.arrival-panel button,
+.arrival-setup button:not(.primary) {
+  border: 1px solid var(--line, #8886);
+  padding: 0.55rem 0.9rem;
+  border-radius: 0.75rem;
+}
+.arrival-setup .primary {
+  background: var(--ink, #163c34);
+  color: white;
+  padding: 0.7rem 1rem;
+  border-radius: 0.75rem;
+}

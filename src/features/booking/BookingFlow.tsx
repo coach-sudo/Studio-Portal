@@ -1,3 +1,4 @@
+import "../../components/arrival.css";
 import { useQuery } from "@tanstack/react-query";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
 import { DisplayMoney } from "../finance/PreferredMoney";
@@ -207,6 +208,7 @@ export function BookingFlow({
           "The lesson price could not be checked.",
         );
       return (await response.json()) as {
+        adjustmentMinor:number;
         amountMinor: number;
         depositMinor: number;
         standardMinor: number;
@@ -216,6 +218,7 @@ export function BookingFlow({
     },
   });
   const reviewedPrice = personalized ? quote.data : undefined;
+  const surcharge=reviewedPrice?.adjustmentMinor??locationUpcharge;
   const displayedPrice =
     reviewedPrice?.amountMinor ?? service.priceMinor + locationUpcharge;
   const [name, setName] = useState(booker?.name || "");
@@ -439,7 +442,8 @@ export function BookingFlow({
       const body = JSON.stringify({
         serviceId: service.id,
         studentId: gift || personalGift ? undefined : booker?.studentId,
-        quotedUnitMinor: reviewedPrice?.amountMinor,
+        quotedUnitMinor: location==="in_person"?displayedPrice:reviewedPrice?.amountMinor,
+        arrivalRevision: location==="in_person"?studio.arrival?.revision:undefined,
         giftPackageId: gift?.packageId,
         offeringId: chosenOffering?.id,
         startsAt: chosen.startsAt,
@@ -580,7 +584,7 @@ export function BookingFlow({
             <dd>
               <span aria-live="polite">
                 {usingCredits ? (
-                  "Package coverage"
+                  "Package coverage · "+formatMoney(0,service.currency)+" due"
                 ) : gift ? (
                   formatMoney(0, service.currency)
                 ) : reviewedPrice ? (
@@ -635,7 +639,7 @@ export function BookingFlow({
           )}
           <div>
             <dt>Where</dt>
-            <dd>{locationLabel(location)}</dd>
+            <dd>{locationLabel(location)}{location==="in_person"&&studio.arrival&&" · "+studio.arrival.label}</dd>
           </div>
           {chosen && (
             <div>
@@ -680,6 +684,7 @@ export function BookingFlow({
             </li>
           ))}
         </ol>}
+{location==="in_person"&&studio.arrival&&<div className="arrival-card" aria-live="polite"><strong>In person · {studio.arrival.label}</strong><p>{studio.arrival.message}</p>{surcharge>0&&<small>{formatMoney(displayedPrice-surcharge,service.currency)} lesson + {formatMoney(surcharge,service.currency)} in-person charge · {service.currency}</small>}</div>}
         {step === "format" && (
           <div className="step-panel">
             <span className="eyebrow">Session setup</span>
@@ -696,7 +701,7 @@ export function BookingFlow({
                   <small>
                     {item === "google_meet"
                       ? "A private link is added automatically."
-                      : `${Number(service.locationPriceAdjustments[item] || 0) > 0 ? `${formatMoney(Number(service.locationPriceAdjustments[item]), service.currency)} upcharge. ` : ""}Location arrives with confirmation.`}
+                      : `${Number(service.locationPriceAdjustments[item] || 0) > 0 ? `${formatMoney(Number(service.locationPriceAdjustments[item]), service.currency)} upcharge. ` : ""}${studio.arrival?.label??"Meet at the studio"}`}
                   </small>
                 </button>
               ))}

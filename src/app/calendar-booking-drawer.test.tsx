@@ -262,7 +262,7 @@ describe("calendar appointment details", () => {
       "/coach/inbox?student=student-maya",
     );
     expect(
-      drawer.getByRole("button", { name: "Confirm location" }),
+      drawer.getByRole("link", { name: "In-person sessions" }),
     ).toBeInTheDocument();
     expect(drawer.getByRole("button", { name: "Refund" })).toBeInTheDocument();
     for (let i = 0; i < 30; i++) {

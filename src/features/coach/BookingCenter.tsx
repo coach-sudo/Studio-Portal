@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { currencyMinorDigits } from "../../domain/displayCurrency";
 import {
   applicableStudentRate,
@@ -23,7 +24,7 @@ import {
   Plus,
   Users,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import {
   Link,
@@ -501,7 +502,7 @@ export function BookingCenter() {
         />
       )}
       {tab === "setup" && (
-        <BookingSetup value={data.settings} onSave={saveBookingSettings} />
+        <BookingSetup studio={data.studioId} value={data.settings} onSave={saveBookingSettings} />
       )}
       {tab === "calendar" && (
         <LessonsView
@@ -1774,14 +1775,10 @@ function BookingDialog({
   onAction: (command: string, payload?: Record<string, unknown>) => void;
 }) {
   const workspace = useWorkspaceNavigation("/coach/bookings");
-  const locationId = useId();
+
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [consumeCredit, setConsumeCredit] = useState(false);
-  const [location, setLocation] = useState(
-    booking.inPersonLocation ||
-      data.settings.meetingFormats.in_person?.location ||
-      "",
-  );
+
   const lesson = lessonId
     ? data.lessons.find((item) => item.id === lessonId)
     : data.lessons.find((item) =>
@@ -1886,23 +1883,8 @@ function BookingDialog({
           lesson.studentId === relatedStudentId && (
             <LessonReadinessPanel lesson={lesson} data={data} />
           )}
-        {booking.location === "in_person" && (
-          <div className="workflow-form" style={{ padding: 0 }}>
-            <label className="full" htmlFor={locationId}>
-              Confirmed lesson location
-              <input
-                id={locationId}
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-                placeholder="Studio address or meeting place"
-              />
-              <small>
-                Saving updates the lesson and sends a Google Calendar event
-                update to the student.
-              </small>
-            </label>
-          </div>
-        )}
+        {lesson && <LessonArrival lesson={lesson} />}
+{booking.location==="in_person"&&<Link to="/coach/bookings?view=setup">In-person sessions</Link>}
         <div className="form-actions appointment-actions">
           {relatedStudentId && (
             <Link
@@ -1934,14 +1916,6 @@ function BookingDialog({
                 Message
               </Link>
             )}
-          {booking.location === "in_person" && (
-            <button
-              disabled={!location.trim()}
-              onClick={() => onAction("confirm_location", { location })}
-            >
-              Confirm location
-            </button>
-          )}
           {booking.paidMinor > 0 && booking.paymentStatus !== "refunded" && (
             <button onClick={() => onAction("refund")}>Refund</button>
           )}

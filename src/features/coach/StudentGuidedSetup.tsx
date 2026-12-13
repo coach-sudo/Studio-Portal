@@ -1,3 +1,4 @@
+import {CoachLocation} from "./InPersonSetup";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Plus, Trash2 } from "lucide-react";
@@ -593,7 +594,7 @@ export function StudentGuidedSetup({
                     <option value="virtual">Google Meet</option>
                   </select>
                 </label>
-                <label>
+                {lesson.locationType==="in_person"?<CoachLocation studio={data.studioId}/>:(<label>
                   Location details
                   <input
                     value={lesson.locationLabel}
@@ -601,7 +602,7 @@ export function StudentGuidedSetup({
                       setLesson({ ...lesson, locationLabel: e.target.value })
                     }
                   />
-                </label>
+                </label>)}
                 <button
                   className="button-link full"
                   disabled={!lesson.start || !lesson.end}
@@ -621,7 +622,7 @@ export function StudentGuidedSetup({
                               : lesson.occurrenceCount,
                           timezone: data.settings.timezone,
                           locationType: lesson.locationType,
-                          locationLabel: lesson.locationLabel,
+                          locationLabel: lesson.locationType==="in_person"?"In person":lesson.locationLabel,
                         },
                       });
                     } catch (e) {

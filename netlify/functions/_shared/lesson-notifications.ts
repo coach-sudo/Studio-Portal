@@ -191,11 +191,11 @@ async function queueLessonChangeMessages(
       dateStyle: "full",
       timeStyle: "short",
     }).format(new Date(occurrenceStart)),
-    location: lesson.location_label,
+    location: lesson.location_type==="in_person"?"In person":lesson.location_label,
     reference: "",
     manageUrl: portalActionUrl(origin, "lesson", lesson.id),
     hours: "",
-    meetingDetails: "Open your lesson for meeting details.",
+    meetingDetails: lesson.location_type==="in_person"?"See your lesson for arrival details.":"Open your lesson for meeting details.",
   };
   const subject = renderEmailTemplate(
     kind === "rescheduled"

@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { useInvoices } from "../../data/invoices";
 import { OpenInvoiceList } from "../finance/OpenInvoiceList";
 import { studioDateKey } from "../../domain/presentation";
@@ -403,6 +404,7 @@ function HomePriorities({
                     </time>{" "}
                     · {lesson.locationLabel}
                   </p>
+<LessonArrival lesson={lesson} student={lesson.studentId}/>
                   {script && (
                     <Link
                       className="training-script"

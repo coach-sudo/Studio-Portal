@@ -87,7 +87,7 @@ export async function queueBookingEmails(
     meetingDetails:
       booking.location === "google_meet"
         ? "Open your lesson for meeting details."
-        : "Your coach will confirm the location.",
+        : "See your lesson for arrival details.",
   };
   const confirmationRecipients = booking.student_id
     ? (

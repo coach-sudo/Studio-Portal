@@ -1,3 +1,4 @@
+import {CoachLocation} from "./InPersonSetup";
 import { currencyMinorDigits } from "../../domain/displayCurrency";
 import {
   applicableStudentRate,
@@ -279,9 +280,7 @@ export function ManualBookingDialog({
     [location, setLocation] = useState<MeetingProvider>(
       data.bookingServices[0]?.defaultLocation ?? "google_meet",
     ),
-    [locationLabel, setLocationLabel] = useState(
-      data.settings.meetingFormats.in_person?.location ?? "",
-    ),
+    locationLabel = "In person",
     [customPrice, setCustomPrice] = useState(""),
     [markPaid, setMarkPaid] = useState(false),
     [reason, setReason] = useState("Coach-created booking"),
@@ -842,15 +841,7 @@ export function ManualBookingDialog({
           </select>
         </label>
         {location === "in_person" && (
-          <label className="full" htmlFor={`${formId}-location`}>
-            Location
-            <input
-              id={`${formId}-location`}
-              value={locationLabel}
-              onChange={(event) => setLocationLabel(event.target.value)}
-              placeholder="Confirm now or leave blank to add later"
-            />
-          </label>
+          <><CoachLocation studio={data.studioId}/>{service&&customPrice===""&&Number(rate?.locationPriceAdjustments?.in_person??service.locationPriceAdjustments.in_person)>0&&<small>Includes {formatMoney(Number(rate?.locationPriceAdjustments?.in_person??service.locationPriceAdjustments.in_person),priceCurrency)} in-person charge.</small>}</>
         )}
         <label htmlFor={`${formId}-price`}>
           Custom price ({priceCurrency})

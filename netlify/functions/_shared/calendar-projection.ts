@@ -43,6 +43,7 @@ export async function projectCalendarItem(
   if (!workerEnabled("calendar")) return false;
   const p = item.projection as Projection,
     l = item.lesson as Tables<"lessons">;
+  const physical=l.location_type==="in_person"||l.meeting_provider==="in_person";
   let result: CalendarEvent = {};
   let checkpointing = false;
   const finish = async (failed = false, errorCode?: string) => {
@@ -55,7 +56,7 @@ export async function projectCalendarItem(
       p_result: {
         ...result,
         errorCode,
-        joinUrl:
+        joinUrl: physical?undefined:
           result.hangoutLink ||
           result.conferenceData?.entryPoints?.find(
             (e) => e.entryPointType === "video",
@@ -137,14 +138,15 @@ export async function projectCalendarItem(
       db.from("studios").select("name").eq("id", l.studio_id).single(),
     ]);
     if (participantError || studioError) throw participantError || studioError;
+    const place=physical?(await db.rpc("ip01_arrival",{p:{op:"calendar",lesson:l.id}})).data:null;
     const body = {
       summary: l.topic,
       start: { dateTime: l.starts_at },
       end: { dateTime: l.ends_at },
-      location: l.location_label,
+      location: physical?(place?.label??(l.location_type==="in_person"?"In person":undefined)):l.location_label,
       description: [
         `Managed by ${studio?.name || "Studio"}`,
-        l.join_url && l.meeting_provider !== "google_meet"
+        physical&&l.location_type==="in_person"?"See your lesson or arrival email for directions.":!physical&&l.join_url && l.meeting_provider !== "google_meet"
           ? `Join: ${l.join_url}`
           : null,
       ]
@@ -169,6 +171,7 @@ export async function projectCalendarItem(
       existing &&
       existing.id === eventId &&
       existing.status !== "cancelled" &&
+      (!physical||(!existing.conferenceData&&!existing.hangoutLink)) &&
       !existing.attendeesOmitted &&
       existing.summary === body.summary &&
       Date.parse(existing.start?.dateTime ?? "") ===
@@ -201,7 +204,8 @@ export async function projectCalendarItem(
         body: JSON.stringify({
           ...body,
           ...(!existing && { id: eventId }),
-          ...(!existing &&
+          ...(physical?{conferenceData:null}:{}),
+          ...(!physical&&!existing &&
             l.meeting_provider === "google_meet" && {
               conferenceData: {
                 createRequest: {

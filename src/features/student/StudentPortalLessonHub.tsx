@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import { hasRecurringPackageOffer } from "../../domain/packagePresentation";
 import { useLessonAutopayOptions } from "./useLessonAutopayOptions";
@@ -536,6 +537,7 @@ export function LessonHub({
           </p>
         </div>
         <div className="lesson-immediate-actions">
+<LessonArrival lesson={lesson} student={student.id}/>
           {showWork && (
             <Link
               className="button-link"

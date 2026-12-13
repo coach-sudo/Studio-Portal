@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import "./StudentSchedulePage.css";
 import {
   useWorkspaceNavigation,
@@ -415,6 +416,7 @@ export function StudentBookings({
                     </span>
                   </div>
                   <div className="student-booking-actions">
+<LessonArrival lesson={lesson} student={studentId}/>
                     {lesson.offeringId && (
                       <Link
                         className="button-link"

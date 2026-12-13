@@ -6044,6 +6044,7 @@ export type Database = {
       }
       household_access_states: { Args: { p_student: string }; Returns: Json }
       invoice_billing_details: { Args: { p_invoice: string }; Returns: Json }
+      ip01_arrival: { Args: { p: Json }; Returns: Json }
       is_studio_coach: { Args: { target_studio: string }; Returns: boolean }
       lesson_bulk_candidates: {
         Args: {

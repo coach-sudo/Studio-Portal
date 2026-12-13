@@ -176,6 +176,7 @@ async function quoteBookingLesson(request: Request) {
   if (!Number.isSafeInteger(amount) || amount < 0)
     throw new Error("VALIDATION_FAILED: Lesson price is unavailable.");
   return {
+    adjustmentMinor: adjustment,
     amountMinor: amount,
     depositMinor: Math.min(amount, deposit),
     standardMinor:
@@ -266,11 +267,14 @@ async function publicServices(request: Request) {
       }),
     );
   }
+  const arrival = services?.some(item=>item.location_options.includes("in_person")) ? (await db.rpc("ip01_arrival",{p:{op:"public",studio:studioId}})).data : null;
   const normalizedServices = (services || [])
       .map((item) => {
         const rate = pricingRules.get(item.id);
         return {
           ...item,
+          location_options:item.location_options.filter((v:string)=>v!=="in_person"||arrival),
+          default_location:!arrival&&item.default_location==="in_person"?"google_meet":item.default_location,
           payment_policies: item.payment_policies.filter(
             (policy: string) => policy !== "installments",
           ),
@@ -287,7 +291,7 @@ async function publicServices(request: Request) {
           personalized: Boolean(rate),
         };
       })
-      .filter((item) => item.payment_policies.length > 0),
+      .filter((item) => item.location_options.length>0 && item.payment_policies.length > 0),
     branding = { ...(studio.settings?.branding || {}) };
   delete branding.coachProfilePhotoUrl;
   delete branding.coachProfilePhotoStoragePath;
@@ -301,6 +305,7 @@ async function publicServices(request: Request) {
   }
   return {
     studio: {
+      arrival,
       name: studio.name,
       timezone: studio.timezone,
       coachName: studio.settings?.coachName,
@@ -679,6 +684,11 @@ async function createBooking(request: Request, context: Context) {
       if (input.continuation || input.studentId || authenticatedStudent)
         throw error;
       // Anonymous booking remains available at public pricing.
+    }
+    if(input.location==="in_person"){
+      const location=await db.rpc("ip01_arrival",{p:{op:"public",studio:studioId}});
+      if(!location.data)throw new Error("VALIDATION_FAILED: In-person booking is unavailable. Choose another format or contact the studio.");
+      if(input.arrivalRevision!==location.data.revision)throw new Error("VERSION_CONFLICT: Studio information changed. Refresh and review the location.");
     }
     const preferences = studio.settings?.bookingDefaults || {};
     if (preferences.requirePhone && !input.guestPhone)
@@ -1261,6 +1271,7 @@ async function createBooking(request: Request, context: Context) {
         policy_snapshot: {
           ...service.policy,
           policyVersion: service.policy_version,
+          ...(input.location==="in_person"?{arrivalRevision:input.arrivalRevision,arrivalGuest:!authenticatedStudent}:{}),
           giftPackageId: input.giftPackageId,
           ...(sessionHash ? { giftBookingGrant: hash(sessionHash) } : {}),
         },
