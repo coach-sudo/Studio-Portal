@@ -76,7 +76,7 @@ for (const role of ["student", "guardian"] as const)
       .getByRole("button", { name: "View payments›", exact: true })
       .click();
     await expect(
-      page.getByText("Amount due · USD", { exact: true }),
+      page.getByRole("heading", { name: "Account summary", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByText("Dollar account credit · USD", { exact: true }),
@@ -149,7 +149,12 @@ for (const role of ["coach", "student", "guardian"] as const) {
       ).toEqual([]);
       if (path.endsWith("payments")) {
         await expect(
-          page.getByText("Amount due · USD", { exact: true }),
+          role === "coach"
+            ? page.getByText("Amount due · USD", { exact: true })
+            : page.getByRole("heading", {
+                name: "Account summary",
+                exact: true,
+              }),
         ).toBeVisible();
         await expect(
           page.getByText("Dollar account credit · USD", { exact: true }),

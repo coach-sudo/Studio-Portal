@@ -14,6 +14,10 @@ New lesson bookings resolve individualized prices using the scheduled occurrence
 
 A new online fixed-payment series requires the same unit price across its dates. If the series crosses a price change, choose dates with one rate or ask the coach to schedule it. Lessons already accepted under recurring terms retain those terms.
 
+## What learners see in Payments
+
+Payments shows open invoices in their recorded currency. When none are open, it shows the next upcoming lesson whose amount and payer are verified by the existing payment rules. A lesson covered by a pending package invoice remains part of that invoice. Later lessons stay in the schedule, and their prices are excluded from the portal payment summary. Household invoice totals include only visible authorized learners and issued invoices. The coach’s billing workspace keeps its full recorded-obligations view.
+
 ## Display basis
 
 The account preference falls back to the studio’s existing base currency. Settlements, refunds and invoices keep their recorded currency. Payments and purchase confirmations identify that actual amount first.

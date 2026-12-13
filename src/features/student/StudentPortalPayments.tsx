@@ -3,6 +3,8 @@ import { GiftedLessons } from "../gifts/GiftedLessons";
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import { useWorkspaceNavigation } from "../../hooks/useWorkspaceLocation";
 import { LessonPaymentOptions } from "./LessonPaymentOptions";
+import { useDirectLessonOptions } from "./useDirectLessonOptions";
+import { hasOpenInvoiceBalance } from "../../domain/invoices";
 import { useTrainingPayers } from "./useTrainingPayers";
 import { LessonAutopayPreview } from "./LessonAutopayPreview";
 import { useLessonAutopayOptions } from "./useLessonAutopayOptions";
@@ -163,6 +165,36 @@ export function Payments({
     Boolean(
       student && !payer.isError && payer.data?.studentIds.includes(student.id),
     );
+  const scopedInvoices = invoices.isError
+    ? undefined
+    : invoices.data?.filter((invoice) => invoice.studio_id === data.studioId);
+  const learnerInvoices = scopedInvoices?.filter(
+    (invoice) => invoice.student_id === student?.id,
+  );
+  const hasOpenInvoice = learnerInvoices?.some(hasOpenInvoiceBalance) ?? false;
+  const nextLessonOptions = useDirectLessonOptions(
+    student?.id ?? "",
+    [],
+    Boolean(
+      !isDemo &&
+      !paying &&
+      !recurringOnly &&
+      learnerInvoices &&
+      !hasOpenInvoice &&
+      isAuthorizedPayer &&
+      payer.data?.ready,
+    ),
+    undefined,
+    true,
+  );
+  const nextPayableLesson =
+    learnerInvoices &&
+    !hasOpenInvoice &&
+    !nextLessonOptions.isError &&
+    isAuthorizedPayer &&
+    payer.data?.ready
+      ? nextLessonOptions.data?.items[0]
+      : undefined;
   const canManagePackagePayment = isAuthorizedPayer;
   const checkoutAvailable = payer.data?.packageCheckoutReady !== false;
   const identity = useSearchIdentity();
@@ -451,14 +483,21 @@ export function Payments({
         </div>
         {!recurringOnly && student && (
           <div className="payment-header-actions">
-            {!paying && isAuthorizedPayer && (isDemo || payer.data?.ready) && (
-              <Link
-                className="button-link primary"
-                to={lessonPaymentPath(student.id)}
-              >
-                Pay for my lesson
-              </Link>
-            )}
+            {!paying &&
+              !hasOpenInvoice &&
+              !nextPayableLesson &&
+              isAuthorizedPayer &&
+              (isDemo ||
+                (learnerInvoices &&
+                  payer.data?.ready &&
+                  !nextLessonOptions.isPending)) && (
+                <Link
+                  className="button-link primary"
+                  to={lessonPaymentPath(student.id)}
+                >
+                  Pay for my lesson
+                </Link>
+              )}
             {(hasCalendarOffers || autopay) && (
               <Link
                 className="button-link"
@@ -585,22 +624,20 @@ export function Payments({
             students={household}
             data={data}
             studentId={student.id}
+            invoices={{
+              items: scopedInvoices ?? [],
+              pending: invoices.isPending,
+              unavailable: invoices.isError,
+              retry: () => void invoices.refetch(),
+            }}
           />
         )}
       {student && (
         <>
-          {!paying && !recurringOnly && !isDemo && (
-            <StudentFinancialSummary studentId={student.id} learnerView />
-          )}
           {!paying && !recurringOnly && (
             <OpenInvoiceList
-              invoices={
-                invoices.error
-                  ? undefined
-                  : invoices.data?.filter(
-                      (invoice) => invoice.student_id === student.id,
-                    )
-              }
+              invoices={learnerInvoices}
+              primaryOriginal
               today={studioDateKey(new Date(), data.settings.timezone)}
               invoiceLink={(invoice) =>
                 portalContextLink(
@@ -613,6 +650,43 @@ export function Payments({
                 student.id,
               )}
             />
+          )}
+          {!paying &&
+            !recurringOnly &&
+            invoices.isError &&
+            !(household && household.length > 1) && (
+              <p role="alert">
+                Invoices unavailable.{" "}
+                <button type="button" onClick={() => void invoices.refetch()}>
+                  Retry invoices
+                </button>
+              </p>
+            )}
+          {!paying && !recurringOnly && nextPayableLesson && (
+            <Section title="Next lesson payment">
+              <p>
+                {formatStudioDate(
+                  nextPayableLesson.date,
+                  data.settings.timezone,
+                )}{" "}
+                ·{" "}
+                <strong>
+                  {formatCurrencyAmount(
+                    nextPayableLesson.remainingMinor,
+                    nextPayableLesson.currency,
+                  )}
+                </strong>
+              </p>
+              <Link
+                className="button-link primary"
+                to={lessonPaymentPath(student.id, nextPayableLesson.lessonId)}
+              >
+                Review lesson payment
+              </Link>
+            </Section>
+          )}
+          {!paying && !recurringOnly && !isDemo && (
+            <StudentFinancialSummary studentId={student.id} />
           )}
           <details
             className="disclosure-section"
