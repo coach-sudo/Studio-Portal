@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
-import referrals from "./referrals";
+import referrals from "../referrals";
 
 const clients = vi.hoisted(() => ({
   userClient: vi.fn(),
   serviceClient: vi.fn(),
 }));
-vi.mock("./_shared/supabase", () => clients);
+vi.mock("./supabase", () => clients);
 
 const student = "10000000-0000-4000-8000-000000000001";
 const user = "20000000-0000-4000-8000-000000000001";
