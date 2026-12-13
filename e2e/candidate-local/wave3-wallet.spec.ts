@@ -135,7 +135,7 @@ for (const role of ["student", "guardian", "coach"] as const) {
         .fill("Synthetic correction");
       await dialog.getByRole("button", { name: "Review adjustment" }).click();
       await expect(
-        dialog.getByText(/Unused Credits change from 5 to 4/),
+        dialog.getByText(/Total remaining changes from 5 to 4/),
       ).toBeVisible();
       await page.screenshot({
         path: info.outputPath("coach.png"),
