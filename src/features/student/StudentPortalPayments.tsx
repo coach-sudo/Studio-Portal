@@ -307,12 +307,14 @@ export function Payments({
   const [purchaseDefinition, setPurchaseDefinition] =
     useState<Snapshot["packageDefinitions"][number]>();
   const [renewalMode, setRenewalMode] = useState("one_time");
+  const [previousPackagePrice, setPreviousPackagePrice] = useState<string>();
   const store = useStudioStore();
   const queryClient = useQueryClient();
   useEffect(() => {
     const definitionId = params.get("package");
     const definition = offersForMode.find((item) => item.id === definitionId);
     if (definition && canManagePackagePayment) {
+      setPreviousPackagePrice(undefined);
       setPurchaseDefinition(definition);
       setRenewalMode(recurringOnly ? "" : "one_time");
     }
@@ -725,6 +727,7 @@ export function Payments({
                     <button
                       className="primary"
                       onClick={() => {
+                        setPreviousPackagePrice(undefined);
                         setPurchaseDefinition(definition);
                         setRenewalMode(recurringOnly ? "" : "one_time");
                       }}
@@ -869,6 +872,14 @@ export function Payments({
                       subscription.status,
                     ),
                   );
+                  const renewalOffer =
+                    canManagePackagePayment &&
+                    !recurringOnly &&
+                    pkg.studentId === student?.id
+                      ? offersForMode.find(
+                          (offer) => offer.id === pkg.definitionId,
+                        )
+                      : undefined;
                   return (
                     <article key={pkg.id}>
                       <CircleDollarSign />
@@ -888,6 +899,23 @@ export function Payments({
                       <Status tone={expired ? "danger" : "good"}>
                         {expired ? "expired" : "active"}
                       </Status>
+                      {renewalOffer && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRenewalMode("one_time");
+                            setPreviousPackagePrice(
+                              formatCurrencyAmount(
+                                pkg.priceMinor,
+                                pkg.currency,
+                              ),
+                            );
+                            setPurchaseDefinition(renewalOffer);
+                          }}
+                        >
+                          Buy again
+                        </button>
+                      )}
 
                       {subscription &&
                         renewalActive &&
@@ -953,6 +981,9 @@ export function Payments({
                 <strong>{student.preferredName || student.fullName}</strong>.
               </p>
             )}
+            {previousPackagePrice && (
+              <p>Previous package price · {previousPackagePrice}</p>
+            )}
             <label>
               Purchase option
               <select
@@ -975,6 +1006,8 @@ export function Payments({
                     (option) =>
                       option.definitionId === purchaseDefinition.id &&
                       option.active &&
+                      (!previousPackagePrice ||
+                        option.renewalMode === "one_time") &&
                       (!recurringOnly || isCalendarRenewal(option)),
                   )
                   .map((option) => (

@@ -24,6 +24,81 @@ export async function handleFinanceCommands(
     if (error || !data.user) throw new Error("FORBIDDEN");
     return data.user.id;
   };
+  if (domain === "packages" && input.command === "prepare_contextual_option") {
+    const studioId = await requireCoach();
+    const { studentId, ...value } = z
+      .object({
+        studentId: z.uuid(),
+        id: z.uuid(),
+        name: z.string().trim().min(1).max(150),
+        serviceId: z.uuid(),
+        quantity: z.number().int().min(1).max(100),
+        amountMinor: z.number().int().min(0).max(100000000),
+        expirationDays: z.number().int().positive().nullable(),
+        deliveryFormat: z.enum(["google_meet", "in_person"]),
+        saveTemplate: z.boolean(),
+      })
+      .parse(input.payload);
+    const result = await serviceClient().rpc(
+      "create_contextual_package_option",
+      {
+        p_student: studentId,
+        p_studio: studioId,
+        p_actor: await coachActor(),
+        p_value: value,
+      },
+    );
+    if (result.error) throw result.error;
+    return json({ resource: result.data, queuedSideEffects: [] });
+  }
+  if (
+    domain === "packages" &&
+    ["review_extension", "extend_expiration"].includes(input.command)
+  ) {
+    const studio = await requireCoach();
+    const value = z
+      .object({
+        studentId: z.uuid(),
+        packageId: z.uuid(),
+        proposed: z.iso.datetime({ offset: true }),
+        reviewKey: z.string().length(32).optional(),
+        reason: z.string().trim().min(3).max(500).optional(),
+      })
+      .parse(input.payload);
+    const student = await db
+      .from("students")
+      .select("id")
+      .eq("id", value.studentId)
+      .eq("studio_id", studio)
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (student.error || !student.data) throw new Error("FORBIDDEN");
+    const args = {
+      p_student: value.studentId,
+      p_package: value.packageId,
+      p_actor: await coachActor(),
+      p_proposed: value.proposed,
+    };
+    const service = serviceClient();
+    if (
+      input.command === "extend_expiration" &&
+      (!value.reviewKey || !value.reason)
+    )
+      throw new Error(
+        "VALIDATION_FAILED: Review the extension and enter a reason.",
+      );
+    const result =
+      input.command === "review_extension"
+        ? await service.rpc("review_package_expiration_extension", args)
+        : await service.rpc("extend_package_expiration", {
+            ...args,
+            p_review: value.reviewKey!,
+            p_reason: value.reason!,
+            p_key: "package-extension:" + input.idempotencyKey,
+          });
+    if (result.error) throw result.error;
+    return json({ resource: result.data, queuedSideEffects: [] });
+  }
 
   const canManagePackagePayment = async (
     actor: string,
@@ -358,7 +433,13 @@ export async function handleFinanceCommands(
       );
     const quote = await quotePackageDefinition(service, definition, student.id);
     assertPackageQuote(quote, input.payload);
-    let stripePriceId = definition.stripe_price_id;
+    const courtesy = input.payload.courtesy === true;
+    const reason = String(input.payload.reason || "").trim();
+    if (courtesy && reason.length < 3)
+      throw new Error(
+        "VALIDATION_FAILED: Enter a reason for the courtesy grant.",
+      );
+    let stripePriceId = courtesy ? null : definition.stripe_price_id;
     if (stripePriceId) {
       const key = Netlify.env.get("STRIPE_SECRET_KEY");
       if (!key) throw new Error("Stripe is not configured.");
@@ -376,11 +457,11 @@ export async function handleFinanceCommands(
       p_value: {
         quantity: definition.session_count,
         kind: "adjustment",
-        reason: String(input.payload.reason || "Coach assigned package"),
+        reason: reason || "Coach assigned package",
         package: {
           definitionId: definition.id,
           name: definition.name,
-          priceMinor: quote.price_minor,
+          priceMinor: courtesy ? 0 : quote.price_minor,
           currency: quote.currency,
           stripePriceId,
         },

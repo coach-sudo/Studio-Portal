@@ -165,6 +165,18 @@ assert.equal(
 );
 assert.equal(
   query(
+    "select count(*) from public.package_definitions where contextual_student_id is not null",
+  ),
+  "0",
+  "Existing offerings retain their scope after the upgrade",
+);
+assert.equal(
+  query("select count(*) from credit_internal.invoice_package_coverage"),
+  "0",
+  "The migration must not attach or reserve credits for historical invoices",
+);
+assert.equal(
+  query(
     "select count(*) from public.outbox_messages where delivery_provider_started_at is not null",
   ),
   "0",

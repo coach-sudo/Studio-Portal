@@ -808,6 +808,11 @@ export function AdministrativeHousehold({
                 `member-invoice-${member.id}`,
                 "Prepare invoice",
               )}
+              {link(
+                studentPath(member.id) + "/payments?addPackage=1",
+                `member-package-${member.id}`,
+                "Add package",
+              )}
             </>
           )}
           renderActivity={({ learners, currency }) => (

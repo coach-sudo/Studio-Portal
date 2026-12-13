@@ -260,8 +260,11 @@ test("@journey @mobile @a11y student context, household, credit truth and failur
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Package preferences differ. Review and choose a single automatic setting.",
+        "Earlier packages use different settings. Review automatic use for this learner.",
       ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Review and enable" }),
     ).toBeVisible();
     for (const role of ["student", "guardian", "unrelated"] as const) {
       const portal = await openAs(browser, role);

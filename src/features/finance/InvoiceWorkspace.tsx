@@ -2,7 +2,11 @@ import { WritingArea } from "../../components/WritingArea";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileText, Plus } from "lucide-react";
 import { useId, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
+import {
+  packageCoverageSchema,
+  packageCoverageReasons,
+} from "./packageInvoiceCoverage";
 import {
   Dialog,
   Drawer,
@@ -29,15 +33,21 @@ import {
   invoiceLineTotal,
   type Invoice,
   type InvoiceLine,
+  type PackageInvoiceSelection,
 } from "../../domain/invoices";
 import type { StudioSnapshot } from "../../domain/model";
-import { studioDateKey } from "../../domain/presentation";
+import { formatStudioDateTime, studioDateKey } from "../../domain/presentation";
 import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 import { InvoiceDocument } from "./InvoiceDocument";
 import { invoiceBilling } from "../../domain/invoiceBilling";
 import { LessonInvoiceComposer } from "./LessonInvoiceComposer";
 import { InvoicePayerSetup } from "./InvoicePayerSetup";
+import { InvoicePackageAllocations } from "./InvoicePackageAllocations";
+import {
+  PrivatePackageOption,
+  type PreparedPackageOption,
+} from "./PrivatePackageOption";
 import "./InvoiceWorkspace.css";
 
 export function InvoiceWorkspace({
@@ -47,6 +57,7 @@ export function InvoiceWorkspace({
   readOnly = false,
   lessonId,
   openComposer,
+  openPackageComposer,
   onComposerDismiss,
 }: {
   data: StudioSnapshot;
@@ -55,9 +66,11 @@ export function InvoiceWorkspace({
   readOnly?: boolean;
   lessonId?: string;
   openComposer?: boolean;
+  openPackageComposer?: boolean;
   onComposerDismiss?: () => void;
 }) {
   const fields = useId();
+  const { state } = useLocation();
   const query = useInvoices(isDemo, data.invoices, readOnly),
     client = useQueryClient(),
     store = useStudioStore();
@@ -78,10 +91,16 @@ export function InvoiceWorkspace({
     [sort, setSort] = useState("newest");
   const editing =
     internalEditor ??
-    (openComposer && !query.isLoading && !query.error ? "lessons" : undefined);
+    (!query.isLoading && !query.error
+      ? openPackageComposer
+        ? "new"
+        : openComposer
+          ? "lessons"
+          : undefined
+      : undefined);
   function dismissEditor() {
     setEditing(undefined);
-    if (openComposer) onComposerDismiss?.();
+    if (openComposer || openPackageComposer) onComposerDismiss?.();
   }
   const invoices = (query.data ?? []).filter(
     (i) =>
@@ -193,10 +212,13 @@ export function InvoiceWorkspace({
       setContextInvoice(id);
       return;
     }
-    setParams((p) => {
-      p.set("invoice", id);
-      return p;
-    });
+    setParams(
+      (p) => {
+        p.set("invoice", id);
+        return p;
+      },
+      { state },
+    );
   }
   function close() {
     setNotice("");
@@ -205,10 +227,13 @@ export function InvoiceWorkspace({
       setReview(undefined);
       return;
     }
-    setParams((p) => {
-      p.delete("invoice");
-      return p;
-    });
+    setParams(
+      (p) => {
+        p.delete("invoice");
+        return p;
+      },
+      { state },
+    );
     setReview(undefined);
   }
   async function refresh() {
@@ -585,7 +610,10 @@ export function InvoiceWorkspace({
           status,
           exactLessons,
           emailOnIssue: false,
-          ...(exactLessons && { reviewedRecipient: value.recipient }),
+          ...((exactLessons ||
+            value.items.some((line) => line.packageCoverage)) && {
+            reviewedRecipient: value.recipient,
+          }),
         },
         reason: "Coach saved invoice",
         idempotencyKey,
@@ -861,6 +889,8 @@ export function InvoiceWorkspace({
             isDemo={isDemo}
             studentId={studentId}
             initial={initial}
+            packageOnly={Boolean(openPackageComposer)}
+            preferredOfferingId={params.get("offering") ?? undefined}
             onClose={dismissEditor}
             onSave={saveInvoice}
           />
@@ -948,6 +978,21 @@ export function InvoiceWorkspace({
                 : undefined
             }
           />
+          {!readOnly &&
+            !isDemo &&
+            (selected.items.some(
+              (line) => line.packageCoverageCount !== undefined,
+            ) ||
+              (["open", "partially_paid"].includes(selected.status) &&
+                selected.items.length === 1 &&
+                selected.items[0].kind === "package" &&
+                !selected.items[0].packageId)) && (
+              <InvoicePackageAllocations
+                key={selected.id}
+                invoice={selected}
+                timezone={data.settings.timezone}
+              />
+            )}
           {!isDemo && selected.delivery && (
             <p role="status" className="portal-notice">
               {selected.delivery.error === "delivery_outcome_unverified"
@@ -1161,6 +1206,8 @@ function InvoiceEditor({
   isDemo,
   studentId,
   initial,
+  packageOnly = false,
+  preferredOfferingId,
   onClose,
   onSave,
 }: {
@@ -1168,6 +1215,8 @@ function InvoiceEditor({
   isDemo: boolean;
   studentId?: string;
   initial?: Invoice;
+  packageOnly?: boolean;
+  preferredOfferingId?: string;
   onClose: () => void;
   onSave: (
     invoice: Invoice,
@@ -1176,6 +1225,9 @@ function InvoiceEditor({
   ) => Promise<void>;
 }) {
   const saveAttempt = useRef<{ signature: string; key: string } | null>(null);
+  const client = useQueryClient();
+  const [preparingOption, setPreparingOption] = useState(false);
+  const [preparedOption, setPreparedOption] = useState<PreparedPackageOption>();
   const [student, setStudent] = useState(
       initial?.student_id ?? studentId ?? "",
     ),
@@ -1200,14 +1252,104 @@ function InvoiceEditor({
     [footer, setFooter] = useState(
       initial?.footer ?? "We look forward to working with you.",
     ),
-    [items, setItems] = useState<InvoiceLine[]>(initial?.items ?? []),
+    [items, setItems] = useState<InvoiceLine[]>(() => {
+      if (initial) return initial.items;
+      if (!packageOnly) return [];
+      const definition = data.packageDefinitions.find(
+        (item) =>
+          item.active &&
+          (!preferredOfferingId || item.id === preferredOfferingId) &&
+          (!item.contextualStudentId || item.contextualStudentId === studentId),
+      );
+      const learner = data.students.find((item) => item.id === studentId);
+      const offer = definition && packageOffer(definition, data, learner);
+      return offer
+        ? [
+            {
+              id: crypto.randomUUID(),
+              kind: "package",
+              referenceId: offer.id,
+              description: offer.name,
+              quantity: 1,
+              unitMinor: offer.priceMinor,
+              startsOn: issue,
+              endsOn: issue,
+              lessonIds: [],
+              creditMinor: 0,
+              paidMinor: 0,
+            },
+          ]
+        : [];
+    }),
     [preview, setPreview] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const recipient = data.students.find((s) => s.id === student);
+  const packageDefinitions = data.packageDefinitions.filter(
+    (item) => !item.contextualStudentId || item.contextualStudentId === student,
+  );
   const billing = recipient
     ? invoiceBilling(recipient, data.linkedContacts)
     : undefined;
+  const identity = useSearchIdentity();
+  const coverageLine =
+    items.length === 1 && items[0].kind === "package" && items[0].quantity === 1
+      ? items[0]
+      : undefined;
+  const coverageKey =
+    coverageLine && student
+      ? `${student}:${coverageLine.referenceId}:${coverageLine.id}`
+      : undefined;
+  const coverage = useQuery({
+    queryKey: ["package-invoice-coverage", identity, coverageKey],
+    enabled: !isDemo && Boolean(coverageKey && identity),
+    retry: false,
+    queryFn: async () => {
+      const result = await studioCommand("invoices", {
+        command: "review_package_coverage",
+        expectedVersion: 0,
+        payload: {
+          studentId: student,
+          definitionId: coverageLine?.referenceId,
+        },
+        reason: "Review upcoming package invoice coverage",
+      });
+      return packageCoverageSchema.parse(result.resource);
+    },
+  });
+  const [coverageChoice, setCoverageChoice] = useState<{
+    key: string;
+    ids: string[];
+    excluded: string[];
+  }>();
+  const eligibleLessons =
+    coverage.data?.lessons.filter(({ reason }) => !reason) ?? [];
+  const savedChoice = initial?.items.find(
+    (line) =>
+      line.id === coverageLine?.id &&
+      line.referenceId === coverageLine?.referenceId,
+  )?.packageCoverage;
+  const choice =
+    coverageChoice?.key === coverageKey ? coverageChoice : undefined;
+  const selectedIds =
+    choice?.ids ??
+    savedChoice?.selected.map(({ id }) => id) ??
+    eligibleLessons.slice(0, coverage.data?.credits ?? 0).map(({ id }) => id);
+  const excludedIds = choice?.excluded ?? savedChoice?.excluded ?? [];
+  const packageSelection: PackageInvoiceSelection | undefined = coverage.data
+    ? {
+        definitionVersion: coverage.data.definitionVersion,
+        selected: eligibleLessons
+          .filter(({ id }) => selectedIds.includes(id))
+          .map(({ id, version }) => ({ id, version })),
+        excluded: excludedIds,
+      }
+    : undefined;
+  const invoiceItems = items.map(({ packageCoverage: _, ...line }) => ({
+    ...line,
+    ...(line.id === coverageLine?.id &&
+      packageSelection && { packageCoverage: packageSelection }),
+  }));
   const document: Invoice = {
     id: initial?.id ?? "",
     studio_id: data.studioId,
@@ -1227,7 +1369,7 @@ function InvoiceEditor({
       logoUrl: data.settings.branding.logoUrl,
     },
     recipient: billing?.recipient ?? { name: "Choose a student" },
-    items,
+    items: invoiceItems,
     total_minor: items.reduce((n, l) => n + l.quantity * l.unitMinor, 0),
     paid_minor: 0,
     credit_minor: 0,
@@ -1244,7 +1386,7 @@ function InvoiceEditor({
       kind === "service"
         ? data.bookingServices[0]
         : (() => {
-            const definition = data.packageDefinitions.find((p) => p.active);
+            const definition = packageDefinitions.find((p) => p.active);
             return definition
               ? packageOffer(definition, data, recipient)
               : undefined;
@@ -1277,6 +1419,21 @@ function InvoiceEditor({
         throw new Error("Choose a student and add at least one item.");
       if (status === "open" && billing?.issueError)
         throw new Error(billing.issueError);
+      if (
+        status === "open" &&
+        coverageLine &&
+        !isDemo &&
+        (!packageSelection || coverage.isFetching || coverage.isError)
+      )
+        throw new Error("Review the upcoming package coverage before issuing.");
+      if (
+        status === "open" &&
+        packageSelection &&
+        packageSelection.selected.length !== selectedIds.length
+      )
+        throw new Error(
+          "An earlier selection is no longer eligible. Review the current lessons before issuing.",
+        );
       if (!issue || !due) throw new Error("Choose issue and due dates.");
       if (due < issue)
         throw new Error("The due date must follow the issue date.");
@@ -1304,7 +1461,7 @@ function InvoiceEditor({
         intro,
         notes,
         footer,
-        items,
+        invoiceItems,
         initial?.id,
         initial?.version,
       ]);
@@ -1317,9 +1474,53 @@ function InvoiceEditor({
       setBusy(false);
     }
   }
+  if (preparingOption) {
+    return (
+      <Drawer
+        title="Create a private package"
+        onClose={() => setPreparingOption(false)}
+      >
+        <div className="invoice-editor">
+          <PrivatePackageOption
+            key={student}
+            studentId={student}
+            currency={document.currency}
+            services={data.bookingServices}
+            onClose={() => setPreparingOption(false)}
+            onPrepare={(option) => {
+              setPreparedOption(option);
+              setItems([
+                {
+                  id: crypto.randomUUID(),
+                  kind: "package",
+                  referenceId: option.id,
+                  description: option.name,
+                  quantity: 1,
+                  unitMinor: option.price_minor,
+                  startsOn: issue,
+                  endsOn: issue,
+                  lessonIds: [],
+                  creditMinor: 0,
+                  paidMinor: 0,
+                },
+              ]);
+              setPreparingOption(false);
+              void invalidateStudioDomains(client, ["finance"]);
+            }}
+          />
+        </div>
+      </Drawer>
+    );
+  }
   return (
     <Drawer
-      title={initial ? "Edit draft invoice" : "Create invoice"}
+      title={
+        initial
+          ? "Edit draft invoice"
+          : packageOnly
+            ? "Invoice a package"
+            : "Create invoice"
+      }
       description="Save a draft or issue the invoice to the authorized payer."
       onClose={() => !busy && onClose()}
     >
@@ -1351,6 +1552,12 @@ function InvoiceEditor({
             {preview ? "Back to editing" : "Preview invoice"}
           </button>
         </div>
+        {packageOnly && preferredOfferingId && !items.length && (
+          <p role="status">
+            The previous offering is unavailable. Choose current terms for a new
+            purchase.
+          </p>
+        )}
         {preview ? (
           <InvoiceDocument
             invoice={document}
@@ -1427,13 +1634,15 @@ function InvoiceEditor({
                   <strong>
                     Item {index + 1} · {l.kind}
                   </strong>
-                  <button
-                    onClick={() =>
-                      setItems((rows) => rows.filter((r) => r.id !== l.id))
-                    }
-                  >
-                    Remove item
-                  </button>
+                  {!packageOnly && (
+                    <button
+                      onClick={() =>
+                        setItems((rows) => rows.filter((r) => r.id !== l.id))
+                      }
+                    >
+                      Remove item
+                    </button>
+                  )}
                 </div>
                 <div className="workflow-form">
                   <label className="full">
@@ -1444,7 +1653,7 @@ function InvoiceEditor({
                         const source = (
                           l.kind === "service"
                             ? data.bookingServices
-                            : data.packageDefinitions
+                            : packageDefinitions
                         ).find((s) => s.id === e.target.value);
                         const priced =
                           source && l.kind === "package"
@@ -1465,7 +1674,7 @@ function InvoiceEditor({
                     >
                       {(l.kind === "service"
                         ? data.bookingServices
-                        : data.packageDefinitions.filter(
+                        : packageDefinitions.filter(
                             (p) => p.active || p.id === l.referenceId,
                           )
                       ).map((s) => (
@@ -1473,6 +1682,15 @@ function InvoiceEditor({
                           {s.name}
                         </option>
                       ))}
+                      {l.kind === "package" &&
+                        preparedOption &&
+                        !packageDefinitions.some(
+                          (item) => item.id === preparedOption.id,
+                        ) && (
+                          <option value={preparedOption.id}>
+                            {preparedOption.name}
+                          </option>
+                        )}
                     </select>
                   </label>
                   <label className="full">
@@ -1486,19 +1704,21 @@ function InvoiceEditor({
                       }
                     />
                   </label>
-                  <label>
-                    Quantity
-                    <input
-                      type="number"
-                      min={1}
-                      max={500}
-                      step={1}
-                      value={l.quantity}
-                      onChange={(e) =>
-                        change(l.id, { quantity: Number(e.target.value) })
-                      }
-                    />
-                  </label>
+                  {!packageOnly && (
+                    <label>
+                      Quantity
+                      <input
+                        type="number"
+                        min={1}
+                        max={500}
+                        step={1}
+                        value={l.quantity}
+                        onChange={(e) =>
+                          change(l.id, { quantity: Number(e.target.value) })
+                        }
+                      />
+                    </label>
+                  )}
                   <label>
                     Unit price ({document.currency})
                     <input
@@ -1573,11 +1793,139 @@ function InvoiceEditor({
                 <strong>
                   {formatMoney(l.quantity * l.unitMinor, document.currency)}
                 </strong>
+                {!isDemo && coverageKey && coverageLine?.id === l.id && (
+                  <fieldset className="package-invoice-coverage">
+                    <legend>Upcoming package coverage</legend>
+                    {coverage.isPending && (
+                      <p role="status">Checking lessons…</p>
+                    )}
+                    {coverage.isError && (
+                      <p role="alert">
+                        Coverage could not load.{" "}
+                        <button
+                          type="button"
+                          onClick={() => void coverage.refetch()}
+                        >
+                          Refresh coverage
+                        </button>
+                      </p>
+                    )}
+                    {coverage.data && packageSelection && (
+                      <>
+                        <p className="full">
+                          {packageSelection.selected.length} pending on issue ·{" "}
+                          {coverage.data.credits -
+                            packageSelection.selected.length}{" "}
+                          package credits unassigned
+                        </p>
+                        {!coverage.data.lessons.length && (
+                          <p className="full">No upcoming unpaid lessons.</p>
+                        )}
+                        {packageSelection.selected.length !==
+                          selectedIds.length && (
+                          <p className="full" role="status">
+                            A previous selection changed.{" "}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCoverageChoice({
+                                  key: coverageKey,
+                                  ids: packageSelection.selected.map(
+                                    ({ id }) => id,
+                                  ),
+                                  excluded: excludedIds,
+                                })
+                              }
+                            >
+                              Keep current eligible selections
+                            </button>
+                          </p>
+                        )}
+                        <div className="package-invoice-selection full">
+                          {coverage.data.lessons.map((lesson) => (
+                            <label
+                              className="full"
+                              key={lesson.id}
+                              htmlFor={`package-invoice-${l.id}-${lesson.id}`}
+                            >
+                              <span>
+                                <input
+                                  id={`package-invoice-${l.id}-${lesson.id}`}
+                                  type="checkbox"
+                                  checked={
+                                    !lesson.reason &&
+                                    selectedIds.includes(lesson.id)
+                                  }
+                                  disabled={
+                                    busy ||
+                                    !!lesson.reason ||
+                                    (!selectedIds.includes(lesson.id) &&
+                                      packageSelection.selected.length >=
+                                        (coverage.data?.credits ?? 0))
+                                  }
+                                  onChange={(event) =>
+                                    setCoverageChoice({
+                                      key: coverageKey,
+                                      ids: event.target.checked
+                                        ? [...selectedIds, lesson.id]
+                                        : selectedIds.filter(
+                                            (id) => id !== lesson.id,
+                                          ),
+                                      excluded: event.target.checked
+                                        ? excludedIds.filter(
+                                            (id) => id !== lesson.id,
+                                          )
+                                        : [
+                                            ...new Set([
+                                              ...excludedIds,
+                                              lesson.id,
+                                            ]),
+                                          ],
+                                    })
+                                  }
+                                />{" "}
+                                {lesson.topic}
+                              </span>
+                              <small>
+                                {formatStudioDateTime(
+                                  lesson.startsAt,
+                                  data.settings.timezone,
+                                )}
+                                {lesson.amountMinor != null &&
+                                  " · " +
+                                    formatCurrencyAmount(
+                                      lesson.amountMinor,
+                                      document.currency,
+                                    )}
+                                {lesson.reason
+                                  ? " · " +
+                                    (packageCoverageReasons[lesson.reason] ??
+                                      "Needs review")
+                                  : !selectedIds.includes(lesson.id)
+                                    ? " · Still separately due"
+                                    : ""}
+                              </small>
+                            </label>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </fieldset>
+                )}
               </div>
             ))}
             <div className="header-actions">
-              <button onClick={() => add("service")}>Add service</button>
-              <button onClick={() => add("package")}>Add package</button>
+              {packageOnly && !isDemo && student && (
+                <button type="button" onClick={() => setPreparingOption(true)}>
+                  Create a private package
+                </button>
+              )}
+              {!packageOnly && (
+                <button onClick={() => add("service")}>Add service</button>
+              )}
+              {(!packageOnly || !items.length) && (
+                <button onClick={() => add("package")}>Add package</button>
+              )}
               <strong>
                 Total {formatMoney(document.total_minor, document.currency)}
               </strong>

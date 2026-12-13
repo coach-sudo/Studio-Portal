@@ -93,6 +93,12 @@ export function InvoiceDocument({
                   : ""}
                 {line.cancelled ? " · Cancelled" : ""}
               </small>
+              {!!line.packageCoverageCount && (
+                <small>
+                  {line.packageCoverageCount} lessons selected for coverage at
+                  issue
+                </small>
+              )}
             </div>
             <strong>
               {formatMoney(line.quantity * line.unitMinor, invoice.currency)}

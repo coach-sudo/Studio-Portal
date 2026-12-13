@@ -651,6 +651,7 @@ export async function loadStudioSnapshot(
     packageDefinitions: (packageDefinitions.data ?? []).map((r: any) => ({
       id: r.id,
       studioId: r.studio_id,
+      contextualStudentId: r.contextual_student_id ?? undefined,
       name: r.name,
       description: r.description,
       sessionCount: r.session_count,
