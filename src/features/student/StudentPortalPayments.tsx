@@ -876,7 +876,9 @@ export function Payments({
                     </div>
                     <button
                       className="primary"
-                      onClick={() => {
+                      onClick={(event) => {
+                        // WebKit does not focus a button on pointer activation.
+                        event.currentTarget.focus({ preventScroll: true });
                         setPreviousPackagePrice(undefined);
                         setPurchaseDefinition(definition);
                         setRenewalMode(recurringOnly ? "" : "one_time");
