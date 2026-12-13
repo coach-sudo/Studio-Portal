@@ -194,6 +194,9 @@ test("@journey @mobile @a11y student context, household, credit truth and failur
       `drop trigger workspace_fail_${f.studentId.replaceAll("-", "")} on package_credit_entries;drop function public.e2e_workspace_fail_${f.studentId.replaceAll("-", "")}();update credit_internal.credit_coverage_jobs set next_attempt_at=now()-interval '1 second' where student_id='${f.studentId}';select public.process_credit_coverage_job('${f.studentId}');`,
     );
     await page.getByRole("button", { name: "Refresh coverage" }).click();
+    const upcomingCoverage = billingTools.getByText(/^Upcoming coverage ·/);
+    await expect(upcomingCoverage.locator("..")).not.toHaveAttribute("open");
+    await upcomingCoverage.click();
     await expect(
       page.getByText("Credit reserved", { exact: true }),
     ).toHaveCount(2);
