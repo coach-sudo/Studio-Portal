@@ -300,14 +300,16 @@ test("@journey @mobile @a11y student context, household, credit truth and failur
   }
 });
 
-test("@journey @mobile @a11y finance-only guardian sees account totals without lesson logistics", async ({
+test("@journey @mobile @a11y finance-only guardian sees issued invoices without lesson logistics", async ({
   browser,
   runtime,
 }) => {
   requireFixtures(runtime);
   const f = await bulkFixture(runtime, 2, false, 130);
   const userId = crypto.randomUUID(),
-    contact = crypto.randomUUID();
+    contact = crypto.randomUUID(),
+    invoice = crypto.randomUUID();
+  const invoiceNumber = `E2E-PAYABLE-${invoice}`;
   const email = `${runtime.runId}-${userId}@example.test`,
     password = `Isolated-${crypto.randomUUID()}-aA1!`;
   let context: Awaited<ReturnType<typeof browser.newContext>> | undefined;
@@ -321,7 +323,9 @@ test("@journey @mobile @a11y finance-only guardian sees account totals without l
     expect(created.error).toBeNull();
     f.sql(`update students set portal_enabled=true where id='${f.studentId}';update lessons set payment_status='due',price_minor=4000 where student_id='${f.studentId}';
       insert into memberships(studio_id,user_id,role,display_name) values('${f.studioId}','${userId}','guardian','Finance-only guardian');
-      insert into linked_contacts(id,studio_id,student_id,user_id,full_name,email,relationship_type,portal_enabled,can_view_finance,can_view_schedule,can_view_work) values('${contact}','${f.studioId}','${f.studentId}','${userId}','Finance-only guardian','${email}','guardian',true,true,false,false);`);
+      insert into linked_contacts(id,studio_id,student_id,user_id,full_name,email,relationship_type,portal_enabled,can_view_finance,can_view_schedule,can_view_work) values('${contact}','${f.studioId}','${f.studentId}','${userId}','Finance-only guardian','${email}','guardian',true,true,false,false);
+      insert into studio_invoices(id,studio_id,student_id,number,status,currency,issue_date,due_date,branding,recipient,items,total_minor)
+      values('${invoice}','${f.studioId}','${f.studentId}','${invoiceNumber}','open','USD',current_date,current_date+7,'{}','{"name":"Synthetic learner"}','[]',5000);`);
     const client = createClient(
       process.env.SUPABASE_URL!,
       process.env.SUPABASE_ANON_KEY!,
@@ -361,7 +365,14 @@ test("@journey @mobile @a11y finance-only guardian sees account totals without l
     await expect(
       page.getByRole("heading", { name: "Account summary" }),
     ).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("$80.00", { exact: true })).toBeVisible();
+    const openInvoice = page.getByRole("article").filter({
+      has: page.getByRole("link", { name: `Open invoice ${invoiceNumber}` }),
+    });
+    await expect(
+      openInvoice.getByText("USD 50.00", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText(/(?:\$|USD\s+)80\.00/)).toHaveCount(0);
+    await expect(page.getByText(/(?:\$|USD\s+)130\.00/)).toHaveCount(0);
     await expect(
       page.getByRole("heading", { name: "Account credit activity" }),
     ).toHaveCount(0);
@@ -397,11 +408,14 @@ test("@journey @mobile @a11y finance-only guardian sees account totals without l
     );
     expect(denied.ok()).toBe(false);
     await page.reload();
-    await expect(page.getByText("$80.00", { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: `Open invoice ${invoiceNumber}` }),
+    ).toHaveCount(0);
   } finally {
     try {
       f.sql(
-        `delete from linked_contacts where id='${contact}';delete from memberships where user_id='${userId}' and studio_id='${f.studioId}';`,
+        `delete from studio_invoices where id='${invoice}' and studio_id='${f.studioId}';
+        delete from linked_contacts where id='${contact}';delete from memberships where user_id='${userId}' and studio_id='${f.studioId}';`,
       );
       await f.db.auth.admin.deleteUser(userId);
       await f.cleanup();
