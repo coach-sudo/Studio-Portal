@@ -122,7 +122,7 @@ export function DisplayBalanceTotal(props: BalanceProps) {
 
 function OriginalAmounts({ amounts }: Pick<BalanceProps, "amounts">) {
   return amounts.map(({ minor, currency }) => (
-    <span key={currency}>{formatCurrencyAmount(minor, currency)}</span>
+    <strong key={currency}>{formatCurrencyAmount(minor, currency)}</strong>
   ));
 }
 

@@ -32,3 +32,6 @@
 .display-converted-balance > small {
   display: block;
 }
+.display-original-balances strong {
+  font-weight: 400;
+}
