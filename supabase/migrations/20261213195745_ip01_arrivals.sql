@@ -134,13 +134,20 @@ begin
     and y.location_type='in_person' and y.status='scheduled' and y.starts_at>now() and (x.revision is null or x.revision<>cfg.revision)));
  end if;
  if op in ('release','revoke','apply','notify') then
-   perform 1 from public.lessons where id=l.id and studio_id=studio and status='scheduled' and location_type='in_person' and starts_at>now() for update;
+   select * into l from public.lessons where id=l.id and studio_id=studio and status='scheduled' and location_type='in_person' and starts_at>now() for update;
    if not found then return null; end if;
  end if;
  if op='apply' and cfg.revision is not null and l.starts_at>now() then
    insert into lesson_ops.arrival(lesson_id,revision,details,pending) values(l.id,cfg.revision,cfg.details,null)
     on conflict(lesson_id) do update set revision=excluded.revision,details=excluded.details,pending=null,changed=now();
    update public.lessons set location_label='In person · '||(cfg.details->>'label'),version=version+1,updated_at=now() where id=l.id;
+   if l.location_label is distinct from ('In person · '||(cfg.details->>'label')) then
+     -- Keep the existing event and any active claim. The version fence handles late workers.
+     update public.calendar_projections
+       set status='queued',last_error=null,next_attempt_at=now()
+       where lesson_id=l.id and status in ('projected','queued','failed','projecting')
+         and last_error is distinct from 'synchronization_review_required';
+   end if;
  elsif op in ('release','revoke','notify') then
    update lesson_ops.arrival set released=case when op='notify' then released else op='release' end,
      pending=case when op<>'revoke' then gen_random_uuid() end,changed=now() where lesson_id=l.id;

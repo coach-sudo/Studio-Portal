@@ -76,7 +76,22 @@ begin
  if public.ip01_arrival(jsonb_build_object('op','guest','hash',hash)) ? 'details' then raise exception 'review';end if;
  saved:=public.ip01_arrival(jsonb_build_object('studio',studio,'actor',coach,'op','save','enabled',false,'revision',saved->>'revision','details',cfg||'{"street":"Other","custom":"District"}'));
  if public.ip01_arrival(jsonb_build_object('studio',studio,'op','public')) is not null or public.ip01_arrival(portal)#>>'{details,street}' is distinct from 'Secret' then raise exception 'disabled snapshot';end if;
+ insert into public.calendar_projections(lesson_id,status,external_event_id,external_version,projected_version,next_attempt_at)
+ select lesson,'projected','existing-ip01-event','existing-revision',version,now()+interval '1 day'
+ from public.lessons where id=lesson;
  perform public.ip01_arrival(req||'{"op":"apply"}');
+ if not exists(select from public.calendar_projections p join public.lessons l on l.id=p.lesson_id
+   where l.id=lesson and p.status='queued' and p.next_attempt_at<=now()
+     and p.external_event_id='existing-ip01-event' and p.external_version='existing-revision'
+     and p.projected_version=l.version-1 and l.location_label='In person · District') then
+   raise exception 'calendar location update was not queued on the existing event';
+ end if;
+ update public.calendar_projections set status='review_required' where lesson_id=lesson;
+ perform public.ip01_arrival(jsonb_build_object('studio',studio,'actor',coach,'op','save','enabled',false,'revision',saved->>'revision','details',cfg||'{"street":"Other","custom":"New District"}'));
+ perform public.ip01_arrival(req||'{"op":"apply"}');
+ if not exists(select from public.calendar_projections where lesson_id=lesson and status='review_required') then
+   raise exception 'calendar review hold was cleared by location update';
+ end if;
  if public.ip01_arrival(portal)#>>'{details,street}' is distinct from 'Other' then raise exception 'explicit update';end if;
  update public.lessons set payment_status='refunded' where id=lesson;
  if public.ip01_arrival(portal) ? 'details' then raise exception 'reversal';end if;
