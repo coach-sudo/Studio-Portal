@@ -8,6 +8,14 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
 }));
 
+vi.mock("./booking-email", () => ({
+  queueBookingEmails: vi.fn(),
+  queueLessonChangeEmails: vi.fn(),
+  queuePaymentFailedEmail: vi.fn(),
+}));
+vi.mock("./portal-access", () => ({
+  ensureBookingPortalAccess: vi.fn(async () => ({})),
+}));
 vi.mock("./supabase", () => ({ serviceClient: mocks.service }));
 vi.mock("stripe", () => ({
   default: class {
@@ -38,8 +46,14 @@ function event(type: string, state: string, forGift = false, amount = 40000) {
   };
 }
 
-async function handle(payload: ReturnType<typeof event>) {
-  mocks.event.mockReturnValue(payload);
+async function handle(
+  payload: ReturnType<typeof event>,
+  metadata: Record<string, string | undefined> = payload.data.object.metadata,
+) {
+  mocks.event.mockReturnValue({
+    ...payload,
+    data: { object: { ...payload.data.object, metadata } },
+  });
   return webhook(
     new Request("https://portal.example.test/api/stripe", { method: "POST" }),
     { requestId: "synthetic-request" } as never,
@@ -154,3 +168,27 @@ it("waits for paid gift settlement before accessing recipient details", async ()
     expect.anything(),
   );
 });
+
+it.each(["unpaid", "no_payment_required"])(
+  "waits for paid booking settlement after a nonzero %s completion",
+  async (state) => {
+    const initialEvent = event("checkout.session.completed", state);
+    const bookingMetadata = {
+      booking_id: "synthetic-booking",
+      hold_id: "synthetic-hold",
+    };
+    const initial = await handle(initialEvent, bookingMetadata);
+    expect(await initial.json()).toMatchObject({ bookingPaymentPending: true });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+
+    const paidEvent = event("checkout.session.async_payment_succeeded", "paid");
+    const settled = await handle(paidEvent, bookingMetadata);
+    expect(settled.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("confirm_booking", {
+      target_booking: "synthetic-booking",
+      target_hold: "synthetic-hold",
+      amount_paid: 40000,
+      provider_reference: "checkout",
+    });
+  },
+);

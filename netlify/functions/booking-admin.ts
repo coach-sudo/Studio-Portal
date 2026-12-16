@@ -504,56 +504,7 @@ export default async (request: Request, context: Context) => {
       await requireTargetCoach(visible.studio_id);
       if (visible.version !== body.expectedVersion)
         throw new Error(`VERSION_CONFLICT:${body.expectedVersion}`);
-      if (visible.location !== "in_person")
-        throw new Error(
-          "VALIDATION_FAILED: Only in-person bookings use a confirmed address.",
-        );
-      const service = serviceClient(),
-        confirmedAt = new Date().toISOString(),
-        { data, error } = await service
-          .from("bookings")
-          .update({
-            in_person_location: String(body.payload.location).trim(),
-            location_confirmed_at: confirmedAt,
-            version: visible.version + 1,
-            updated_at: confirmedAt,
-          })
-          .eq("id", visible.id)
-          .eq("version", visible.version)
-          .select()
-          .single();
-      if (error) throw error;
-      const { data: participants } = await service
-          .from("lesson_participants")
-          .select("lesson_id")
-          .eq("booking_id", visible.id),
-        lessonIds = (participants || []).map((item) => item.lesson_id);
-      if (lessonIds.length)
-        await Promise.all([
-          service
-            .from("lessons")
-            .update({
-              location_label: String(body.payload.location).trim(),
-              updated_at: confirmedAt,
-            })
-            .in("id", lessonIds),
-          service
-            .from("calendar_projections")
-            .update({ status: "queued", last_error: null })
-            .in("lesson_id", lessonIds),
-        ]);
-      await service.from("audit_events").insert({
-        studio_id: visible.studio_id,
-        entity_type: "booking",
-        entity_id: visible.id,
-        action: "booking.location_confirmed",
-        reason: "Coach confirmed in-person location",
-        correlation_id: id,
-        source: "booking_admin",
-        before_state: visible,
-        after_state: data,
-      });
-      return json({ resource: data });
+      throw new Error("VALIDATION_FAILED: Use In-person sessions and apply the location from the lesson record.");
     }
 
     if (

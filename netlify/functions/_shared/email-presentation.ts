@@ -15,7 +15,7 @@ export interface EmailPresentation {
   studioName: string;
   logoUrl?: string;
 }
-const escape = (text: string) =>
+export const escape = (text: string) =>
   text.replace(
     /[&<>"']/g,
     (character) =>

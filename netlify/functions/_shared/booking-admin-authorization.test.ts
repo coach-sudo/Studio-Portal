@@ -194,6 +194,10 @@ it.each(actions)(
 it.each(actions)(
   "retains target studio coach $resource/$command",
   async (action) => {
+    if(action.command==="confirm_location"){
+      expect((await call(action)).status).toBe(422);
+      expect(f.service).not.toHaveBeenCalled();return;
+    }
     expect((await call(action)).status).toBe(200);
     expect(f.service).toHaveBeenCalledOnce();
     expect(
@@ -207,7 +211,7 @@ it("accepts the target studio when a coach belongs to more than one studio", asy
     studio_id: "studio-a",
     role: "coach",
   });
-  expect((await call()).status).toBe(200);
+  expect((await call(actions[1])).status).toBe(200);
   expect(f.service).toHaveBeenCalledOnce();
 });
 it.each([null, "invalid-session"])(

@@ -176,6 +176,7 @@ async function quoteBookingLesson(request: Request) {
   if (!Number.isSafeInteger(amount) || amount < 0)
     throw new Error("VALIDATION_FAILED: Lesson price is unavailable.");
   return {
+    adjustmentMinor: adjustment,
     amountMinor: amount,
     depositMinor: Math.min(amount, deposit),
     standardMinor:
@@ -266,11 +267,14 @@ async function publicServices(request: Request) {
       }),
     );
   }
+  const arrival = services?.some(item=>item.location_options.includes("in_person")) ? (await db.rpc("ip01_arrival",{p:{op:"public",studio:studioId}})).data : null;
   const normalizedServices = (services || [])
       .map((item) => {
         const rate = pricingRules.get(item.id);
         return {
           ...item,
+          location_options:item.location_options.filter((v:string)=>v!=="in_person"||arrival),
+          default_location:!arrival&&item.default_location==="in_person"?"google_meet":item.default_location,
           payment_policies: item.payment_policies.filter(
             (policy: string) => policy !== "installments",
           ),
@@ -287,7 +291,7 @@ async function publicServices(request: Request) {
           personalized: Boolean(rate),
         };
       })
-      .filter((item) => item.payment_policies.length > 0),
+      .filter((item) => item.location_options.length>0 && item.payment_policies.length > 0),
     branding = { ...(studio.settings?.branding || {}) };
   delete branding.coachProfilePhotoUrl;
   delete branding.coachProfilePhotoStoragePath;
@@ -301,6 +305,7 @@ async function publicServices(request: Request) {
   }
   return {
     studio: {
+      arrival,
       name: studio.name,
       timezone: studio.timezone,
       coachName: studio.settings?.coachName,
@@ -680,6 +685,11 @@ async function createBooking(request: Request, context: Context) {
         throw error;
       // Anonymous booking remains available at public pricing.
     }
+    if(input.location==="in_person"){
+      const location=await db.rpc("ip01_arrival",{p:{op:"public",studio:studioId}});
+      if(!location.data)throw new Error("VALIDATION_FAILED: In-person booking is unavailable. Choose another format or contact the studio.");
+      if(input.arrivalRevision!==location.data.revision)throw new Error("VERSION_CONFLICT: Studio information changed. Refresh and review the location.");
+    }
     const preferences = studio.settings?.bookingDefaults || {};
     if (preferences.requirePhone && !input.guestPhone)
       throw new Error(
@@ -905,7 +915,7 @@ async function createBooking(request: Request, context: Context) {
           "VALIDATION_FAILED: No eligible package has enough credits for these lessons.",
         );
     }
-    if (occurrenceStarts.length > 1) {
+    if (occurrenceStarts.length > 1 || (input.location === "in_person" && !input.offeringId)) {
       const [
         { data: rules, error: ruleError },
         { data: exceptions, error: exceptionError },
@@ -937,10 +947,18 @@ async function createBooking(request: Request, context: Context) {
             return (
               local.weekday === rule.weekday &&
               local.minutes >= timeMinutes(rule.starts_at_local) &&
+              (input.location !== "in_person" ||
+                ((local.minutes - timeMinutes(rule.starts_at_local)) % service.slot_interval_minutes === 0 && Date.parse(value) % 60000 === 0)) &&
               local.minutes + Number(service.duration_minutes) <=
                 timeMinutes(rule.ends_at_local)
             );
           }),
+          extraWindow = input.location === "in_person" && (exceptions || []).some(
+            item => item.kind === "available" &&
+              Date.parse(item.starts_at) <= Date.parse(value) &&
+              Date.parse(item.ends_at) >= occurrenceEnd &&
+              (Date.parse(value) - Date.parse(item.starts_at)) % (service.slot_interval_minutes * 60000) === 0,
+          ),
           blocked = (exceptions || []).some(
             (item) =>
               item.kind === "unavailable" &&
@@ -951,7 +969,7 @@ async function createBooking(request: Request, context: Context) {
                 new Date(item.ends_at).getTime(),
               ),
           );
-        if (!withinRule || blocked)
+        if ((!withinRule && !extraWindow) || blocked)
           throw new Error(`SLOT_UNAVAILABLE: ${formatStudioDateTime(value, bookingTimezone)} is unavailable. Review the proposed dates.`);
       }
     }
@@ -1261,6 +1279,7 @@ async function createBooking(request: Request, context: Context) {
         policy_snapshot: {
           ...service.policy,
           policyVersion: service.policy_version,
+          ...(input.location==="in_person"?{arrivalRevision:input.arrivalRevision,arrivalGuest:!authenticatedStudent}:{}),
           giftPackageId: input.giftPackageId,
           ...(sessionHash ? { giftBookingGrant: hash(sessionHash) } : {}),
         },

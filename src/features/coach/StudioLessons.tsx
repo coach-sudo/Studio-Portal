@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { CoachLessonBilling } from "../finance/CoachLessonBilling";
 import { lessonBillingStatus } from "../../domain/lessonPayment";
 import { localSchedulingConflicts } from "../../domain/schedulingConflicts";
@@ -570,6 +571,7 @@ export function LessonsView({
                   <div>
                     <small>Delivery</small>
                     <strong>{selected.locationLabel}</strong>
+<LessonArrival lesson={selected}/>
                   </div>
                   <div>
                     <small>Lesson work</small>

@@ -28,6 +28,11 @@ test("@journey Journey 03: desktop booking distinguishes free and varying paid p
   await page.goto(`/book/${runtime.runId}-paid-coaching`);
   await expect(page.getByText("$75.00", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /In person/i }).click();
+  if (process.env.E2E_EPHEMERAL === "true") {
+    await expect(page.getByText("Directions after payment.", { exact: true })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("Synthetic instructions");
+    await expect(page.locator("body")).not.toContainText("Synthetic street");
+  }
   await expect(
     page.getByText(/includes \$15\.00 in-person upcharge/i),
   ).toBeVisible();

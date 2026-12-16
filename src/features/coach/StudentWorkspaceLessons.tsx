@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { CoachLessonBilling } from "../finance/CoachLessonBilling";
 import { AssignmentAttachments } from "../../components/AssignmentAttachments";
 import { lessonBillingStatus } from "../../domain/lessonPayment";
@@ -573,6 +574,7 @@ function CoachLessonWorkspace({
           <div>
             <small>Delivery</small>
             <strong>{lesson.locationLabel}</strong>
+<LessonArrival lesson={lesson}/>
           </div>
           <div>
             <small>Lesson work</small>

@@ -1,3 +1,4 @@
+import {LessonArrival} from "../../components/ArrivalDetails";
 import { useQueries } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Section } from "../../components/Primitives";
@@ -172,6 +173,7 @@ export function FamilyHub({
                     {formatStudioTime(lesson.startsAt, timezone)} ·{" "}
                     {lesson.locationLabel}
                   </span>
+<LessonArrival lesson={lesson} student={learner.id}/>
                 </div>
                 <Link
                   className="button-link"

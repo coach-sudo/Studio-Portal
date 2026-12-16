@@ -1,3 +1,4 @@
+import {withArrival} from "./arrival-mail";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tables } from "../../../src/types/database.generated";
 import { recordLink } from "../../../src/app/recordLinks";
@@ -351,11 +352,13 @@ export async function dispatchNotificationBatches(
       if (!fence.data || !rendered) continue;
       started = true;
       assertEmailDeliveryEnabled("automated");
+      const outgoing=await withArrival(db,ready,rendered);
+      assertEmailDeliveryEnabled("automated");
       const receipt = await sendGmail(token, {
         recipient: claim.recipient,
         subject: rendered.subject,
-        body: rendered.text,
-        html_body: rendered.html,
+        body: outgoing.text,
+        html_body: outgoing.html,
       });
       if (!receipt.id)
         throw new Error("Gmail acceptance could not be confirmed.");

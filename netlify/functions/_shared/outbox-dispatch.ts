@@ -1,3 +1,4 @@
+import {withArrival} from "./arrival-mail";
 import {
   emailDeliveryEnabled,
   assertEmailDeliveryEnabled,
@@ -231,10 +232,12 @@ export async function dispatchOutbox(
       }
       providerStarted = true;
       assertEmailDeliveryEnabled(mode);
+      const outgoing=await withArrival(client,[current.data],presented);
+      assertEmailDeliveryEnabled(mode);
       const result = await sendGmail(token, {
         ...current.data,
-        body: presented.text,
-        html_body: presented.html,
+        body: outgoing.text,
+        html_body: outgoing.html,
       });
       const attempt = await db.from("delivery_attempts").insert({
         outbox_message_id: message.id,

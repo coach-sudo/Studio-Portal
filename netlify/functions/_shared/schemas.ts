@@ -184,6 +184,7 @@ export const publicBookingSchema = z
   .object({
     serviceId: z.string().min(1),
     studentId: uuid.optional(),
+    arrivalRevision: uuid.optional(),
     quotedUnitMinor: z.number().int().nonnegative().max(99999999).optional(),
     giftPackageId: uuid.optional(),
     offeringId: z.string().uuid().optional(),

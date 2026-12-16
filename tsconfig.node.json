@@ -21,6 +21,7 @@
     "netlify/functions/**/*.ts",
     "src/types/database.generated.ts",
     "src/domain/model.ts",
+    "src/domain/arrival.ts",
     "src/domain/referralAccess.ts",
     "src/app/recordLinks.ts",
     "src/domain/schedulingConflicts.ts",

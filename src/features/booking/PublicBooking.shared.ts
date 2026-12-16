@@ -37,6 +37,7 @@ export const locationLabel = (value: MeetingProvider) =>
   value === "google_meet" ? "Google Meet" : "In person";
 export const uid = (prefix: string) => `${prefix}-${crypto.randomUUID()}`;
 export type PublicStudio = {
+  arrival?:{label:string;message:string;revision:string};
   name: string;
   timezone?: string;
   coachName?: string;
