@@ -275,6 +275,8 @@ export default async (request: Request, context: Context) => {
       if (object.mode === "setup") return await done({ setup: true });
       const giftId = object.metadata?.package_gift_id;
       const packageId = object.metadata?.package_id;
+      const bookingId = object.metadata?.booking_id;
+      const holdId = object.metadata?.hold_id;
       const isPackageCheckout = Boolean(giftId || packageId);
       const isLegacySubscriptionSetup =
         !giftId &&
@@ -282,7 +284,8 @@ export default async (request: Request, context: Context) => {
         object.mode === "subscription";
       if (
         event.type === "checkout.session.async_payment_succeeded" &&
-        !isPackageCheckout
+        !isPackageCheckout &&
+        !(object.mode === "payment" && bookingId && holdId)
       )
         return await done();
       // Checkout completion can precede settlement for delayed payment methods.
@@ -404,9 +407,16 @@ export default async (request: Request, context: Context) => {
         );
         return await done({ packageGift: true });
       }
-      const bookingId = object.metadata?.booking_id,
-        holdId = object.metadata?.hold_id;
       if (bookingId && holdId) {
+        if (
+          object.mode === "payment" &&
+          object.payment_status !== "paid" &&
+          !(
+            object.payment_status === "no_payment_required" &&
+            object.amount_total === 0
+          )
+        )
+          return await done({ bookingPaymentPending: true });
         const amount =
           object.mode === "subscription" ? 0 : object.amount_total || 0;
         const { data, error } = await db.rpc("confirm_booking", {
