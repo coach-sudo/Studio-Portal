@@ -1,5 +1,11 @@
 export const settingsPanels = [
   "profile",
+  "public",
+  "introduction",
+  "services",
+  "availability",
+  "arrival",
+  "workspace",
   "pricing",
   "booking",
   "communications",

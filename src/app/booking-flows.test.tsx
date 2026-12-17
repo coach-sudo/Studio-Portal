@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 
 const renderApp = (path: string) =>
@@ -19,6 +19,163 @@ const renderApp = (path: string) =>
   );
 
 describe("interactive booking flows", () => {
+  it("connects private lessons to scheduled classes and opens the exact registration", async () => {
+    const user = userEvent.setup();
+    renderApp("/book");
+    const classes = await screen.findByRole("link", { name: "Group classes" });
+    expect(classes).toHaveAttribute("href", "/classes");
+    expect(screen.queryByText("August Scene Night")).not.toBeInTheDocument();
+    await user.click(classes);
+    expect(await screen.findByText("August Scene Night")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Private lessons" }),
+    ).toHaveAttribute("href", "/book");
+    expect(screen.queryByText("View times")).not.toBeInTheDocument();
+    const link = screen.getByRole("link", { name: "Register" });
+    expect(link).toHaveAttribute(
+      "href",
+      "/book/scene-night?offering=offering-scene-night",
+    );
+    expect(link.closest("article")?.querySelector("time")).toHaveAttribute(
+      "datetime",
+    );
+    await user.click(link);
+    expect(await screen.findByLabelText("Student name")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /choose a time/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "All group classes" }),
+    ).toHaveAttribute("href", "/classes");
+    await user.type(screen.getByLabelText("Student name"), "Alex Smith");
+    await user.type(screen.getByLabelText("Student email"), "alex@example.com");
+    await user.click(screen.getByRole("button", { name: /review payment/i }));
+    await user.click(
+      screen.getByRole("checkbox", { name: /terms and conditions/i }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: /^confirm booking$/i }),
+    );
+    expect(
+      await screen.findByText("Demo booking confirmed"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Manage booking" }));
+    expect(
+      await screen.findByRole("button", { name: "Cancel booking" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reschedule" }),
+    ).not.toBeInTheDocument();
+  });
+  it("keeps a registered class manageable after it leaves the catalog", async () => {
+    const mock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url) => {
+        const body = String(url).includes("/manage?")
+          ? {
+              id: "booking",
+              reference: "EXAMPLE",
+              service_id: "closed-service",
+              offering_id: "closed-date",
+              status: "confirmed",
+              payment_status: "paid",
+              location: "google_meet",
+              starts_at: "2031-05-21T14:00:00Z",
+              ends_at: "2031-05-21T15:00:00Z",
+              policy_snapshot: { cancellationWindowHours: 48 },
+            }
+          : {
+              studio: { name: "My Studio", branding: {} },
+              services: [],
+              offerings: [],
+            };
+        return Response.json(body);
+      });
+    try {
+      renderApp("/booking/registered-class-token");
+      expect(
+        await screen.findByRole("button", { name: "Cancel booking" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/EXAMPLE/)).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Reschedule" }),
+      ).not.toBeInTheDocument();
+    } finally {
+      mock.mockRestore();
+    }
+  });
+  it("never turns an expired registration link into a time search", async () => {
+    renderApp("/book/scene-night?offering=gone");
+    expect(
+      await screen.findByText(/selection is no longer available/),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Student name")).not.toBeInTheDocument();
+  });
+  it("previews, saves and removes the group class header in Settings", async () => {
+    const user = userEvent.setup();
+    renderApp("/coach/settings?panel=public");
+    const input = await screen.findByLabelText("Group class header photo");
+    await user.upload(
+      input,
+      new window.File(["banner"], "cover.png", { type: "image/png" }),
+    );
+    expect(input).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      await screen.findByAltText("Group class header preview"),
+    ).toHaveAttribute("src", expect.stringMatching(/^data:image\/png/));
+    await user.type(
+      screen.getByLabelText(/Photo description/),
+      "Acting workshop",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    await screen.findByText("Booking pages saved.");
+    await user.click(screen.getByRole("button", { name: "Headshot and bio" }));
+    await user.click(
+      screen.getByRole("button", { name: "Public booking pages" }),
+    );
+    expect(await screen.findByLabelText(/Photo description/)).toHaveValue(
+      "Acting workshop",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Remove header photo" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    await screen.findByText("Booking pages saved.");
+    expect(
+      screen.queryByAltText("Group class header preview"),
+    ).not.toBeInTheDocument();
+  });
+  it("finds and saves a public bio from Settings", async () => {
+    const user = userEvent.setup();
+    renderApp("/coach/settings");
+    await user.type(
+      await screen.findByRole("searchbox", { name: "Search settings" }),
+      "headshot",
+    );
+    await user.click(screen.getByRole("button", { name: "Headshot and bio" }));
+    await user.clear(await screen.findByLabelText(/Short bio/));
+    await user.type(
+      await screen.findByLabelText(/Short bio/),
+      "Welcome to my studio.",
+    );
+    await user.click(screen.getByRole("button", { name: "Save introduction" }));
+    expect(await screen.findByText("Introduction saved.")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Public booking pages" }),
+    );
+    expect(
+      await screen.findByRole("link", { name: /\/classes$/ }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Headshot and bio" }));
+    expect(await screen.findByLabelText(/Short bio/)).toHaveValue(
+      "Welcome to my studio.",
+    );
+  });
   it("creates a demo booking through every public step", async () => {
     const user = userEvent.setup();
     renderApp("/book/private-acting-coaching");

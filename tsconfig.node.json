@@ -30,6 +30,8 @@
     "src/domain/packageRecommendations.ts",
     "src/domain/actorLayout.ts",
     "src/domain/booking.ts",
+    "src/domain/bookingPage.ts",
+    "src/domain/publicClasses.ts",
     "src/domain/presentation.ts",
     "src/domain/lessonAutopay.ts",
     "src/domain/trainingArrangement.ts",

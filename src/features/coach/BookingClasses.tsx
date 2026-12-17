@@ -1,3 +1,4 @@
+import { classDates } from "../../domain/publicClasses";
 import { Plus } from "lucide-react";
 import { remainingCapacity } from "../../domain/booking";
 import type { ServiceOffering, StudioSnapshot } from "../../domain/model";
@@ -19,6 +20,11 @@ export function Classes({
   onOpen: (item: ServiceOffering) => void;
   onRoster: (item: ServiceOffering) => void;
 }) {
+  const open = classDates(
+    data.bookingServices,
+    data.serviceOfferings,
+    data.lessons,
+  );
   return (
     <CoachPanel
       title="Group classes"
@@ -104,16 +110,17 @@ export function Classes({
                     Open class
                   </button>
                   <button onClick={() => onRoster(offering)}>Roster</button>
-                  {offering.published && service?.slug && (
-                    <a
-                      className="button-link"
-                      href={`/book/${service.slug}?offering=${encodeURIComponent(offering.id)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Direct link
-                    </a>
-                  )}
+                  {open.some((date) => date.offering.id === offering.id) &&
+                    service?.slug && (
+                      <a
+                        className="button-link"
+                        href={`/book/${service.slug}?offering=${encodeURIComponent(offering.id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Direct link
+                      </a>
+                    )}
                 </div>
               </article>
             );

@@ -82,7 +82,7 @@ export function MagicLinkLogin({ coachOnly = false }: { coachOnly?: boolean }) {
       const destination = result.destination || "/portal";
       const requested = safeReturn(destination);
       const allowedReturn =
-        requested === "/book" ||
+        requested === "/classes" || requested === "/book" ||
         requested.startsWith("/book/") ||
         requested === destination ||
         requested.startsWith(`${destination}/`);

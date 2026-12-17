@@ -1,8 +1,20 @@
+import { BookingWorkspace } from "./BookingCenter";
+import { BookingSetup } from "./BookingSetup";
+import { BookingIntroduction } from "./BookingIntroduction";
+import { InPersonSetup } from "./InPersonSetup";
+import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
+import "./SettingsDirectory.css";
 import { currencyMinorDigits } from "../../domain/displayCurrency";
 import { PreferredCurrencySetting } from "../finance/PreferredCurrencySetting";
 import { WritingArea } from "../../components/WritingArea";
 import {
   CalendarClock,
+  CalendarDays,
+  BookOpen,
+  MapPin,
+  UserRound,
+  Globe,
+  WalletCards,
   Database,
   Megaphone,
   Palette,
@@ -55,49 +67,113 @@ const settingsAreas: {
   id: Panel;
   label: string;
   icon: typeof Palette;
-  sections: [Panel, string][];
+  group: string;
+  detail: string;
 }[] = [
   {
     id: "profile",
     label: "Profile and branding",
     icon: Palette,
-    sections: [],
+    group: "Your studio",
+    detail:
+      "Studio name, contact information, logo, colors, gift profile, timezone and currency.",
+  },
+  {
+    id: "workspace",
+    label: "Student workspace",
+    icon: Users,
+    group: "Your studio",
+    detail:
+      "Welcome message, contact buttons, Drive folders, actor pages and referrals.",
+  },
+  {
+    id: "public",
+    label: "Public booking pages",
+    icon: Globe,
+    group: "Bookings",
+    detail:
+      "Share links, edit private lesson and group class text, and add a group class header photo.",
+  },
+  {
+    id: "introduction",
+    label: "Headshot and bio",
+    icon: UserRound,
+    group: "Bookings",
+    detail: "Your public photo and introduction on both booking pages.",
+  },
+  {
+    id: "services",
+    label: "Services",
+    icon: BookOpen,
+    group: "Bookings",
+    detail:
+      "Add or edit private lessons and group classes, including duration, price and payment options.",
+  },
+  {
+    id: "availability",
+    label: "Availability",
+    icon: CalendarDays,
+    group: "Bookings",
+    detail: "Weekly hours, exceptions, days off and which times appear online.",
+  },
+  {
+    id: "arrival",
+    label: "In-person sessions",
+    icon: MapPin,
+    group: "Bookings",
+    detail:
+      "Location, address, directions, arrival instructions and extra charges.",
+  },
+  {
+    id: "booking",
+    label: "Booking rules",
+    icon: CalendarClock,
+    group: "Bookings",
+    detail:
+      "Default timing, notice, buffers, cancellations, recurring lessons and payment choices.",
+  },
+  {
+    id: "pricing",
+    label: "Pricing and Billing",
+    icon: WalletCards,
+    group: "Money and messages",
+    detail: "Default lesson rates and reminder timing.",
   },
   {
     id: "communications",
     label: "Communications and Notifications",
     icon: Megaphone,
-    sections: [],
-  },
-  {
-    id: "integrations",
-    label: "Connections",
-    icon: Settings2,
-    sections: [],
-  },
-  {
-    id: "booking",
-    label: "Booking & Finance Configuration",
-    icon: CalendarClock,
-    sections: [
-      ["booking", "Booking defaults"],
-      ["pricing", "Pricing and Billing"],
-    ],
-  },
-  {
-    id: "health",
-    label: "System Health",
-    icon: Database,
-    sections: [
-      ["health", "Troubleshooting"],
-      ["data", "Studio data"],
-    ],
+    group: "Money and messages",
+    detail:
+      "Email delivery, portal popup, automation rules and message templates.",
   },
   {
     id: "access",
     label: "Security & Access",
     icon: ShieldCheck,
-    sections: [],
+    group: "Account and support",
+    detail: "Sign-in, student accounts, guardians and household permissions.",
+  },
+  {
+    id: "integrations",
+    label: "Connections",
+    icon: Settings2,
+    group: "Account and support",
+    detail: "Google Calendar, Gmail, Stripe and other integrations.",
+  },
+  {
+    id: "health",
+    label: "System Health",
+    icon: Database,
+    group: "Account and support",
+    detail: "Troubleshoot service status, delivery and sync issues.",
+  },
+  {
+    id: "data",
+    label: "Studio data",
+    icon: Database,
+    group: "Account and support",
+    detail: "Storage, backups and data export.",
   },
 ];
 
@@ -111,6 +187,9 @@ export function StudioSettings({
   data: StudioSnapshot;
   isDemo: boolean;
 }) {
+  const identity = usePrivateIdentity();
+  const [query, setQuery] = useState("");
+  const [arrivalReset, setArrivalReset] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const store = useStudioStore(),
     queryClient = useQueryClient(),
@@ -188,10 +267,13 @@ export function StudioSettings({
                   }
                 : current,
           );
-          await invalidateStudioDomains(queryClient, ["identity"]);
+          await invalidateStudioDomains(
+            queryClient,
+            updates.bookingDefaults ? ["identity", "booking"] : ["identity"],
+          );
         }
       });
-      setDirty(false);
+      if (panel !== "arrival") setDirty(false);
       setEditorBase(mergeStudioSettings(editorBase, updates));
       setEpoch((n) => n + 1);
       setNotice(message);
@@ -214,41 +296,83 @@ export function StudioSettings({
       return next;
     });
   useEffect(() => {
-    if (!dirty && !settingsMutation.isPending()) {
+    if (!dirty && editorBase !== data.settings && !settingsMutation.isPending()) {
       setEditorBase(data.settings);
       setEpoch((n) => n + 1);
     }
   }, [data.settings, dirty]);
   const area =
-    settingsAreas.find(
-      ({ id, sections }) =>
-        id === panel || sections.some(([key]) => key === panel),
-    ) ?? settingsAreas[0];
+    settingsAreas.find((item) => item.id === panel) ?? settingsAreas[0];
+  const results = settingsAreas.filter((item) =>
+    query
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .every((word) =>
+        [item.group, item.label, item.detail]
+          .join(" ")
+          .toLowerCase()
+          .includes(word),
+      ),
+  );
+  const groups = [...new Set(results.map((item) => item.group))];
   return (
     <div className="settings-layout studio-settings-workspace">
-      <label className="settings-mobile-selector">
-        Settings section
-        <select value={area.id} onChange={(e) => choosePanel(e.target.value)}>
-          {settingsAreas.map(({ id, label }) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <aside className="settings-nav" aria-label="Settings categories">
-        {settingsAreas.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={area.id === id ? "active" : ""}
-            aria-current={area.id === id ? "page" : undefined}
-            onClick={() => choosePanel(id)}
+      <aside className="settings-directory" aria-label="Settings categories">
+        <input
+          type="search"
+          aria-label="Search settings"
+          placeholder="Search settings"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <label className="settings-mobile-selector" htmlFor="settings-section">
+          Settings section
+          <select
+            id="settings-section"
+            value={panel}
+            onChange={(e) => {
+              choosePanel(e.target.value);
+              setQuery("");
+            }}
           >
-            <Icon aria-hidden="true" />
-            <strong>{label}</strong>
-          </button>
-        ))}
+            {settingsAreas.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <nav
+          className={"settings-nav" + (query.trim() ? " filtering" : "")}
+          aria-label="Studio settings"
+        >
+          {!results.length && (
+            <p role="status">No settings found. Try “hours” or “photo”.</p>
+          )}
+          {groups.map((group) => (
+            <div key={group}>
+              <h3>{group}</h3>
+              {results
+                .filter((item) => item.group === group)
+                .map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={panel === id ? "active" : ""}
+                    aria-current={panel === id ? "page" : undefined}
+                    onClick={() => {
+                      choosePanel(id);
+                      setQuery("");
+                    }}
+                  >
+                    <Icon aria-hidden="true" />
+                    <strong>{label}</strong>
+                  </button>
+                ))}
+            </div>
+          ))}
+        </nav>
       </aside>
       <div
         className="settings-content"
@@ -265,20 +389,7 @@ export function StudioSettings({
         }}
       >
         <h2>{area.label}</h2>
-        {area.sections.length > 0 && (
-          <nav className="settings-subnav" aria-label={area.label}>
-            {area.sections.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-current={panel === key ? "page" : undefined}
-                onClick={() => choosePanel(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        )}
+        <p className="settings-description">{area.detail}</p>
         {settingsMutation.isPending() && <p role="status">Saving settings…</p>}
         {dirty && (
           <div className="portal-notice" role="status">
@@ -288,6 +399,7 @@ export function StudioSettings({
                 setDirty(false);
                 setEditorBase(data.settings);
                 setEpoch((n) => n + 1);
+                if (panel === "arrival") setArrivalReset((n) => n + 1);
                 setNotice("Changes cancelled.");
               }}
             >
@@ -303,7 +415,13 @@ export function StudioSettings({
         {panel === "profile" && (
           <>
             <PreferredCurrencySetting />
-            <SettingsOverview studio={data.studioId} isDemo={isDemo} />
+            <button
+              type="button"
+              className="button-link"
+              onClick={() => choosePanel("introduction")}
+            >
+              Edit your public headshot and bio
+            </button>
           </>
         )}
         {panel === "profile" && (
@@ -316,6 +434,9 @@ export function StudioSettings({
             }
           />
         )}{" "}
+        {panel === "profile" && (
+          <SettingsOverview studio={data.studioId} isDemo={isDemo} />
+        )}
         {panel === "access" && (
           <Section title="Account and household access" marked>
             <p>
@@ -340,7 +461,7 @@ export function StudioSettings({
             </div>
           </Section>
         )}
-        {panel === "access" && (
+        {panel === "workspace" && (
           <PortalForm
             key={epoch}
             value={editorBase}
@@ -351,24 +472,59 @@ export function StudioSettings({
             }
           />
         )}{" "}
-        {area.id === "booking" && (
-          <Section title="Manage booking and payment policies" marked>
-            <div className="form-actions">
-              <Link to="/coach/bookings?view=availability">
-                Manage availability
-              </Link>
-              <Link to="/coach/bookings?view=services">Manage services</Link>
-              <Link to="/coach/bookings?view=setup">
-                Open public booking setup
-              </Link>
-              <Link to="/coach/finance?view=payments">
-                Payments and invoices
-              </Link>
-              <Link to="/coach/finance?view=packages">
-                Manage packages and credits
-              </Link>
-            </div>
-          </Section>
+        {(panel === "services" || panel === "availability") && (
+          <BookingWorkspace
+            key={panel + epoch}
+            settingsView={panel}
+            onSaveVisibility={(visibleSlotsPercent) =>
+              save(
+                {
+                  bookingDefaults: {
+                    ...editorBase.bookingDefaults,
+                    visibleSlotsPercent,
+                  },
+                },
+                "Availability saved.",
+              ).catch(() => {})
+            }
+          />
+        )}
+        {(panel === "public" || panel === "booking") && (
+          <BookingSetup
+            key={panel + epoch}
+            publicPage={panel === "public"}
+            studioId={data.studioId}
+            isDemo={isDemo}
+            value={editorBase}
+            onSave={(updates) =>
+              save(
+                updates,
+                panel === "public"
+                  ? "Booking pages saved."
+                  : "Booking rules saved.",
+              )
+            }
+          />
+        )}
+        {panel === "introduction" && (
+          <BookingIntroduction
+            key={epoch}
+            studioId={data.studioId}
+            value={editorBase}
+            isDemo={isDemo}
+            onSave={(bookingPage) =>
+              save({ bookingPage }, "Introduction saved.")
+            }
+          />
+        )}
+        {panel === "arrival" && (
+          <InPersonSetup
+            key={data.studioId + identity + arrivalReset}
+            studio={data.studioId}
+            onDirty={setDirty}
+            defaults={editorBase.bookingDefaults}
+            onSave={(updates) => save(updates, "In-person pricing saved.")}
+          />
         )}
         {panel === "pricing" && (
           <PricingForm

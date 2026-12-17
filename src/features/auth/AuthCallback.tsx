@@ -13,7 +13,7 @@ function compatibleReturnPath(
 ) {
   if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\"))
     return null;
-  if (value === "/book" || value.startsWith("/book/")) return value;
+  if (value === "/classes" || value === "/book" || value.startsWith("/book/")) return value;
   if (role === "coach" && (value === "/coach" || value.startsWith("/coach/")))
     return value;
   if (role !== "coach" && (value === "/portal" || value.startsWith("/portal/")))

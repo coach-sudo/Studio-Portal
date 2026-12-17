@@ -93,7 +93,12 @@ describe("connected workspace", () => {
       within(
         screen.getByRole("navigation", { name: "Coach navigation" }),
       ).getAllByRole("link"),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Coach navigation" }),
+      ).getByRole("link", { name: "Settings" }),
+    ).toHaveAttribute("href", "/coach/settings");
     expect(screen.getByText("Week preview")).toBeVisible();
   });
   it("returns from student tabs to the filtered roster", async () => {
@@ -147,13 +152,22 @@ describe("connected workspace", () => {
       "Actor Pages",
       "Referrals",
       "Campaigns",
-      "Services",
-      "Availability",
       "Settings",
     ])
       expect(within(menu).getByRole("link", { name: label })).toBeVisible();
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "More" })).getByRole("link", {
+        name: "Settings",
+      }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Services" }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Availability" })).toBeVisible();
   });
   it("shows a non-disclosing unavailable state for forged records", async () => {
     show("/coach/records/lesson/not-authorized");

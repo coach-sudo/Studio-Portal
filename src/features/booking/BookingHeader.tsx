@@ -8,11 +8,13 @@ import {
 
 export function BookingHeader({
   back,
+  backTo = "/book",
   studio,
   booker,
   loading = false,
 }: {
   back: boolean;
+  backTo?: string;
   studio: PublicStudio;
   booker?: AuthenticatedBooker;
   loading?: boolean;
@@ -20,7 +22,7 @@ export function BookingHeader({
   return (
     <header className="booking-topbar">
       <Link
-        to="/book"
+        to={backTo}
         aria-label={back ? "Back to services" : `${studio.name} home`}
       >
         {back ? (
@@ -47,7 +49,16 @@ export function BookingHeader({
       {booker ? (
         <Link to="/portal">Booking as {booker.name}</Link>
       ) : (
-        <Link to="/login?returnTo=%2Fbook">Student or guardian sign in</Link>
+        <Link
+          to={
+            "/login?returnTo=" +
+            encodeURIComponent(
+              back ? window.location.pathname + window.location.search : backTo,
+            )
+          }
+        >
+          Student or guardian sign in
+        </Link>
       )}
     </header>
   );

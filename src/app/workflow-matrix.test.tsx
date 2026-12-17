@@ -343,7 +343,7 @@ describe("50 start-to-finish studio workflows", () => {
       const user = userEvent.setup();
       renderApp("/coach/settings");
       await user.click(
-        await screen.findByRole("button", { name: /Security & Access/i }),
+        await screen.findByRole("button", { name: /Student workspace/i }),
       );
       const toggle = screen.getByRole("switch", { name: /Drive folder/i });
       await user.click(toggle);
@@ -355,11 +355,6 @@ describe("50 start-to-finish studio workflows", () => {
     it("15 updates lesson rates", async () => {
       const user = userEvent.setup();
       renderApp("/coach/settings");
-      await user.click(
-        await screen.findByRole("button", {
-          name: /Booking & Finance Configuration/i,
-        }),
-      );
       await user.click(
         await screen.findByRole("button", { name: /Pricing and Billing/i }),
       );
@@ -625,7 +620,8 @@ describe("50 start-to-finish studio workflows", () => {
       ).toBeInTheDocument();
       expect(
         screen.getAllByRole("link", { name: /View times/i }).length,
-      ).toBeGreaterThan(2);
+      ).toBe(2);
+      expect(screen.getByRole("link", {name:"Group classes"})).toHaveAttribute("href","/classes");
     });
     it("27 selects delivery and reaches availability", async () => {
       const user = userEvent.setup();

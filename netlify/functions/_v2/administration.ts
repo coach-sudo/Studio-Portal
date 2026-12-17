@@ -114,12 +114,13 @@ export async function handleAdministrationCommands(
     const incomingSettings = settingsWriteValues(
       (input.payload.settings as Record<string, any>) || {},
     );
-    if (incomingSettings.branding) {
-      for (const [key, visibility] of [
-        ["logoStoragePath", "public_actor"],
-        ["coachProfilePhotoStoragePath", "private"],
+    if (incomingSettings.branding || incomingSettings.bookingPage) {
+      for (const [path, visibility] of [
+        [incomingSettings.branding?.logoStoragePath, "public_actor"],
+        [incomingSettings.bookingPage?.headshotStoragePath, "public_actor"],
+        [incomingSettings.bookingPage?.classHeaderStoragePath, "public_actor"],
+        [incomingSettings.branding?.coachProfilePhotoStoragePath, "private"],
       ]) {
-        const path = incomingSettings.branding[key];
         if (!path) continue;
         if (typeof path !== "string" || !path.startsWith(`${studioId}/`))
           throw new Error(

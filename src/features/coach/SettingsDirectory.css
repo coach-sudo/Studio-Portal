@@ -1,0 +1,112 @@
+.studio-settings-workspace .settings-directory {
+  min-width: 0;
+  align-self: start;
+}
+.settings-directory > input {
+  width: 100%;
+  color: var(--ink);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.settings-directory .settings-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin-top: 12px;
+}
+.settings-directory .settings-nav h3 {
+  margin: 10px 8px 5px;
+  color: var(--muted);
+  font: 650 12px/1.4 var(--font-body, sans-serif);
+}
+.settings-directory .settings-nav button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  align-items: center;
+  border-radius: 10px;
+  text-align: left;
+  white-space: normal;
+}
+.settings-directory .settings-nav button svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+}
+.settings-directory .settings-nav button strong {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 500;
+}
+.settings-directory .settings-nav button[aria-current="page"] {
+  background: var(--forest);
+  color: var(--on-forest);
+}
+.settings-directory .settings-nav button:not(.active):hover {
+  background: var(--app-surface-soft);
+}
+.studio-settings-workspace .settings-description {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 8px;
+}
+.studio-settings-workspace .booking-center {
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+}
+.booking-share {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.booking-share > div {
+  background: var(--app-surface-soft);
+  padding: 16px;
+  border-radius: 14px;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.booking-share a {
+  overflow-wrap: anywhere;
+}
+.booking-share button {
+  padding: 8px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+}
+@media (min-width: 901px) {
+  .page-settings .studio-settings-workspace {
+    grid-template-columns: minmax(220px, 24%) minmax(0, 1fr);
+    gap: clamp(20px, 3vw, 42px);
+  }
+  .studio-settings-workspace .settings-directory {
+    position: sticky;
+    top: 88px;
+  }
+  .settings-directory .settings-nav {
+    max-height: calc(100dvh - 166px);
+    overflow-y: auto;
+    padding: 3px;
+  }
+}
+@media (max-width: 900px) {
+  .settings-directory .settings-nav:not(.filtering) {
+    display: none;
+  }
+  .settings-directory .settings-mobile-selector {
+    margin-top: 8px;
+  }
+  .studio-settings-workspace .settings-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
