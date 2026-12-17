@@ -748,6 +748,10 @@ export interface StudioSettings {
   };
   bookingCopy: { eyebrow: string; headline: string; intro: string };
   bookingPage: {
+    classHeaderStoragePath?: string;
+    classHeaderUrl?: string;
+    classHeaderAlt?: string;
+    classHeaderPosition?: number;
     classHeadline?: string;
     classIntro?: string;
     registerLabel?: string;

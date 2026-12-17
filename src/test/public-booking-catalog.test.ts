@@ -35,6 +35,9 @@ async function catalog(status: string, publicPhoto: boolean) {
           coachBio: "About me",
           headshotStoragePath: "studio/portrait",
           headshotUrl: "stale",
+          classHeaderStoragePath: "studio/header",
+          classHeaderUrl: "expired",
+          classHeaderAlt: "Scene study",
           giftCoachIntro: { bio: "gift-only" },
         },
       },
@@ -129,9 +132,12 @@ it("publishes only scheduled classes and uses a separately authorized public pho
   expect(payload.studio.bookingPage).toEqual({
     coachBio: "About me",
     headshotUrl: "temporary-photo",
+    classHeaderUrl: "temporary-photo",
+    classHeaderAlt: "Scene study",
   });
   expect(payload.studio.branding).toEqual({});
   expect(sign).toHaveBeenCalledWith("studio/portrait", 3600);
+  expect(sign).toHaveBeenCalledWith("studio/header", 3600);
 });
 
 it("removes cancelled dates and never signs a missing or unauthorized portrait", async () => {

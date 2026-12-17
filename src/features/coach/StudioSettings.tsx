@@ -92,7 +92,7 @@ const settingsAreas: {
     icon: Globe,
     group: "Bookings",
     detail:
-      "Share links and edit the text visitors see for private lessons and group classes.",
+      "Share links, edit private lesson and group class text, and add a group class header photo.",
   },
   {
     id: "introduction",
@@ -296,7 +296,7 @@ export function StudioSettings({
       return next;
     });
   useEffect(() => {
-    if (!dirty && !settingsMutation.isPending()) {
+    if (!dirty && editorBase !== data.settings && !settingsMutation.isPending()) {
       setEditorBase(data.settings);
       setEpoch((n) => n + 1);
     }
@@ -493,6 +493,8 @@ export function StudioSettings({
           <BookingSetup
             key={panel + epoch}
             publicPage={panel === "public"}
+            studioId={data.studioId}
+            isDemo={isDemo}
             value={editorBase}
             onSave={(updates) =>
               save(

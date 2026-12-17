@@ -1,3 +1,4 @@
+import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
 import "../../components/arrival.css";
 import { useQuery } from "@tanstack/react-query";
 import { usePrivateIdentity } from "../../hooks/usePrivateIdentity";
@@ -568,6 +569,7 @@ export function BookingFlow({
   return (
     <section className="booking-flow">
       <aside className="booking-summary">
+        {initialOffering && <ClassHeaderPhoto page={studio.bookingPage} />}
         <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class · " + service.name : "Your selection"}</span>
         <h1>{featured?.title || service.name}</h1>
         {personalGift ? (

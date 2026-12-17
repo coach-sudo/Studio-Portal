@@ -335,23 +335,35 @@ async function publicServices(request: Request) {
     service.location_options.includes(date.scheduled_format) &&
     Date.parse(date.starts_at) <= Date.now() + service.booking_horizon_days * 86400000));
   const bookingPage = { ...studio.settings?.bookingPage };
+  async function publicPhoto(path: unknown) {
+    if (typeof path !== "string" || !path.startsWith(studioId + "/")) return;
+    const { data: image } = await db.from("file_assets").select("id")
+      .eq("studio_id", studioId)
+      .eq("storage_path", path)
+      .eq("visibility", "public_actor")
+      .is("owner_student_id", null)
+      .in("mime_type", ["image/jpeg", "image/png", "image/webp"])
+      .maybeSingle();
+    if (!image) return;
+    const { data } = await db.storage.from("studio-materials").createSignedUrl(path, 3600);
+    return data?.signedUrl;
+  }
   const path = bookingPage.headshotStoragePath;
+  const [banner, portrait] = await Promise.all([
+    publicPhoto(bookingPage.classHeaderStoragePath),
+    bookingPage.showCoachIntro !== false && !bookingPage.hideHeadshot
+      ? publicPhoto(path) : undefined,
+  ]);
+  delete bookingPage.classHeaderStoragePath;
+  bookingPage.classHeaderUrl = banner;
+  if (!banner) delete bookingPage.classHeaderAlt;
   delete bookingPage.giftCoachIntro;
   delete bookingPage.headshotStoragePath;
   delete bookingPage.headshotUrl;
   const intro = publicIntroduction(studio.settings || {});
   if (bookingPage.showCoachIntro !== false) {
     bookingPage.coachBio = intro.bio;
-    if (!path) bookingPage.headshotUrl = intro.photo;
-    else if (!bookingPage.hideHeadshot && typeof path === "string" && path.startsWith(studioId + "/")) {
-      const {data: image} = await db.from("file_assets").select("id")
-        .eq("studio_id", studioId).eq("storage_path", path).eq("visibility", "public_actor")
-        .is("owner_student_id", null).in("mime_type", ["image/jpeg","image/png","image/webp"]).maybeSingle();
-      if (image) {
-        const {data} = await db.storage.from("studio-materials").createSignedUrl(path, 3600);
-        bookingPage.headshotUrl = data?.signedUrl;
-      }
-    }
+    bookingPage.headshotUrl = path ? portrait : intro.photo;
     if (path && !bookingPage.headshotUrl) bookingPage.hideHeadshot = true;
   } else delete bookingPage.coachBio;
   return {

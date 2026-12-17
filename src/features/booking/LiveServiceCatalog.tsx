@@ -1,3 +1,4 @@
+import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
 import {
   classHeadline,
   classIntro,
@@ -58,34 +59,37 @@ export function LiveServiceCatalog({
             : "booking-hero booking-catalog-intro"
         }
       >
-        {studio.bookingCopy.eyebrow && (
-          <span className="eyebrow">{studio.bookingCopy.eyebrow}</span>
-        )}
-        <h1>
-          {classes
-            ? page.classHeadline || classHeadline
-            : studio.bookingCopy.headline}
-        </h1>
-        {intro && <p>{intro}</p>}
-        {studio.bookingPage.showCoachName && studio.coachName && (
-          <p className="booking-coach">Coaching with {studio.coachName}</p>
-        )}
-        {studio.bookingPage.showTrustRow && !classes && (
-          <div className="trust-row">
-            <span>
-              <ShieldCheck />
-              Secure checkout
-            </span>
-            <span>
-              <CalendarDays />
-              Live availability
-            </span>
-            <span>
-              <Video />
-              Meet or studio
-            </span>
-          </div>
-        )}
+        {classes && <ClassHeaderPhoto page={page} />}
+        <div className="booking-hero-copy">
+          {studio.bookingCopy.eyebrow && (
+            <span className="eyebrow">{studio.bookingCopy.eyebrow}</span>
+          )}
+          <h1>
+            {classes
+              ? page.classHeadline || classHeadline
+              : studio.bookingCopy.headline}
+          </h1>
+          {intro && <p>{intro}</p>}
+          {studio.bookingPage.showCoachName && studio.coachName && (
+            <p className="booking-coach">Coaching with {studio.coachName}</p>
+          )}
+          {studio.bookingPage.showTrustRow && !classes && (
+            <div className="trust-row">
+              <span>
+                <ShieldCheck />
+                Secure checkout
+              </span>
+              <span>
+                <CalendarDays />
+                Live availability
+              </span>
+              <span>
+                <Video />
+                Meet or studio
+              </span>
+            </div>
+          )}
+        </div>
       </section>
       <section className="service-catalog" aria-labelledby="services-title">
         <div className="catalog-heading">

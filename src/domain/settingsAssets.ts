@@ -11,7 +11,13 @@ export function settingsWriteValues(value: object, base = false) {
         ["coachProfilePhotoStoragePath", "coachProfilePhotoUrl"],
       ],
     ],
-    ["bookingPage", [["headshotStoragePath", "headshotUrl"]]],
+    [
+      "bookingPage",
+      [
+        ["headshotStoragePath", "headshotUrl"],
+        ["classHeaderStoragePath", "classHeaderUrl"],
+      ],
+    ],
     ["dailyPopup", [["backgroundImageStoragePath", "backgroundImageUrl"]]],
   ] as const) {
     for (const [path, url] of pairs)

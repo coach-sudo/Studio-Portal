@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Section, Toggle } from "../../components/Primitives";
-import { uploadStudioFile } from "../../data/uploads";
+import { useBookingPhoto } from "./useBookingPhoto";
 import { publicIntroduction } from "../../domain/bookingPage";
 import type { StudioSettings } from "../../domain/model";
-import { validateStudioImage } from "../../domain/settingsAssets";
 
 export function BookingIntroduction({
   value,
@@ -20,36 +19,25 @@ export function BookingIntroduction({
   const initial = publicIntroduction(value);
   const [shown, setShown] = useState(page.showCoachIntro !== false);
   const [bio, setBio] = useState(initial.bio);
-  const [file, setFile] = useState<File>();
-  const [photo, setPhoto] = useState(initial.photo);
-  const [removed, setRemoved] = useState(Boolean(page.hideHeadshot));
+  const image = useBookingPhoto(initial.photo, page.headshotStoragePath);
+  const photo = image.preview;
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setBusy] = useState(false);
+  const busy = saving || image.reading;
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const upload =
-        file && !isDemo
-          ? await uploadStudioFile({
-              studioId,
-              entityType: "studio",
-              visibility: "public_actor",
-              file,
-            })
-          : undefined;
+      const upload = await image.save(studioId, isDemo);
       await onSave({
         ...page,
         showCoachIntro: shown,
         coachBio: bio.trim(),
-        hideHeadshot: removed,
-        headshotStoragePath: removed
-          ? undefined
-          : (upload?.storagePath ??
-            (file && isDemo ? "demo" : page.headshotStoragePath)),
-        headshotUrl: isDemo ? photo : undefined,
+        hideHeadshot: image.removed || (!photo && Boolean(page.hideHeadshot)),
+        headshotStoragePath: upload.path,
+        headshotUrl: isDemo ? upload.url : undefined,
       });
     } catch (reason) {
       setError(
@@ -83,27 +71,7 @@ export function BookingIntroduction({
             id="booking-photo"
             accept="image/png,image/jpeg,image/webp"
             disabled={busy}
-            onChange={(e) => {
-              const image = e.target.files?.[0];
-              if (!image) return;
-              e.target.value = "";
-              try {
-                validateStudioImage(image);
-                setBusy(true);
-                const reader = new FileReader();
-                reader.onload = () => {
-                  setPhoto(String(reader.result));
-                  setRemoved(false);
-                  setFile(image);
-                  setError("");
-                };
-                reader.onerror = () => setError("Could not read the image.");
-                reader.onloadend = () => setBusy(false);
-                reader.readAsDataURL(image);
-              } catch (reason) {
-                setError((reason as Error).message);
-              }
-            }}
+            onChange={image.select}
           />
           <small>
             PNG, JPEG or WebP, up to 5 MB. A vertical portrait works best.
@@ -115,11 +83,7 @@ export function BookingIntroduction({
               type="button"
               disabled={busy}
               className="toggle-button"
-              onClick={() => {
-                setPhoto(undefined);
-                setFile(undefined);
-                setRemoved(true);
-              }}
+              onClick={image.remove}
             >
               Remove headshot
             </button>
@@ -155,6 +119,11 @@ export function BookingIntroduction({
               <p>{bio}</p>
             </div>
           </div>
+        )}
+        {image.error && (
+          <p className="full" role="alert">
+            {image.error}
+          </p>
         )}
         {error && (
           <p className="full" role="alert">

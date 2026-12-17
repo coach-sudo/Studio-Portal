@@ -1,3 +1,4 @@
+import { useBookingPhoto } from "./useBookingPhoto";
 import { classHeadline, classIntro } from "../../domain/bookingPage";
 import { WritingArea } from "../../components/WritingArea";
 import { useState, type FormEvent } from "react";
@@ -6,10 +7,14 @@ import type { StudioSettings } from "../../domain/model";
 
 export function BookingSetup({
   publicPage,
+  studioId,
+  isDemo,
   value,
   onSave,
 }: {
   publicPage: boolean;
+  studioId: string;
+  isDemo: boolean;
   value: StudioSettings;
   onSave: (updates: Partial<StudioSettings>) => Promise<void>;
 }) {
@@ -21,6 +26,13 @@ export function BookingSetup({
     }));
   const [form, setForm] = useState(value);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const header = useBookingPhoto(
+    value.bookingPage.classHeaderUrl,
+    value.bookingPage.classHeaderStoragePath,
+  );
+  const clearCrop = () =>
+    updatePage({ classHeaderPosition: 50, classHeaderAlt: "" });
   const updateDefaults = (
     updates: Partial<StudioSettings["bookingDefaults"]>,
   ) =>
@@ -30,7 +42,7 @@ export function BookingSetup({
     });
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || header.reading) return;
     if (
       !publicPage &&
       JSON.stringify(form.bookingDefaults) !==
@@ -41,21 +53,33 @@ export function BookingSetup({
     )
       return;
     setSaving(true);
+    setError("");
     try {
+      const photo = publicPage
+        ? await header.save(studioId, isDemo)
+        : undefined;
       await onSave({
         ...(publicPage && {
           bookingUrl: form.bookingUrl,
           showBookingButton: form.showBookingButton,
           bookingCopy: form.bookingCopy,
-          bookingPage: form.bookingPage,
+          bookingPage: {
+            ...form.bookingPage,
+            classHeaderStoragePath: photo?.path,
+            classHeaderUrl: isDemo ? photo?.url : undefined,
+          },
         }),
         bookingDefaults: {
           ...form.bookingDefaults,
           inPersonUpchargeMinor: value.bookingDefaults.inPersonUpchargeMinor,
         },
       });
-    } catch {
-      // The booking center displays the actionable save error.
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Could not save booking settings.",
+      );
     } finally {
       setSaving(false);
     }
@@ -179,6 +203,81 @@ export function BookingSetup({
                 />
               </label>
               <h3 className="full">Group classes</h3>
+              <div className="full class-header-editor">
+                <label htmlFor="class-header-file">
+                  Group class header photo
+                  <input
+                    type="file"
+                    id="class-header-file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-describedby="class-header-help"
+                    disabled={saving || header.reading}
+                    onChange={(event) => header.select(event, clearCrop)}
+                  />
+                </label>
+                <small id="class-header-help">
+                  Shown on the group classes page and during registration.
+                  Choose a wide PNG, JPEG or WebP up to 5 MB. A 2:1 photo works
+                  best.
+                </small>
+                {header.error && <p role="alert">{header.error}</p>}
+                {header.preview && (
+                  <>
+                    <img
+                      className="class-header-photo"
+                      src={header.preview}
+                      alt="Group class header preview"
+                      style={{
+                        objectPosition:
+                          "50% " +
+                          (form.bookingPage.classHeaderPosition ?? 50) +
+                          "%",
+                      }}
+                    />
+                    <label htmlFor="class-header-crop">
+                      Vertical position
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        id="class-header-crop"
+                        value={form.bookingPage.classHeaderPosition ?? 50}
+                        onChange={(event) =>
+                          updatePage({
+                            classHeaderPosition: event.target.valueAsNumber,
+                          })
+                        }
+                      />
+                    </label>
+                    <label htmlFor="class-header-alt">
+                      Photo description for screen readers (optional)
+                      <input
+                        id="class-header-alt"
+                        maxLength={180}
+                        value={form.bookingPage.classHeaderAlt ?? ""}
+                        onChange={(event) =>
+                          updatePage({ classHeaderAlt: event.target.value })
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+                {(header.preview ||
+                  (!header.removed &&
+                    value.bookingPage.classHeaderStoragePath)) && (
+                  <button
+                    type="button"
+                    className="toggle-button"
+                    disabled={saving || header.reading}
+                    onClick={() => {
+                      header.remove();
+                      clearCrop();
+                    }}
+                  >
+                    Remove header photo
+                  </button>
+                )}
+              </div>
               <label htmlFor="class-title">
                 Group class headline
                 <input
@@ -425,8 +524,13 @@ export function BookingSetup({
               </label>
             </>
           )}
+          {error && (
+            <p role="alert" className="full">
+              {error}
+            </p>
+          )}
           <div className="form-actions full">
-            <button className="primary" disabled={saving}>
+            <button className="primary" disabled={saving || header.reading}>
               {saving
                 ? "Saving…"
                 : publicPage

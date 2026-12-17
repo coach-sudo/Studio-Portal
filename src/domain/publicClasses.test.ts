@@ -79,10 +79,18 @@ describe("Public coach introduction", () => {
     expect(publicIntroduction(settings).photo).toBeUndefined();
     const bookingPage = {
       ...settings.bookingPage,
+      classHeaderStoragePath: "studio/header",
+      classHeaderUrl: "temporary-banner",
       headshotStoragePath: "studio/image",
       headshotUrl: "temporary",
       coachBio: "Hello",
     };
+    expect(
+      settingsWriteValues({ bookingPage }).bookingPage.classHeaderUrl,
+    ).toBeNull();
+    expect(
+      settingsWriteValues({ bookingPage }, true).bookingPage.classHeaderUrl,
+    ).toBeUndefined();
     expect(publicIntroduction({ ...settings, bookingPage })).toEqual({
       photo: "temporary",
       bio: "Hello",

@@ -111,6 +111,45 @@ describe("interactive booking flows", () => {
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Student name")).not.toBeInTheDocument();
   });
+  it("previews, saves and removes the group class header in Settings", async () => {
+    const user = userEvent.setup();
+    renderApp("/coach/settings?panel=public");
+    const input = await screen.findByLabelText("Group class header photo");
+    await user.upload(
+      input,
+      new window.File(["banner"], "cover.png", { type: "image/png" }),
+    );
+    expect(input).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      await screen.findByAltText("Group class header preview"),
+    ).toHaveAttribute("src", expect.stringMatching(/^data:image\/png/));
+    await user.type(
+      screen.getByLabelText(/Photo description/),
+      "Acting workshop",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    await screen.findByText("Booking pages saved.");
+    await user.click(screen.getByRole("button", { name: "Headshot and bio" }));
+    await user.click(
+      screen.getByRole("button", { name: "Public booking pages" }),
+    );
+    expect(await screen.findByLabelText(/Photo description/)).toHaveValue(
+      "Acting workshop",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Remove header photo" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    await screen.findByText("Booking pages saved.");
+    expect(
+      screen.queryByAltText("Group class header preview"),
+    ).not.toBeInTheDocument();
+  });
   it("finds and saves a public bio from Settings", async () => {
     const user = userEvent.setup();
     renderApp("/coach/settings");
