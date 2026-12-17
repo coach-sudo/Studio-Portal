@@ -258,6 +258,7 @@ export type Classroom = {
   files?: SharedFile[];
 };
 export interface ServiceOffering extends Versioned {
+  days?: { startsAt: string; endsAt: string }[];
   scheduledFormat?: MeetingProvider;
   studioId: UUID;
   serviceId: UUID;
@@ -752,6 +753,8 @@ export interface StudioSettings {
     classHeaderUrl?: string;
     classHeaderAlt?: string;
     classHeaderPosition?: number;
+    classHeaderFit?: "contain" | "cover";
+    classHeaderHorizontal?: number;
     classHeadline?: string;
     classIntro?: string;
     registerLabel?: string;

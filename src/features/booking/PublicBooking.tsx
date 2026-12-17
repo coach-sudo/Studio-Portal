@@ -494,7 +494,7 @@ export function PublicBooking({
                 }
               : selected
           }
-          offerings={offerings}
+          offerings={registration ? [registration.offering] : offerings}
           initialOfferingId={giftPackageId ? undefined : initialOfferingId}
           live={liveCatalog}
           studio={studio}

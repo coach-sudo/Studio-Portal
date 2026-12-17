@@ -22,3 +22,15 @@ export function publicIntroduction(settings: Partial<StudioSettings>) {
           : undefined,
   };
 }
+
+export function headerStyle(page: StudioSettings["bookingPage"]) {
+  return {
+    objectFit: page.classHeaderFit ?? ("contain" as const),
+    objectPosition:
+      (page.classHeaderHorizontal ?? 50) +
+      "% " +
+      (page.classHeaderPosition ?? 50) +
+      "%",
+    backgroundColor: "var(--app-surface-soft, #f4f3ee)",
+  };
+}

@@ -1,4 +1,6 @@
-import {LessonArrival} from "../../components/ArrivalDetails";
+import { ClassDays } from "./ClassDays";
+import { firstDay, resolveDays } from "../../domain/classDays";
+import { LessonArrival } from "../../components/ArrivalDetails";
 import { currencyMinorDigits } from "../../domain/displayCurrency";
 import {
   applicableStudentRate,
@@ -519,7 +521,10 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
       {tab === "classes" && (
         <Classes
           data={data}
-          onCreate={() => setDialog({ type: "offering" })}
+          onCreate={() => {
+            setNotice("");
+            setDialog({ type: "offering" });
+          }}
           onOpen={(item) => navigate(`/coach/classes/${item.id}`)}
           onRoster={(item) => setDialog({ type: "roster", item })}
         />
@@ -646,6 +651,8 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
       )}
       {dialog?.type === "offering" && (
         <OfferingDialog
+          notice={notice}
+          zone={data.settings.timezone}
           services={data.bookingServices.filter(
             (item) => item.category === "group_class",
           )}
@@ -663,6 +670,7 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
                 capacity: value.capacity,
                 published: value.published,
                 occurrence_count: value.lessonIds.length,
+                days: value.days,
                 description: value.description,
                 meeting_url: value.meetingUrl,
                 resource_links: value.resourceLinks,
@@ -931,22 +939,29 @@ function ServiceDialog({
               }
             />
           </label>
-          <label>
-            Duration (minutes)
-            <input
-              type="number"
-              min="15"
-              max="480"
-              required
-              value={value.durationMinutes}
-              onChange={(event) =>
-                setValue({
-                  ...value,
-                  durationMinutes: Number(event.target.value),
-                })
-              }
-            />
-          </label>
+          {value.category === "group_class" ? (
+            <p className="full">
+              Set each day’s start and end time when scheduling this class under
+              Calendar → Classes.
+            </p>
+          ) : (
+            <label>
+              Duration (minutes)
+              <input
+                type="number"
+                min="15"
+                max="480"
+                required
+                value={value.durationMinutes}
+                onChange={(event) =>
+                  setValue({
+                    ...value,
+                    durationMinutes: Number(event.target.value),
+                  })
+                }
+              />
+            </label>
+          )}
         </fieldset>
         <fieldset className="editor-group full">
           <legend>Pricing</legend>
@@ -1460,45 +1475,60 @@ function ExceptionDialog({
   );
 }
 function OfferingDialog({
+  notice,
+  zone,
   services,
   onClose,
   onSave,
 }: {
+  notice: string;
+  zone: string;
   services: BookingService[];
   onClose: () => void;
   onSave: (value: ServiceOffering) => void;
 }) {
   const [serviceId, setServiceId] = useState(services[0]?.id ?? "");
   const [title, setTitle] = useState("");
-  const [startsAt, setStartsAt] = useState(
-    new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 16),
-  );
+  const [rows, setRows] = useState(() => [firstDay(zone)]);
+  const [issue, setIssue] = useState("");
   const [capacity, setCapacity] = useState(8);
   const [description, setDescription] = useState("");
   const [meetingUrl, setMeetingUrl] = useState("");
   const [resourceText, setResourceText] = useState("");
   const selected = services.find((item) => item.id === serviceId);
-  const count = 1;
+  const count = rows.length;
   return (
     <Drawer title="Create group class" onClose={onClose}>
       <form
         className="workflow-form"
         onSubmit={(event) => {
           event.preventDefault();
-          const start = new Date(startsAt);
+          let days;
+          try {
+            days = resolveDays(rows, zone);
+            if (
+              Date.parse(days[0].startsAt) <=
+              Date.now() +
+                Math.max(24, selected?.minimumNoticeHours ?? 0) * 3600000
+            )
+              throw Error(
+                "Choose a later first day so registration can open before the notice deadline.",
+              );
+          } catch (reason) {
+            setIssue((reason as Error).message);
+            return;
+          }
           onSave({
+            days,
             id: uid("offering"),
             studioId: selected?.studioId ?? "studio-stage-story",
             serviceId,
             title,
-            startsAt: start.toISOString(),
-            endsAt: new Date(
-              start.getTime() +
-                (count - 1) * 7 * 86400000 +
-                (selected?.durationMinutes ?? 60) * 60000,
-            ).toISOString(),
+            startsAt: days[0].startsAt,
+            endsAt: days[days.length - 1].endsAt,
             enrollmentClosesAt: new Date(
-              start.getTime() - 86400000,
+              Date.parse(days[0].startsAt) -
+                Math.max(24, selected?.minimumNoticeHours ?? 0) * 3600000,
             ).toISOString(),
             capacity,
             enrolled: 0,
@@ -1554,15 +1584,19 @@ function OfferingDialog({
             onChange={(event) => setTitle(event.target.value)}
           />
         </label>
-        <label className="full">
-          First occurrence
-          <input
-            required
-            type="datetime-local"
-            value={startsAt}
-            onChange={(event) => setStartsAt(event.target.value)}
-          />
-        </label>
+        <ClassDays
+          rows={rows}
+          zone={zone}
+          onChange={(next) => {
+            setRows(next);
+            setIssue("");
+          }}
+        />
+        {(issue || notice) && (
+          <p className="full" role="alert">
+            {issue || notice}
+          </p>
+        )}
         <label className="full">
           Description
           <WritingArea
@@ -1591,7 +1625,9 @@ function OfferingDialog({
         </label>
         <p className="portal-notice full">
           <CalendarDays />
-          {count} occurrence{count === 1 ? "" : "s"} will be created.
+          {count} class {count === 1 ? "day" : "days"} ·{" "}
+          {selected && formatMoney(selected.priceMinor, selected.currency)} per
+          student for the full class.
         </p>
         <FormActions onClose={onClose} />
       </form>
@@ -2110,18 +2146,14 @@ function createDemoOffering(draft: StudioSnapshot, offering: ServiceOffering) {
     (item) => item.id === offering.serviceId,
   )!;
   offering.lessonIds.forEach((id, index) => {
-    const startsAt = new Date(
-      new Date(offering.startsAt).getTime() + index * 7 * 86400000,
-    ).toISOString();
+    const { startsAt, endsAt } = offering.days![index];
     draft.lessons.push({
       id,
       studioId: draft.studioId,
       studentId: "",
       topic: offering.title,
       startsAt,
-      endsAt: new Date(
-        new Date(startsAt).getTime() + service.durationMinutes * 60000,
-      ).toISOString(),
+      endsAt,
       status: "scheduled",
       locationType:
         service.defaultLocation === "in_person" ? "in_person" : "virtual",

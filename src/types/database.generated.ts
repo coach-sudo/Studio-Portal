@@ -5613,6 +5613,44 @@ export type Database = {
         }
         Returns: Json
       }
+      command_create_class_days: {
+        Args: {
+          actor: string
+          days: Json
+          meeting?: string
+          offering_title: string
+          overview?: string
+          resources?: Json
+          seat_capacity: number
+          target_service: string
+        }
+        Returns: {
+          capacity: number
+          classroom: Json
+          created_at: string
+          description: string | null
+          ends_at: string
+          enrolled: number
+          enrollment_closes_at: string
+          id: string
+          lesson_ids: string[]
+          meeting_url: string | null
+          published: boolean
+          resource_links: Json
+          service_id: string
+          starts_at: string
+          studio_id: string
+          title: string
+          updated_at: string
+          version: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_offerings"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       command_create_lesson: {
         Args: {
           ends_at: string

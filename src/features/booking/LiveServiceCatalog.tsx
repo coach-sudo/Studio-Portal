@@ -1,3 +1,4 @@
+import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
 import {
   classHeadline,
@@ -129,7 +130,9 @@ export function LiveServiceCatalog({
               className={`service-card ${service.category}`}
             >
               <div className="service-description">
-                {offering ? (
+                {offering?.days?.length ? (
+                  <ClassSchedule days={offering.days} />
+                ) : offering ? (
                   <time className="class-date" dateTime={offering.startsAt}>
                     {new Date(offering.startsAt).toLocaleString(undefined, {
                       weekday: "long",
@@ -160,7 +163,9 @@ export function LiveServiceCatalog({
                 )}
                 <span>
                   <Clock3 />
-                  {service.durationMinutes} min
+                  {offering?.days && offering.days.length > 1
+                    ? offering.days.length + " days · one registration"
+                    : service.durationMinutes + " min"}
                 </span>
                 <span>
                   <MapPin />

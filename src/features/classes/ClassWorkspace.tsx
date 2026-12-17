@@ -1,3 +1,4 @@
+import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassDetails } from "./ClassDetails";
 import { WritingArea } from "../../components/WritingArea";
 import {
@@ -238,9 +239,14 @@ function ClassWorkspace({
         <article>
           <CalendarDays />
           <span>
-            <small>Starts</small>
+            <small>Schedule</small>
             <strong>
-              {formatStudioDateTime(offering.startsAt, data.settings.timezone)}
+              <ClassSchedule
+                days={[...lessons].sort(
+                  (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+                )}
+                zone={data.settings.timezone}
+              />
             </strong>
           </span>
         </article>

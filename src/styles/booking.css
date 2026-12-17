@@ -924,3 +924,47 @@
   }
   .group-intro .class-header-photo { grid-column: 1; }
 }
+
+.class-day-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.class-day-editor fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.class-day-editor fieldset label:first-of-type {
+  grid-column: 1/-1;
+}
+.class-day-editor input {
+  min-width: 0;
+  width: 100%;
+}
+.class-day-editor legend {
+  font-weight: 650;
+  padding: 0 5px;
+}
+.class-day-editor button {
+  min-height: 42px;
+  justify-self: start;
+}
+.class-day-editor fieldset button {
+  color: var(--burgundy);
+  grid-column: 1/-1;
+}
+.class-schedule {
+  display: grid;
+  gap: 6px;
+  line-height: 1.5;
+  white-space: normal;
+}
+.class-schedule time {
+  display: block;
+  font-size: 14px;
+}

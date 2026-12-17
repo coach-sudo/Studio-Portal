@@ -1,5 +1,9 @@
 import { useBookingPhoto } from "./useBookingPhoto";
-import { classHeadline, classIntro } from "../../domain/bookingPage";
+import {
+  classHeadline,
+  classIntro,
+  headerStyle,
+} from "../../domain/bookingPage";
 import { WritingArea } from "../../components/WritingArea";
 import { useState, type FormEvent } from "react";
 import { Section, Toggle } from "../../components/Primitives";
@@ -32,7 +36,12 @@ export function BookingSetup({
     value.bookingPage.classHeaderStoragePath,
   );
   const clearCrop = () =>
-    updatePage({ classHeaderPosition: 50, classHeaderAlt: "" });
+    updatePage({
+      classHeaderPosition: 50,
+      classHeaderHorizontal: 50,
+      classHeaderFit: "contain",
+      classHeaderAlt: "",
+    });
   const updateDefaults = (
     updates: Partial<StudioSettings["bookingDefaults"]>,
   ) =>
@@ -217,8 +226,8 @@ export function BookingSetup({
                 </label>
                 <small id="class-header-help">
                   Shown on the group classes page and during registration.
-                  Choose a wide PNG, JPEG or WebP up to 5 MB. A 2:1 photo works
-                  best.
+                  Choose a PNG, JPEG or WebP up to 5 MB. Fit the entire image to
+                  keep logos visible, or fill the header with a wide photo.
                 </small>
                 {header.error && <p role="alert">{header.error}</p>}
                 {header.preview && (
@@ -227,13 +236,41 @@ export function BookingSetup({
                       className="class-header-photo"
                       src={header.preview}
                       alt="Group class header preview"
-                      style={{
-                        objectPosition:
-                          "50% " +
-                          (form.bookingPage.classHeaderPosition ?? 50) +
-                          "%",
-                      }}
+                      style={headerStyle(form.bookingPage)}
                     />
+                    <label htmlFor="class-header-fit">
+                      Image fit
+                      <select
+                        id="class-header-fit"
+                        value={form.bookingPage.classHeaderFit ?? "contain"}
+                        onChange={(e) =>
+                          updatePage({
+                            classHeaderFit:
+                              e.target.value === "cover" ? "cover" : "contain",
+                          })
+                        }
+                      >
+                        <option value="contain">
+                          Fit entire image · best for logos
+                        </option>
+                        <option value="cover">Fill header · crop edges</option>
+                      </select>
+                    </label>
+                    <label htmlFor="class-header-x">
+                      Horizontal position
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        id="class-header-x"
+                        value={form.bookingPage.classHeaderHorizontal ?? 50}
+                        onChange={(e) =>
+                          updatePage({
+                            classHeaderHorizontal: e.target.valueAsNumber,
+                          })
+                        }
+                      />
+                    </label>
                     <label htmlFor="class-header-crop">
                       Vertical position
                       <input

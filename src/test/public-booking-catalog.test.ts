@@ -65,6 +65,7 @@ async function catalog(status: string, publicPhoto: boolean) {
         offering_id: "date",
         status,
         starts_at,
+        ends_at: new Date(Date.parse(starts_at)+3600000).toISOString(),
         location_type: "virtual",
       },
     ],

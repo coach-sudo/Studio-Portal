@@ -7,7 +7,13 @@ import type {
 
 type Session = Pick<
   Lesson,
-  "id" | "offeringId" | "serviceId" | "startsAt" | "status" | "locationType"
+  | "id"
+  | "offeringId"
+  | "serviceId"
+  | "startsAt"
+  | "endsAt"
+  | "status"
+  | "locationType"
 >;
 type DateOption = Pick<
   ServiceOffering,
@@ -20,6 +26,18 @@ type DateOption = Pick<
   | "published"
   | "enrollmentClosesAt"
 >;
+
+export function calendarDays(date: DateOption, lessons: Session[]) {
+  return lessons
+    .filter(
+      (lesson) =>
+        lesson.status === "scheduled" &&
+        lesson.offeringId === date.id &&
+        lesson.serviceId === date.serviceId &&
+        date.lessonIds.includes(lesson.id),
+    )
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+}
 
 export function scheduledFormat(
   date: DateOption,
@@ -34,16 +52,20 @@ export function scheduledFormat(
     !(date.capacity > date.enrolled)
   )
     return;
-  const match = lessons.find(
-    (lesson) =>
-      lesson.status === "scheduled" &&
-      lesson.offeringId === date.id &&
-      lesson.serviceId === date.serviceId &&
-      date.lessonIds.includes(lesson.id) &&
-      Date.parse(lesson.startsAt) === start,
-  );
-  if (match)
-    return match.locationType === "in_person" ? "in_person" : "google_meet";
+  const days = calendarDays(date, lessons);
+  const match = days[0];
+  if (
+    !match ||
+    days.length !== date.lessonIds.length ||
+    Date.parse(match.startsAt) !== start ||
+    days.some(
+      (day) =>
+        day.locationType !== match.locationType ||
+        !(Date.parse(day.endsAt) > Date.parse(day.startsAt)),
+    )
+  )
+    return;
+  return match.locationType === "in_person" ? "in_person" : "google_meet";
 }
 
 export function classDates(
@@ -75,11 +97,21 @@ export function classDates(
           now + service.bookingHorizonDays * 86400000
       )
         return [];
+      const days = lessons
+        ? calendarDays(offering, lessons).map(({ startsAt, endsAt }) => ({
+            startsAt,
+            endsAt,
+          }))
+        : offering.days;
       return [
         {
-          offering,
+          offering: { ...offering, days },
           service: {
             ...service,
+            durationMinutes: days?.length
+              ? (Date.parse(days[0].endsAt) - Date.parse(days[0].startsAt)) /
+                60000
+              : service.durationMinutes,
             locationOptions: [format],
             defaultLocation: format,
           },

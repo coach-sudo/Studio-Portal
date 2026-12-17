@@ -1,4 +1,4 @@
-import { scheduledFormat } from "../../src/domain/publicClasses";
+import { calendarDays, scheduledFormat } from "../../src/domain/publicClasses";
 import { publicIntroduction } from "../../src/domain/bookingPage";
 import { portalOrigin } from "./_shared/portal-url";
 import type { Config, Context } from "@netlify/functions";
@@ -200,22 +200,42 @@ async function scheduledClasses(db: ReturnType<typeof serviceClient>, studioId: 
   enrollment_closes_at: string; capacity: number; enrolled: number;
 }[]) {
   if (!rows.length) return [];
-  const {data, error} = await db.from("lessons")
-    .select("id,service_id,offering_id,starts_at,location_type,status")
-    .eq("studio_id", studioId).eq("status", "scheduled")
-    .in("offering_id", rows.map(row => row.id));
+  const { data, error } = await db
+    .from("lessons")
+    .select("id,service_id,offering_id,starts_at,ends_at,location_type,status")
+    .eq("studio_id", studioId)
+    .eq("status", "scheduled")
+    .in(
+      "offering_id",
+      rows.map((row) => row.id),
+    );
   if (error) throw error;
-  const sessions = (data || []).map(row => ({
-    id: row.id, serviceId: row.service_id, offeringId: row.offering_id,
-    startsAt: row.starts_at, locationType: row.location_type, status: row.status,
+  const sessions = (data || []).map((row) => ({
+    id: row.id,
+    serviceId: row.service_id,
+    offeringId: row.offering_id,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    locationType: row.location_type,
+    status: row.status,
   }));
   return rows.flatMap(row => {
-    const format = scheduledFormat({
-      id: row.id, serviceId: row.service_id, lessonIds: row.lesson_ids,
-      startsAt: row.starts_at, enrollmentClosesAt: row.enrollment_closes_at,
-      capacity: row.capacity, enrolled: row.enrolled, published: true,
-    }, sessions);
-    return format ? [{...row, scheduled_format: format}] : [];
+    const entry = {
+      id: row.id,
+      serviceId: row.service_id,
+      lessonIds: row.lesson_ids,
+      startsAt: row.starts_at,
+      enrollmentClosesAt: row.enrollment_closes_at,
+      capacity: row.capacity,
+      enrolled: row.enrolled,
+      published: true,
+    };
+    const format = scheduledFormat(entry, sessions);
+    const days = calendarDays(entry, sessions).map(({ startsAt, endsAt }) => ({
+      startsAt,
+      endsAt,
+    }));
+    return format ? [{ ...row, days, scheduled_format: format }] : [];
   });
 }
 
@@ -790,13 +810,15 @@ async function createBooking(request: Request, context: Context) {
       end = new Date(input.endsAt),
       expectedEnd = start.getTime() + Number(service.duration_minutes) * 60000;
     if (
-      Math.abs(end.getTime() - expectedEnd) > 1000 ||
+      (service.category !== "group_class" &&
+        Math.abs(end.getTime() - expectedEnd) > 1000) ||
       start.getTime() >
         Date.now() + Number(service.booking_horizon_days) * 86400000
     )
       throw new Error(
         "VALIDATION_FAILED: The requested time is outside this service's booking rules.",
       );
+    let classDayCount = 0;
     let offeringOccurrenceCount = 1;
     if (input.offeringId) {
       const { data: offering, error: offeringError } = await db
@@ -819,7 +841,13 @@ async function createBooking(request: Request, context: Context) {
         throw new Error("OFFERING_FULL");
       if (service.category === "group_class") {
         const [date] = await scheduledClasses(db, studioId, [offering]);
-        if (date?.scheduled_format !== input.location) throw new Error("OFFERING_FULL");
+        if (
+          !date ||
+          date.scheduled_format !== input.location ||
+          Date.parse(date.days[0].endsAt) !== end.getTime()
+        )
+          throw new Error("OFFERING_FULL");
+        classDayCount = date.days.length;
       }
       offeringOccurrenceCount = Math.max(1, offering.lesson_ids?.length || 1);
     }
@@ -916,8 +944,12 @@ async function createBooking(request: Request, context: Context) {
         "VERSION_CONFLICT: The lesson price changed. Review the price again.",
       );
     const firstOccurrenceAt = occurrenceStarts[0];
-    const firstOccurrenceEndsAt = new Date(Date.parse(firstOccurrenceAt) +
-      Number(service.duration_minutes) * 60000).toISOString();
+    const firstOccurrenceEndsAt = classDayCount
+      ? end.toISOString()
+      : new Date(
+          Date.parse(firstOccurrenceAt) +
+            Number(service.duration_minutes) * 60000,
+        ).toISOString();
     const lastEnd = new Date(Date.parse(occurrenceStarts.at(-1)!) +
       Number(service.duration_minutes) * 60000).toISOString();
     if (!input.offeringId) {
@@ -1507,7 +1539,9 @@ async function createBooking(request: Request, context: Context) {
               unit_amount: initialCharge,
               product_data: {
                 name: service.name,
-                description: `${service.duration_minutes} minute ${service.category.replaceAll("_", " ")}`,
+                description: classDayCount
+                  ? `Group class · ${classDayCount} ${classDayCount === 1 ? "day" : "days"}`
+                  : `${service.duration_minutes} minute ${service.category.replaceAll("_", " ")}`,
               },
               ...(recurring
                 ? {
@@ -1650,6 +1684,23 @@ async function manage(url: URL, request: Request) {
     .eq("manage_token_hash", hash(token))
     .single();
   if (error || !booking) throw new Error("FORBIDDEN");
+  if (request.method === "GET" && booking.offering_id) {
+    const { data, error } = await db
+      .from("lessons")
+      .select("starts_at,ends_at")
+      .eq("studio_id", booking.studio_id)
+      .eq("offering_id", booking.offering_id)
+      .eq("status", "scheduled")
+      .order("starts_at");
+    if (error) throw error;
+    return {
+      ...booking,
+      days: data?.map((row) => ({
+        startsAt: row.starts_at,
+        endsAt: row.ends_at,
+      })),
+    };
+  }
   if (request.method === "GET") return booking;
   const body = publicManageBookingSchema.parse(await request.json());
   if (body.command === "cancel") {

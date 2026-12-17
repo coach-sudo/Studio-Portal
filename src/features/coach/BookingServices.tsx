@@ -36,8 +36,10 @@ export function Services({
             </header>
             <h3>{service.name}</h3>
             <p>
-              {service.durationMinutes} min ·{" "}
-              {formatMoney(service.priceMinor, service.currency)} ·{" "}
+              {service.category === "group_class"
+                ? "Scheduled by day"
+                : service.durationMinutes + " min"}{" "}
+              · {formatMoney(service.priceMinor, service.currency)} ·{" "}
               {service.locationOptions
                 .map((item) => (item === "google_meet" ? "Meet" : "Studio"))
                 .join(" / ")}
