@@ -150,6 +150,16 @@ assert.deepEqual(
   "New original-table columns/defaults require an explicit reviewed upgrade expectation",
 );
 assert.equal(
+  query("select count(*) from public.conversation_messages where attachments is distinct from '[]'::jsonb"),
+  "0",
+  "Historical messages must not acquire attachments on upgrade",
+);
+assert.equal(
+  query("select count(*) from public.service_offerings where classroom is distinct from '{}'::jsonb"),
+  "0",
+  "Existing offerings must start without private instructions or files",
+);
+assert.equal(
   query(
     "select count(*) from public.lessons where direct_checkout_id is not null",
   ),

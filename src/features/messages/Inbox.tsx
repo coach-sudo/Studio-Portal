@@ -1,5 +1,7 @@
 import { lessonPaymentEmail } from "../../domain/lessonPaymentLink";
 import { invoiceBilling } from "../../domain/invoiceBilling";
+import { FileDrop, SharedFiles } from "../../components/SharedFiles";
+import { uploadShares } from "../../data/sharedFiles";
 import { useUrlValue, useUrlChoice } from "../../hooks/useWorkspaceLocation";
 import { WritingArea } from "../../components/WritingArea";
 import {
@@ -216,12 +218,15 @@ function Inbox({
   const requested = params.get("conversation");
   const requestedStudent = params.get("student");
   const requestedOffering = params.get("offering");
-  const initial =
-    threads.find((item) => item.id === requested) ||
-    (params.get("view") !== "threads"
-      ? threads.find((item) => item.studentId === requestedStudent) ||
-        threads.find((item) => item.offeringId === requestedOffering)
-      : undefined);
+  const initial = requested
+    ? threads.find((item) => item.id === requested)
+    : params.get("view") === "threads"
+      ? undefined
+      : requestedOffering
+        ? threads.find((item) => item.kind === "class" && item.offeringId === requestedOffering)
+        : requestedStudent
+          ? threads.find((item) => item.kind === "direct" && item.studentId === requestedStudent)
+          : undefined;
   const [selectedKey, setSelectedKey] = useUrlValue(
     "conversation",
     initial?.id || "",
@@ -229,6 +234,7 @@ function Inbox({
   const selected = selectedKey
     ? threads.find((item) => item.id === selectedKey)
     : undefined;
+  const [files, setFiles] = useState<File[]>([]);
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -443,6 +449,7 @@ function Inbox({
   };
 
   useEffect(() => {
+    setFiles([]);
     setBody(selected?.draftBody || "");
   }, [selected?.id]);
 
@@ -562,11 +569,12 @@ function Inbox({
 
   const sendMessage = async (event: FormEvent) => {
     event.preventDefault();
-    const text = body.trim();
+    const text = body.trim() || (files.length ? "Shared files" : "");
     if (!selected || !text || busy) return;
     setBusy(true);
     setNotice("");
     try {
+      const attachments = await uploadShares(files, data.studioId, isDemo);
       if (isDemo) {
         let conversationId = selected.id;
         const messageId = `conversation-message-${crypto.randomUUID()}`;
@@ -590,6 +598,8 @@ function Inbox({
             studioId: data.studioId,
             authorRole: role,
             authorName: data.displayName,
+            authorUserId: role + ":" + data.students[0]?.id,
+            attachments,
             body: text,
             createdAt: new Date().toISOString(),
           };
@@ -609,6 +619,7 @@ function Inbox({
                 : selected.id,
             studentId: selected.studentId,
             offeringId: selected.offeringId,
+            attachments,
             body: text,
           },
           reason: "Sent a studio inbox message",
@@ -624,6 +635,7 @@ function Inbox({
         setUndoMessage({ id: messageId, until: Date.now() + 10_000 });
         await invalidateStudioDomains(queryClient, ["messaging"]);
       }
+      setFiles([]);
       setBody("");
       setNotice("Message sent.");
     } catch (reason) {
@@ -1089,8 +1101,15 @@ function Inbox({
                         : "theirs"
                     }
                   >
-                    <small>{message.authorName}</small>
+                    <small>
+                      {selected.kind === "class" &&
+                      role !== "coach" &&
+                      message.authorRole !== "coach"
+                        ? "You"
+                        : message.authorName}
+                    </small>
                     <p>{message.body}</p>
+                    <SharedFiles files={message.attachments} demo={isDemo} />
                     <time>
                       {formatStudioDateTime(
                         message.createdAt,
@@ -1104,13 +1123,20 @@ function Inbox({
                     title="Start the conversation"
                     detail={
                       selected.kind === "class"
-                        ? "Everyone enrolled in this class can read and reply here."
+                        ? "Coach announcements go to the class. Replies are private to the coach."
                         : "Messages stay private between the studio and this household."
                     }
                   />
                 )}
               </div>
               <form className="inbox-composer" onSubmit={sendMessage}>
+                {selected.kind === "class" && (
+                  <small style={{ gridColumn: "1/-1" }}>
+                    {role === "coach"
+                      ? "Everyone enrolled can see your posts and files."
+                      : "Only the coach can see your replies."}
+                  </small>
+                )}
                 <label htmlFor="inbox-message">Message</label>
                 <WritingArea
                   id="inbox-message"
@@ -1122,11 +1148,14 @@ function Inbox({
                 <button
                   className="primary"
                   aria-label={busy ? "Sending…" : "Send"}
-                  disabled={busy || !body.trim()}
+                  disabled={busy || (!body.trim() && !files.length)}
                 >
                   <Send />
                   {busy ? "Sending…" : "Send"}
                 </button>
+                {role === "coach" && (
+                  <FileDrop files={files} onChange={setFiles} disabled={busy} />
+                )}
               </form>
             </>
           ) : (

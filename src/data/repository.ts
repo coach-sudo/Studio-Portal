@@ -497,6 +497,7 @@ export async function loadStudioSnapshot(
       "",
     role: (member?.role as Role) ?? role,
     displayName,
+    currentUserId: authUserId,
     currentLinkedContactId: currentLinkedContact?.id,
     settings,
     students: studentRows.map((r: any) => ({
@@ -915,6 +916,7 @@ export async function loadStudioSnapshot(
       published: r.published,
       description: r.description,
       meetingUrl: r.meeting_url,
+      classroom: r.classroom,
       resourceLinks: r.resource_links ?? [],
     })),
     conversations: (conversations.data ?? []).map((r: any) => ({
@@ -934,6 +936,7 @@ export async function loadStudioSnapshot(
       studioId: r.studio_id,
       authorUserId: r.author_user_id,
       authorRole: r.author_role,
+      attachments: r.attachments,
       authorName: r.author_name,
       body: r.body,
       createdAt: r.created_at,

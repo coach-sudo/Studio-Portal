@@ -4,7 +4,8 @@ import { queryLayerV2Enabled } from "../../hooks/useStudio";
 
 export function portalDomains(pathname: string): readonly StudioDomain[] {
   const route = pathname.replace(/\/+$/, "") || "/";
-  if (route === "/portal/inbox") return ["identity", "students", "messaging"];
+  if (route === "/portal/inbox")
+    return ["identity", "students", "lessons", "messaging"];
   if (route === "/portal/payments")
     return ["identity", "students", "finance", "lessons", "booking"];
   if (route === "/portal/settings")
