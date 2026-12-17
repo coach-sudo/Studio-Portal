@@ -1,3 +1,4 @@
+import { ClassSchedule } from "../../components/ClassSchedule";
 import { LessonArrival } from "../../components/ArrivalDetails";
 import { lessonPaymentLabel } from "../../domain/lessonExperience";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
@@ -36,6 +37,7 @@ export function ManageBooking({
   );
   const [booking, setBooking] = useState<Booking | undefined>(demoBooking);
   const [loading, setLoading] = useState(!demoBooking);
+  const [days, setDays] = useState<{ startsAt: string; endsAt: string }[]>([]);
   const [message, setMessage] = useState("");
   const [mode, setMode] = useState<"idle" | "cancel" | "reschedule">("idle");
   const [selectedSlot, setSelectedSlot] = useState<string>();
@@ -60,6 +62,7 @@ export function ManageBooking({
           throw await readApiClientError(response, "Booking unavailable.");
         const row = await response.json();
         if (!cancelled) {
+          setDays(row.days || []);
           setBooking({
             id: row.id,
             reference: row.reference,
@@ -302,10 +305,14 @@ export function ManageBooking({
               {booking.status.replaceAll("_", " ")}
             </span>
             <strong>
-              {formatDate(booking.startsAt, {
-                hour: "numeric",
-                minute: "2-digit",
-              })}
+              {days.length ? (
+                <ClassSchedule days={days} />
+              ) : (
+                formatDate(booking.startsAt, {
+                  hour: "numeric",
+                  minute: "2-digit",
+                })
+              )}
             </strong>
             <small>
               {locationLabel(booking.location)} · {booking.reference}

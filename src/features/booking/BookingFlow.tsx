@@ -1,3 +1,4 @@
+import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
 import "../../components/arrival.css";
 import { useQuery } from "@tanstack/react-query";
@@ -286,10 +287,12 @@ export function BookingFlow({
             )
             .map((offering) => ({
               startsAt: offering.startsAt,
-              endsAt: new Date(
-                new Date(offering.startsAt).getTime() +
-                  service.durationMinutes * 60_000,
-              ).toISOString(),
+              endsAt:
+                offering.days?.[0]?.endsAt ??
+                new Date(
+                  new Date(offering.startsAt).getTime() +
+                    service.durationMinutes * 60_000,
+                ).toISOString(),
               label: `${formatStudioTime(offering.startsAt, visitorTimezone())} · ${remainingCapacity(offering.capacity, offering.enrolled)} spots`,
             })),
     [
@@ -555,6 +558,7 @@ export function BookingFlow({
   if (step === "done" && confirmed)
     return (
       <Confirmation
+        days={initialOffering?.days}
         service={service}
         slot={confirmed.startsAt}
         name={name}
@@ -578,10 +582,14 @@ export function BookingFlow({
         {featured && (
           <div className="featured-class">
             <strong>
-              {new Date(featured.startsAt).toLocaleString(undefined, {
-                dateStyle: "full",
-                timeStyle: "short",
-              })}
+              {featured.days?.length ? (
+                <ClassSchedule days={featured.days} />
+              ) : (
+                new Date(featured.startsAt).toLocaleString(undefined, {
+                  dateStyle: "full",
+                  timeStyle: "short",
+                })
+              )}
             </strong>
             <span>
               {remainingCapacity(featured.capacity, featured.enrolled)} spots
@@ -598,7 +606,11 @@ export function BookingFlow({
         <dl>
           <div>
             <dt>Duration</dt>
-            <dd>{service.durationMinutes} minutes</dd>
+            <dd>
+              {featured?.days && featured.days.length > 1
+                ? featured.days.length + " days · one registration"
+                : service.durationMinutes + " minutes"}
+            </dd>
           </div>
           <div>
             <dt>
@@ -664,7 +676,7 @@ export function BookingFlow({
             <dt>Where</dt>
             <dd>{locationLabel(location)}{location==="in_person"&&studio.arrival&&" · "+studio.arrival.label}</dd>
           </div>
-          {chosen && (
+          {chosen && !featured?.days?.length && (
             <div>
               <dt>When</dt>
               <dd>
@@ -1491,6 +1503,7 @@ function paymentDescription(
   return "Automatic billing for an ongoing series";
 }
 function Confirmation({
+  days,
   service,
   slot,
   name,
@@ -1501,6 +1514,7 @@ function Confirmation({
   personalGift,
   bookingTimezone,
 }: {
+  days?: ServiceOffering["days"];
   service: BookingService;
   slot: string;
   name: string;
@@ -1586,13 +1600,17 @@ function Confirmation({
       <article>
         <strong>{service.name}</strong>
         <span>
-          {formatDate(slot, {
-            hour: "numeric",
-            minute: "2-digit",
-            ...(gift
-              ? { timeZone: bookingTimezone, timeZoneName: "short" }
-              : {}),
-          })}
+          {days?.length ? (
+            <ClassSchedule days={days} />
+          ) : (
+            formatDate(slot, {
+              hour: "numeric",
+              minute: "2-digit",
+              ...(gift
+                ? { timeZone: bookingTimezone, timeZoneName: "short" }
+                : {}),
+            })
+          )}
         </span>
         {gift && (
           <span>

@@ -1,10 +1,11 @@
+import { ClassSchedule } from "../../components/ClassSchedule";
 import { classDates } from "../../domain/publicClasses";
 import { Plus } from "lucide-react";
 import { remainingCapacity } from "../../domain/booking";
 import type { ServiceOffering, StudioSnapshot } from "../../domain/model";
 import {
   formatStudioDate,
-  formatStudioDateTime,
+
 } from "../../domain/presentation";
 
 import { CoachPanel } from "./BookingPanel";
@@ -77,18 +78,15 @@ export function Classes({
                   </span>
                   <h3>{offering.title}</h3>
                   <p>
-                    {formatStudioDateTime(
-                      offering.startsAt,
-                      data.settings.timezone,
-                      {
-                        weekday: "long",
-                        month: undefined,
-                        day: undefined,
-                        year: undefined,
-                        hour: "numeric",
-                        minute: "2-digit",
-                      },
-                    )}{" "}
+                    <ClassSchedule
+                      days={data.lessons
+                        .filter((l) => offering.lessonIds.includes(l.id))
+                        .sort(
+                          (a, b) =>
+                            Date.parse(a.startsAt) - Date.parse(b.startsAt),
+                        )}
+                      zone={data.settings.timezone}
+                    />
                     ·{" "}
                     {service?.defaultLocation === "google_meet"
                       ? "Google Meet"

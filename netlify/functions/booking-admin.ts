@@ -416,6 +416,25 @@ export default async (request: Request, context: Context) => {
       body.command === "create_offering" &&
       body.payload
     ) {
+      if (body.payload.days !== undefined) {
+        const { data, error } = await serviceClient().rpc(
+          "command_create_class_days",
+          {
+            actor: actorId,
+            target_service: body.payload.service_id,
+            offering_title: body.payload.title,
+            seat_capacity: body.payload.capacity,
+            days: body.payload.days,
+            overview: String(body.payload.description || ""),
+            meeting: body.payload.meeting_url || null,
+            resources: Array.isArray(body.payload.resource_links)
+              ? body.payload.resource_links
+              : [],
+          },
+        );
+        if (error) throw error;
+        return json({ resource: data }, 201);
+      }
       const { data, error } = await db.rpc("command_create_service_offering", {
         target_service: body.payload.service_id,
         offering_title: body.payload.title,

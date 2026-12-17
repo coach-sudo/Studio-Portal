@@ -112,6 +112,7 @@ export const mapOffering = (row: any): ServiceOffering => ({
   enrollmentClosesAt: row.enrollment_closes_at,
   capacity: row.capacity,
   enrolled: row.enrolled,
+  days: row.days,
   scheduledFormat: row.scheduled_format,
   lessonIds: row.lesson_ids,
   published: true,
@@ -174,7 +175,8 @@ export function createDemoBooking(
         ? 12
         : (input.proposedOccurrenceCount ?? 6);
   const proposedStarts = input.offering
-    ? seriesDates(input.startsAt, "weekly", proposedCount, input.timezone)
+    ? (input.offering.days?.map((day) => day.startsAt) ??
+      seriesDates(input.startsAt, "weekly", proposedCount, input.timezone))
     : input.recurrence === "none"
       ? [input.startsAt]
       : seriesDates(

@@ -1,7 +1,8 @@
+import { resolveDays } from "./classDays";
 import { describe, expect, it } from "vitest";
 import { demoSnapshot } from "../data/demo";
 import { classDates, scheduledFormat } from "./publicClasses";
-import { publicIntroduction } from "./bookingPage";
+import { publicIntroduction, headerStyle } from "./bookingPage";
 import { settingsWriteValues } from "./settingsAssets";
 
 const date = demoSnapshot.serviceOfferings.find(
@@ -105,4 +106,60 @@ describe("Public coach introduction", () => {
       }).photo,
     ).toBeUndefined();
   });
+});
+
+it("keeps local clock times over a daylight saving weekend", () => {
+  const sat = { date: "2031-03-08", start: "09:00", end: "16:00" };
+  const sun = { date: "2031-03-09", start: "10:00", end: "17:00" };
+  const zone = "America/New_York";
+  expect(
+    resolveDays([sat, sun], zone).map((d) =>
+      new Date(d.startsAt).toISOString(),
+    ),
+  ).toEqual(["2031-03-08T14:00:00.000Z", "2031-03-09T14:00:00.000Z"]);
+  expect(() => resolveDays([sat, sat], zone)).toThrow(/later/);
+  expect(() => resolveDays([{ ...sun, start: "02:30" }], zone)).toThrow(
+    /daylight/,
+  );
+  expect(() => resolveDays([{ ...sat, end: "08:00" }], zone)).toThrow(/after/);
+});
+it("only lists a complete intensive, in calendar order, at a single price", () => {
+  const second = {
+    ...lesson,
+    id: "sunday",
+    startsAt: new Date(Date.parse(lesson.startsAt) + 86400000).toISOString(),
+    endsAt: new Date(Date.parse(lesson.startsAt) + 111600000).toISOString(),
+  };
+  const intensive = { ...date, lessonIds: [lesson.id, second.id] };
+  const options = classDates(services, [intensive], [second, lesson], now);
+  expect(options).toHaveLength(1);
+  expect(options[0].offering.days?.map((d) => d.startsAt)).toEqual([
+    lesson.startsAt,
+    second.startsAt,
+  ]);
+  expect(options[0].service.priceMinor).toBe(
+    services.find((s) => s.id === date.serviceId)?.priceMinor,
+  );
+  expect(
+    classDates(
+      services,
+      [intensive],
+      [lesson, { ...second, status: "cancelled" }],
+      now,
+    ),
+  ).toEqual([]);
+});
+it("keeps existing logos intact by default and allows manual framing", () => {
+  const page = demoSnapshot.settings.bookingPage;
+  expect(headerStyle({ ...page, classHeaderFit: undefined }).objectFit).toBe(
+    "contain",
+  );
+  expect(
+    headerStyle({
+      ...page,
+      classHeaderFit: "cover",
+      classHeaderHorizontal: 20,
+      classHeaderPosition: 80,
+    }),
+  ).toMatchObject({ objectFit: "cover", objectPosition: "20% 80%" });
 });

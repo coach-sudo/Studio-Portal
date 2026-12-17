@@ -1,3 +1,4 @@
+import { headerStyle } from "../../domain/bookingPage";
 import { useState } from "react";
 import type { PublicStudio } from "./PublicBooking.shared";
 
@@ -14,9 +15,7 @@ export function ClassHeaderPhoto({
       className="class-header-photo"
       src={url}
       alt={page.classHeaderAlt || ""}
-      style={{
-        objectPosition: "50% " + (page.classHeaderPosition ?? 50) + "%",
-      }}
+      style={headerStyle(page)}
       onError={() => setFailed(url)}
     />
   );

@@ -75,11 +75,39 @@ export async function queueBookingEmails(
     studioName: studio!.name,
     studentName: booking.guest_name,
     serviceName: service!.name,
-    startsAt: new Intl.DateTimeFormat("en-US", {
-      timeZone: booking.timezone,
-      dateStyle: "full",
-      timeStyle: "short",
-    }).format(new Date(booking.starts_at)),
+    startsAt:
+      booking.offering_id && participants?.length
+        ? [...participants]
+            .sort(
+              (a, b) =>
+                Date.parse(a.lessons.starts_at) -
+                Date.parse(b.lessons.starts_at),
+            )
+            .map(
+              ({ lessons }, index) =>
+                "Day " +
+                (index + 1) +
+                " · " +
+                new Intl.DateTimeFormat("en-US", {
+                  timeZone: booking.timezone,
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                  timeZoneName: "short",
+                }).formatRange(
+                  new Date(lessons.starts_at),
+                  new Date(lessons.ends_at),
+                ),
+            )
+            .join(" / ")
+        : new Intl.DateTimeFormat("en-US", {
+            timeZone: booking.timezone,
+            dateStyle: "full",
+            timeStyle: "short",
+          }).format(new Date(booking.starts_at)),
     location: booking.location === "in_person" ? "In person" : "Google Meet",
     reference: booking.reference,
     manageUrl,
