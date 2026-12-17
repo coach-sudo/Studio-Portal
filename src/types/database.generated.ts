@@ -5650,6 +5650,7 @@ export type Database = {
         }
         Returns: {
           capacity: number
+          classroom: Json
           created_at: string
           description: string | null
           ends_at: string
