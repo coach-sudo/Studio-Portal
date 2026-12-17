@@ -1600,7 +1600,7 @@ function OfferingDialog({
           <WritingArea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
-            placeholder="What students should know about this class."
+            placeholder="Public booking page overview. Add the private address and preparation notes in the class guide after saving."
           />
         </label>
         <label className="full">

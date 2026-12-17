@@ -1,3 +1,4 @@
+import {PortalAmount} from "./PortalAmount";
 import {LessonArrival} from "../../components/ArrivalDetails";
 import { useInvoices } from "../../data/invoices";
 import { OpenInvoiceList } from "../finance/OpenInvoiceList";
@@ -77,7 +78,7 @@ function PortalRow({
 }: {
   icon: typeof FileText;
   title: string;
-  detail: string;
+  detail: ReactNode;
   description?: string;
   action: string;
   compact?: boolean;
@@ -525,7 +526,7 @@ function HomePriorities({
           <PortalRow
             icon={CircleDollarSign}
             title="Lesson payments"
-            detail={
+            detail={<>{showSchedule&&<><PortalAmount data={data} isDemo={isDemo}/> · </>}{
               next
                 ? next.lesson.topic +
                   " · " +
@@ -533,7 +534,7 @@ function HomePriorities({
                     ? `Automatic payment ${formatStudioDateTime(nextAutomatic.payAt, automatic?.timeZone)}`
                     : trainingPaymentLabel[next.payment])
                 : "Invoices and packages"
-            }
+            }</>}
             action={readyToPay ? "Pay for this lesson" : "View payments"}
             onClick={() =>
               readyToPay && lesson

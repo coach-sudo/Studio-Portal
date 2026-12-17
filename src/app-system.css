@@ -342,3 +342,5 @@ input:hover, select:hover, textarea:hover, [contenteditable="true"]:hover { bord
 }
 
 .disabled-row { opacity: .72; }
+
+.featured-class {display:grid;gap:6px;padding:16px;margin-block:16px;border-inline-start:4px solid var(--sage);border-radius:8px;background:color-mix(in srgb,var(--sage) 12%,transparent);line-height:1.5}

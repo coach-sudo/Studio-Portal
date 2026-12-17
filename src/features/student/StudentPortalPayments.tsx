@@ -1,3 +1,4 @@
+import {portalAmount} from "../../domain/portalAmount";
 import { DisplayMoney } from "../finance/PreferredMoney";
 import { GiftedLessons } from "../gifts/GiftedLessons";
 import { WorkspaceReturn } from "../../components/WorkspaceReturn";
@@ -172,6 +173,7 @@ export function Payments({
     (invoice) => invoice.student_id === student?.id,
   );
   const hasOpenInvoice = learnerInvoices?.some(hasOpenInvoiceBalance) ?? false;
+  const summary=student&&learnerInvoices&&!hasOpenInvoice ? portalAmount(data,student.id,learnerInvoices) : undefined;
   const nextLessonOptions = useDirectLessonOptions(
     student?.id ?? "",
     [],
@@ -647,27 +649,27 @@ export function Payments({
                 </button>
               </p>
             )}
-          {!paying && !recurringOnly && nextPayableLesson && (
-            <Section title="Next lesson payment">
+          {!paying && !recurringOnly && summary?.lessonId && summary.minor!=null && (
+            <Section title="Next lesson total">
               <p>
                 {formatStudioDate(
-                  nextPayableLesson.date,
+                  summary.startsAt!,
                   data.settings.timezone,
                 )}{" "}
                 ·{" "}
                 <strong>
                   {formatCurrencyAmount(
-                    nextPayableLesson.remainingMinor,
-                    nextPayableLesson.currency,
+                    summary.minor,
+                    summary.currency,
                   )}
                 </strong>
               </p>
-              <Link
+              {nextPayableLesson?.lessonId===summary.lessonId && <Link
                 className="button-link primary"
                 to={lessonPaymentPath(student.id, nextPayableLesson.lessonId)}
               >
                 Review lesson payment
-              </Link>
+              </Link>}
             </Section>
           )}
           {!paying && !recurringOnly && !isDemo && (

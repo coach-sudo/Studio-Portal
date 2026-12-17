@@ -214,7 +214,7 @@ async function publicServices(request: Request) {
       db
         .from("service_offerings")
         .select(
-          "id,service_id,title,description,meeting_url,resource_links,starts_at,ends_at,enrollment_closes_at,capacity,enrolled,lesson_ids,version,updated_at",
+          "id,service_id,title,description,starts_at,ends_at,enrollment_closes_at,capacity,enrolled,lesson_ids,version,updated_at",
         )
         .eq("studio_id", studioId)
         .eq("published", true)

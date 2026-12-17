@@ -1,0 +1,48 @@
+.class-guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 24px;
+  align-items: start;
+  overflow-wrap: anywhere;
+}
+.class-guide p {
+  white-space: pre-wrap;
+  line-height: 1.65;
+  margin: 0 0 14px;
+}
+.class-guide h3 {
+  margin: 12px 0 8px;
+}
+.class-venue {
+  padding: 22px;
+  border-radius: 16px;
+  background: linear-gradient(125deg, #193e38, #36635a);
+  color: #fff;
+}
+.class-venue span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f6d398;
+}
+.class-workspace .class-venue :is(h3, p) {
+  color: inherit;
+}
+.class-workspace .class-venue a {
+  background: #fff;
+  color: #193e38;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+.class-workspace .share-drop {
+  margin: 12px 0;
+}
+.class-workspace .class-assignment-form textarea {
+  width: 100%;
+  resize: vertical;
+}

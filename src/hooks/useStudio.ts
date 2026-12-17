@@ -85,6 +85,7 @@ const commonDomainKeys = [
   "studioId",
   "role",
   "displayName",
+  "currentUserId",
   "currentLinkedContactId",
   "settings",
 ] as const satisfies readonly (keyof StudioSnapshot)[];

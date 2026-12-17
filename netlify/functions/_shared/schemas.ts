@@ -95,6 +95,17 @@ const commandPayloadSchemas = {
       conversationId: uuid.optional(),
       studentId: uuid.optional(),
       offeringId: uuid.optional(),
+      attachments: z
+        .array(
+          z
+            .object({
+              name: z.string().trim().min(1).max(255),
+              path: z.string().max(73),
+            })
+            .strict(),
+        )
+        .max(8)
+        .optional(),
       attachmentIds: z.array(uuid).max(20).optional(),
     })
     .passthrough()

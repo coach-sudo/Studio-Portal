@@ -203,7 +203,12 @@ export function scopeStudioSnapshot(
       studentIds.includes(row.studentId) || participantLessonIds.has(row.id),
   );
   const scopedOfferings = snapshot.serviceOfferings.filter((offering) =>
-    offering.lessonIds.some((lessonId) => participantLessonIds.has(lessonId)),
+    snapshot.lessonParticipants.some(
+      (p) =>
+        offering.lessonIds.includes(p.lessonId) &&
+        studentIds.includes(p.studentId ?? "") &&
+        ["confirmed", "attended", "no_show"].includes(p.status),
+    ),
   );
   return {
     ...snapshot,
@@ -264,13 +269,7 @@ export function scopeStudioSnapshot(
       (row) =>
         (Boolean(row.studentId) && studentIds.includes(row.studentId!)) ||
         (Boolean(row.offeringId) &&
-          snapshot.serviceOfferings.some(
-            (offering) =>
-              offering.id === row.offeringId &&
-              offering.lessonIds.some((lessonId) =>
-                participantLessonIds.has(lessonId),
-              ),
-          )),
+          scopedOfferings.some((o) => o.id === row.offeringId)),
     ),
     conversationMessages: snapshot.conversationMessages.filter((row) =>
       snapshot.conversations.some(
@@ -279,13 +278,10 @@ export function scopeStudioSnapshot(
           ((Boolean(conversation.studentId) &&
             studentIds.includes(conversation.studentId!)) ||
             (Boolean(conversation.offeringId) &&
-              snapshot.serviceOfferings.some(
-                (offering) =>
-                  offering.id === conversation.offeringId &&
-                  offering.lessonIds.some((lessonId) =>
-                    participantLessonIds.has(lessonId),
-                  ),
-              ))),
+              (row.authorRole === "coach" ||
+                row.authorUserId ===
+                  (snapshot.currentUserId ?? role + ":" + student?.id)) &&
+              scopedOfferings.some((o) => o.id === conversation.offeringId))),
       ),
     ),
     conversationStates: snapshot.conversationStates.filter((row) =>

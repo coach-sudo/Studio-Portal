@@ -248,6 +248,15 @@ export interface AvailabilityException extends Versioned {
   kind: "unavailable" | "available";
   label: string;
 }
+export type SharedFile = { name: string; path: string };
+export type Classroom = {
+  welcome?: string;
+  preparation?: string;
+  venue?: string;
+  address?: string;
+  arrival?: string;
+  files?: SharedFile[];
+};
 export interface ServiceOffering extends Versioned {
   studioId: UUID;
   serviceId: UUID;
@@ -261,6 +270,7 @@ export interface ServiceOffering extends Versioned {
   published: boolean;
   description?: string;
   meetingUrl?: string;
+  classroom?: Classroom;
   resourceLinks?: { label: string; url: string }[];
 }
 export interface Conversation extends Versioned {
@@ -278,6 +288,7 @@ export interface ConversationMessage {
   authorUserId?: UUID;
   authorRole: "coach" | "student" | "guardian";
   authorName: string;
+  attachments?: SharedFile[];
   body: string;
   createdAt: string;
 }
@@ -792,6 +803,7 @@ export interface StudioSnapshot {
   studioId: UUID;
   role: Role;
   displayName: string;
+  currentUserId?: UUID;
   currentLinkedContactId?: UUID;
   settings: StudioSettings;
   students: Student[];

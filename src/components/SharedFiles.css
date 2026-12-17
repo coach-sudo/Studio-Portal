@@ -1,0 +1,42 @@
+.share-drop,
+.shared-files {
+  grid-column: 1/-1;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.share-drop {
+  padding: 12px;
+  border: 1px dashed var(--sage);
+  border-radius: 12px;
+  justify-items: center;
+}
+.share-drop small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.shared-files > div,
+.share-drop > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.shared-files button,
+.inbox-page .inbox-composer .share-drop button,
+.share-drop button {
+  font-size: 13px;
+  display: inline-flex;
+  gap: 8px;
+  min-width: 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+.shared-files svg,
+.share-drop svg {
+  width: 16px;
+  flex: none;
+}

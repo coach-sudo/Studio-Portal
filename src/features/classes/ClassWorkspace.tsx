@@ -1,7 +1,9 @@
+import { ClassDetails } from "./ClassDetails";
 import { WritingArea } from "../../components/WritingArea";
 import {
   CalendarDays,
   CheckSquare,
+  MapPin,
   MessageSquare,
   Users,
   Video,
@@ -84,13 +86,27 @@ function ClassWorkspace({
   const [assignmentBusy, setAssignmentBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const coach = role === "coach";
-  if (!offering)
+  if (
+    !offering ||
+    (!coach &&
+      !data.lessonParticipants.some(
+        (p) =>
+          offering.lessonIds.includes(p.lessonId) &&
+          data.students.some((s) => s.id === p.studentId) &&
+          ["confirmed", "attended", "no_show"].includes(p.status),
+      ))
+  )
     return (
       <Navigate
         to={coach ? "/coach/bookings?view=classes" : "/portal/bookings"}
         replace
       />
     );
+  const studentQuery = coach
+    ? ""
+    : "?student=" + encodeURIComponent(data.students[0].id);
+  const inboxParams = new URLSearchParams(studentQuery);
+  inboxParams.set("offering", offering.id);
   const service = data.bookingServices.find(
     (item) => item.id === offering.serviceId,
   );
@@ -118,6 +134,10 @@ function ClassWorkspace({
   const joinUrl =
     offering.meetingUrl || lessons.find((item) => item.joinUrl)?.joinUrl;
 
+  const inPerson =
+    lessons.some((l) => l.locationType === "in_person") ||
+    service?.defaultLocation === "in_person" ||
+    !!offering.classroom?.address;
   async function createAssignment(event: FormEvent) {
     event.preventDefault();
     if (assignmentBusy) return;
@@ -195,7 +215,11 @@ function ClassWorkspace({
             )}
             <Link
               className="button-link"
-              to={coach ? "/coach/bookings?view=classes" : "/portal/bookings"}
+              to={
+                coach
+                  ? "/coach/bookings?view=classes"
+                  : "/portal/bookings" + studentQuery
+              }
             >
               Back to schedule
             </Link>
@@ -230,34 +254,44 @@ function ClassWorkspace({
           </span>
         </article>
         <article>
-          <Video />
+          {inPerson ? <MapPin /> : <Video />}
           <span>
             <small>Location</small>
-            <strong>{joinUrl ? "Google Meet" : "In person / pending"}</strong>
+            <strong>
+              {inPerson
+                ? offering.classroom?.venue || "In person"
+                : joinUrl
+                  ? "Online"
+                  : "Meeting details pending"}
+            </strong>
           </span>
         </article>
       </div>
-      <Section title="About this class" marked>
-        <p className="class-description">
-          {offering.description ||
-            "Class details will appear here when the coach adds them."}
-        </p>
-        {Boolean(offering.resourceLinks?.length) && (
-          <div className="class-resources">
-            {offering.resourceLinks!.map((resource) => (
-              <a
-                key={`${resource.label}-${resource.url}`}
-                className="button-link"
-                href={resource.url}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {resource.label}
-              </a>
-            ))}
-          </div>
-        )}
-      </Section>
+      <ClassDetails
+        key={offering.id}
+        offering={offering}
+        coach={coach}
+        demo={isDemo}
+        inPerson={inPerson}
+        location={
+          lessons.find((l) => l.locationType === "in_person")?.locationLabel
+        }
+      />
+      {Boolean(offering.resourceLinks?.length) && (
+        <div className="class-resources">
+          {offering.resourceLinks!.map((resource) => (
+            <a
+              key={`${resource.label}-${resource.url}`}
+              className="button-link"
+              href={resource.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {resource.label}
+            </a>
+          ))}
+        </div>
+      )}
       <div className="class-content-grid">
         <Section
           title="Assignments"
@@ -337,12 +371,12 @@ function ClassWorkspace({
         </Section>
         <Section title="Class conversation" marked>
           <p className="section-intro">
-            Questions and announcements live in the shared inbox, alongside
-            private studio conversations.
+            Coach announcements reach everyone enrolled. Student and guardian
+            replies go only to the coach.
           </p>
           <Link
             className="button-link primary"
-            to={`${coach ? "/coach" : "/portal"}/inbox?offering=${encodeURIComponent(offering.id)}`}
+            to={`${coach ? "/coach" : "/portal"}/inbox?${inboxParams}`}
           >
             <MessageSquare />
             Open class inbox

@@ -22,7 +22,9 @@ export function useInvoices(
         ["queued", "sending"].includes(invoice.delivery?.status ?? ""),
       )
         ? 5000
-        : false,
+        : readOnly
+          ? 30000
+          : false,
     queryFn: async () => {
       const auth = await supabase?.auth.getSession();
       if (!auth?.data.session || auth.data.session.user.id !== identity)

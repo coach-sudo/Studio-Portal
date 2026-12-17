@@ -1097,6 +1097,7 @@ export type Database = {
       }
       conversation_messages: {
         Row: {
+          attachments: Json
           author_name: string
           author_role: string
           author_user_id: string | null
@@ -1109,6 +1110,7 @@ export type Database = {
           studio_id: string
         }
         Insert: {
+          attachments?: Json
           author_name: string
           author_role: string
           author_user_id?: string | null
@@ -1121,6 +1123,7 @@ export type Database = {
           studio_id: string
         }
         Update: {
+          attachments?: Json
           author_name?: string
           author_role?: string
           author_user_id?: string | null
@@ -4133,6 +4136,7 @@ export type Database = {
       service_offerings: {
         Row: {
           capacity: number
+          classroom: Json
           created_at: string
           description: string | null
           ends_at: string
@@ -4152,6 +4156,7 @@ export type Database = {
         }
         Insert: {
           capacity: number
+          classroom?: Json
           created_at?: string
           description?: string | null
           ends_at: string
@@ -4171,6 +4176,7 @@ export type Database = {
         }
         Update: {
           capacity?: number
+          classroom?: Json
           created_at?: string
           description?: string | null
           ends_at?: string

@@ -381,6 +381,7 @@ export function BookingFlow({
       item.serviceId === service.id && item.startsAt === chosen?.startsAt,
   );
   const usingCredits = step === "payment" && payment === "credits" && !gift;
+  const featured = personalGift ? undefined : chosenOffering ?? initialOffering;
   const steps: Step[] = ["format", "time", "details", "payment"];
 
   async function confirm(reviewOnly = false) {
@@ -567,11 +568,31 @@ export function BookingFlow({
   return (
     <section className="booking-flow">
       <aside className="booking-summary">
-        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : "Your selection"}</span>
-        <h1>{service.name}</h1>
+        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class · " + service.name : "Your selection"}</span>
+        <h1>{featured?.title || service.name}</h1>
         {personalGift ? (
           <p>Choose a time that works for you. No account or credit card required.</p>
-        ) : <p>{service.description}</p>}
+        ) : <p style={{whiteSpace:"pre-wrap"}}>{featured?.description || service.description}</p>}
+        {featured && (
+          <div className="featured-class">
+            <strong>
+              {new Date(featured.startsAt).toLocaleString(undefined, {
+                dateStyle: "full",
+                timeStyle: "short",
+              })}
+            </strong>
+            <span>
+              {remainingCapacity(featured.capacity, featured.enrolled)} spots
+              left
+            </span>
+            {location === "in_person" && (
+              <small>
+                Find the address and directions in your classroom after
+                registration.
+              </small>
+            )}
+          </div>
+        )}
         <dl>
           <div>
             <dt>Duration</dt>

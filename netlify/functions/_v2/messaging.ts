@@ -270,6 +270,23 @@ export async function handleMessagingCommands(
       (ownedStudent || linkedContact?.student_id === conversation.student_id);
     if (!coach && !directAllowed && !classParticipant)
       throw new Error("FORBIDDEN");
+    const attachments = input.payload.attachments ?? [];
+    if (
+      !Array.isArray(attachments) ||
+      attachments.length > 8 ||
+      (attachments.length && !coach) ||
+      attachments.some(
+        (file) =>
+          !file ||
+          typeof file.name !== "string" ||
+          !file.name.trim() ||
+          file.name.length > 255 ||
+          typeof file.path !== "string" ||
+          !file.path.startsWith(conversation.studio_id + "/") ||
+          !/^[a-f0-9-]{36}\/[a-f0-9-]{36}$/.test(file.path),
+      )
+    )
+      throw new Error("FORBIDDEN");
     const authorRole = coach ? "coach" : linkedContact ? "guardian" : "student";
     const authorName =
       coach?.display_name ||
@@ -285,6 +302,7 @@ export async function handleMessagingCommands(
         author_user_id: user.id,
         author_role: authorRole,
         author_name: authorName,
+        attachments: attachments.map(({ path, name }) => ({ path, name })),
         body,
       })
       .select()
