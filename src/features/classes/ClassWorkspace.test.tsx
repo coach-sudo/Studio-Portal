@@ -81,3 +81,25 @@ it("excludes classmate names and messages, including for guardians", () => {
     scopeStudioSnapshot(data, "student", p.studentId).serviceOfferings,
   ).toHaveLength(0);
 });
+
+it("does not treat a missing offering query as a match for a null database column", async () => {
+  const first = demoSnapshot.conversations.find(
+    (row) => row.kind === "direct",
+  )!;
+  const previous = first.offeringId;
+  try {
+    Object.assign(first, { offeringId: null });
+    open("/coach/inbox?student=student-liam");
+    expect(
+      await screen.findByRole("heading", { name: /^Liam/ }),
+    ).toBeInTheDocument();
+  } finally {
+    first.offeringId = previous;
+  }
+});
+it("prefers the requested classroom over the student context", async () => {
+  open("/coach/inbox?student=student-maya&offering=offering-scene-night");
+  expect(
+    await screen.findByRole("heading", { name: "August Scene Night" }),
+  ).toBeInTheDocument();
+});

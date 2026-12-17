@@ -218,12 +218,15 @@ function Inbox({
   const requested = params.get("conversation");
   const requestedStudent = params.get("student");
   const requestedOffering = params.get("offering");
-  const initial =
-    threads.find((item) => item.id === requested) ||
-    (params.get("view") !== "threads"
-      ? threads.find((item) => item.offeringId === requestedOffering) ||
-        threads.find((item) => item.studentId === requestedStudent)
-      : undefined);
+  const initial = requested
+    ? threads.find((item) => item.id === requested)
+    : params.get("view") === "threads"
+      ? undefined
+      : requestedOffering
+        ? threads.find((item) => item.kind === "class" && item.offeringId === requestedOffering)
+        : requestedStudent
+          ? threads.find((item) => item.kind === "direct" && item.studentId === requestedStudent)
+          : undefined;
   const [selectedKey, setSelectedKey] = useUrlValue(
     "conversation",
     initial?.id || "",
