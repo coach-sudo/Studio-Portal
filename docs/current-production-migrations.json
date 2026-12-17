@@ -435,6 +435,12 @@
   "fileHashEncoding": "SHA-256 of original Git blob bytes; working-tree CRLF normalized to LF for Windows checks.",
   "expectedAddedOriginalTableColumns": [
     {
+      "table": "public.conversation_messages",
+      "name": "attachments",
+      "type": "jsonb",
+      "default": "'[]'::jsonb"
+    },
+    {
       "table": "public.lessons",
       "name": "payment_needs_review",
       "type": "boolean",
@@ -481,6 +487,12 @@
       "name": "contextual_student_id",
       "type": "uuid",
       "default": null
+    },
+    {
+      "table": "public.service_offerings",
+      "name": "classroom",
+      "type": "jsonb",
+      "default": "'{}'::jsonb"
     },
     {
       "table": "worker_internal.scheduled_jobs",

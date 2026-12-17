@@ -7,6 +7,16 @@ import { App } from "../../app/App";
 import { scopeStudioSnapshot } from "../../state/StudioStore";
 import { demoSnapshot } from "../../data/demo";
 afterEach(() => vi.unstubAllGlobals());
+// Node 22's Response expects a browser File stream, which jsdom omits.
+function uploadFile(name: string, type: string) {
+  const bytes = new TextEncoder().encode("notes");
+  const file = new File([bytes], name, { type });
+  if (!file.stream)
+    Object.defineProperty(file, "stream", {
+      value: () => new Response(bytes).body,
+    });
+  return file;
+}
 function open(path: string) {
   vi.stubGlobal("caches", { open: async () => ({ put: vi.fn() }) });
   return render(
@@ -21,7 +31,9 @@ it("saves a mapped address and shares dropped materials", async () => {
   const user = userEvent.setup();
   const view = open("/coach/classes/offering-scene-night");
   await user.click(await screen.findByText("Edit class guide"));
-  await user.type(screen.getByLabelText(/Street address/), "2 Main St & Park");
+  fireEvent.change(screen.getByLabelText(/Street address/), {
+    target: { value: "2 Main St & Park" },
+  });
   await user.click(screen.getByText("Save guide"));
   expect(await screen.findByText("Open in Maps")).toHaveAttribute(
     "href",
@@ -29,7 +41,7 @@ it("saves a mapped address and shares dropped materials", async () => {
   );
   fireEvent.drop(view.container.querySelector(".share-drop")!, {
     dataTransfer: {
-      files: [new File(["notes"], "scene.pdf", { type: "application/pdf" })],
+      files: [uploadFile("scene.pdf", "application/pdf")],
     },
   });
   await user.click(screen.getByText("Share with class"));
@@ -43,7 +55,7 @@ it("sends an attachment without text in a private thread", async () => {
   await screen.findByText("Attach files or drop here");
   await user.upload(
     view.container.querySelector('input[type="file"]')!,
-    new File(["hello"], "sides.txt", { type: "text/plain" }),
+    uploadFile("sides.txt", "text/plain"),
   );
   await user.click(screen.getByRole("button", { name: "Send" }));
   expect(
