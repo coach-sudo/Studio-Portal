@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Edit3, Plus } from "lucide-react";
 import { Status } from "../../components/Primitives";
 import { formatMoney } from "../../domain/finance";
@@ -47,10 +48,19 @@ export function Services({
               <span>{service.paymentPolicies.length} payment options</span>
             </div>
             <footer>
-              {service.published && (
+              {service.category === "group_class" && (
+                <Link className="button-link" to="/coach/bookings?view=classes">
+                  Class dates
+                </Link>
+              )}
+              {service.published && service.category !== "course" && (
                 <a
                   className="button-link"
-                  href={`/book/${service.slug}`}
+                  href={
+                    service.category === "group_class"
+                      ? "/classes"
+                      : `/book/${service.slug}`
+                  }
                   target="_blank"
                   rel="noreferrer"
                 >

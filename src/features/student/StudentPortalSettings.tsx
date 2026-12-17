@@ -302,6 +302,7 @@ export function StudentSettings({
       />
       <header className="student-header">
         <h1>Settings</h1>
+        <p>{role === "guardian" ? "Manage your own contact details, notifications and sign-in for this household." : "Manage your profile, notifications and sign-in."}</p>
       </header>
       {dirty && (
         <p className="portal-notice" role="status">

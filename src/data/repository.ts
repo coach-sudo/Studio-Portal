@@ -462,6 +462,7 @@ export async function loadStudioSnapshot(
         : observedTimezone();
   }
   const brandingPaths = [
+    settings.bookingPage?.headshotStoragePath,
     settings.branding?.logoStoragePath,
     settings.branding?.coachProfilePhotoStoragePath,
     settings.dailyPopup.backgroundImageStoragePath,
@@ -480,6 +481,11 @@ export async function loadStudioSnapshot(
       coachProfilePhotoUrl: brandingUrls.get(
         settings.branding.coachProfilePhotoStoragePath,
       ),
+    };
+  if (settings.bookingPage?.headshotStoragePath)
+    settings.bookingPage = {
+      ...settings.bookingPage,
+      headshotUrl: brandingUrls.get(settings.bookingPage.headshotStoragePath),
     };
   const dailyPopupBackgroundUrl = settings.dailyPopup.backgroundImageStoragePath
     ? brandingUrls.get(settings.dailyPopup.backgroundImageStoragePath)

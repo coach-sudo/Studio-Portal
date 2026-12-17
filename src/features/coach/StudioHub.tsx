@@ -1,13 +1,20 @@
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { studioNavigation } from "../../app/coachNavigation";
+import {
+  coachNavigation,
+  schedulingShortcuts,
+  studioNavigation,
+} from "../../app/coachNavigation";
 import { PageHeader } from "../../components/Primitives";
 import "./StudioHub.css";
 
 const studioGroups = [
-  { name: "Studio operations", links: studioNavigation.slice(0, 4) },
-  { name: "Scheduling", links: studioNavigation.slice(4, 7) },
-  { name: "Management", links: studioNavigation.slice(7) },
+  { name: "Studio operations", links: studioNavigation },
+  { name: "Scheduling", links: schedulingShortcuts },
+  {
+    name: "Management",
+    links: coachNavigation.filter((item) => item.to === "/coach/settings"),
+  },
 ];
 
 export function StudioHub() {

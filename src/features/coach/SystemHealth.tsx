@@ -155,8 +155,9 @@ export function SettingsOverview({
       </div>
       <div className="settings-shortcuts">
         <Link to="/coach/settings?panel=booking">
-          Booking & finance <ArrowUpRight size={16} aria-hidden="true" />
+          Booking rules <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
+        <Link to="/coach/settings?panel=pricing">Pricing and billing <ArrowUpRight size={16} aria-hidden="true" /></Link>
         <Link to="/coach/settings?panel=access">
           Security & access <ArrowUpRight size={16} aria-hidden="true" />
         </Link>

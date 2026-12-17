@@ -108,7 +108,7 @@ export function BookingFlow({
       item.published,
   );
   const [step, setStep] = useState<Step>(
-    initialOffering || continuation || personalGift ? "time" : "format",
+    initialOffering ? "details" : continuation || personalGift ? "time" : "format",
   );
   const [location, setLocation] = useState<MeetingProvider>(
     service.defaultLocation,
@@ -376,13 +376,13 @@ export function BookingFlow({
     (item) => dayKey(item.startsAt) === selectedDay,
   );
   const chosen = slots.find((item) => item.startsAt === slot);
-  const chosenOffering = offerings.find(
+  const chosenOffering = initialOffering ?? offerings.find(
     (item) =>
       item.serviceId === service.id && item.startsAt === chosen?.startsAt,
   );
   const usingCredits = step === "payment" && payment === "credits" && !gift;
   const featured = personalGift ? undefined : chosenOffering ?? initialOffering;
-  const steps: Step[] = ["format", "time", "details", "payment"];
+  const steps: Step[] = initialOffering ? ["details", "payment"] : ["format", "time", "details", "payment"];
 
   async function confirm(reviewOnly = false) {
     if (submitting.current || !chosen || (proposedStarts.length > 0 && !selectedDates.length)) return;
@@ -562,7 +562,7 @@ export function BookingFlow({
         message={studio.bookingDefaults.confirmationMessage}
         gift={Boolean(gift)}
         personalGift={personalGift}
-        bookingTimezone={personalGift ? bookingTimezone : recurrenceTimezone}
+        bookingTimezone={personalGift || initialOffering ? bookingTimezone : recurrenceTimezone}
       />
     );
   return (
@@ -669,7 +669,7 @@ export function BookingFlow({
                 {formatDate(chosen.startsAt, {
                   hour: "numeric",
                   minute: "2-digit",
-                  ...(personalGift ? { timeZoneName: "short" } : {}),
+                  ...(personalGift || initialOffering ? { timeZoneName: "short" } : {}),
                 })}
               </dd>
             </div>
@@ -1063,9 +1063,9 @@ export function BookingFlow({
               </label>
             )}
             <div className="step-actions">
-              <button type="button" onClick={() => setStep("time")}>
+              {initialOffering ? <Link to="/classes">All group classes</Link> : <button type="button" onClick={() => setStep("time")}>
                 Back
-              </button>
+              </button>}
               <button className="booking-primary">
                 Review payment <ChevronRight />
               </button>
@@ -1627,7 +1627,7 @@ function Confirmation({
         {gift ? (
           <Link to="/portal">Open Coach’D portal</Link>
         ) : (
-          <Link to="/book">Book another session</Link>
+          <Link to={service.category === "group_class" ? "/classes" : "/book"}>Book another session</Link>
         )}
       </div>
     </div>

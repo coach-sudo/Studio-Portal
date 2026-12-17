@@ -51,7 +51,7 @@ describe("campaign and popup controls", () => {
       }),
     );
     await user.type(
-      screen.getByRole("textbox", { name: "Heading" }),
+      await screen.findByRole("textbox", { name: "Heading" }),
       "New class dates",
     );
     await user.type(

@@ -562,8 +562,7 @@ export function ManualBookingDialog({
       >
         {!data.bookingServices.length && (
           <p className="inline-error full">
-            Add a booking service in Scheduling configuration before creating a
-            booking.
+            Add a service in Settings under Services before creating a booking.
           </p>
         )}
         {!data.students.length && (

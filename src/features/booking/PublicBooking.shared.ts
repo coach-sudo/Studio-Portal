@@ -112,6 +112,7 @@ export const mapOffering = (row: any): ServiceOffering => ({
   enrollmentClosesAt: row.enrollment_closes_at,
   capacity: row.capacity,
   enrolled: row.enrolled,
+  scheduledFormat: row.scheduled_format,
   lessonIds: row.lesson_ids,
   published: true,
   description: row.description || undefined,

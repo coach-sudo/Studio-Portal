@@ -1,3 +1,5 @@
+import { scheduledFormat } from "../../src/domain/publicClasses";
+import { publicIntroduction } from "../../src/domain/bookingPage";
 import { portalOrigin } from "./_shared/portal-url";
 import type { Config, Context } from "@netlify/functions";
 import Stripe from "stripe";
@@ -193,6 +195,30 @@ async function quoteBookingLesson(request: Request) {
   };
 }
 
+async function scheduledClasses(db: ReturnType<typeof serviceClient>, studioId: string, rows: {
+  id: string; service_id: string; starts_at: string; lesson_ids: string[];
+  enrollment_closes_at: string; capacity: number; enrolled: number;
+}[]) {
+  if (!rows.length) return [];
+  const {data, error} = await db.from("lessons")
+    .select("id,service_id,offering_id,starts_at,location_type,status")
+    .eq("studio_id", studioId).eq("status", "scheduled")
+    .in("offering_id", rows.map(row => row.id));
+  if (error) throw error;
+  const sessions = (data || []).map(row => ({
+    id: row.id, serviceId: row.service_id, offeringId: row.offering_id,
+    startsAt: row.starts_at, locationType: row.location_type, status: row.status,
+  }));
+  return rows.flatMap(row => {
+    const format = scheduledFormat({
+      id: row.id, serviceId: row.service_id, lessonIds: row.lesson_ids,
+      startsAt: row.starts_at, enrollmentClosesAt: row.enrollment_closes_at,
+      capacity: row.capacity, enrolled: row.enrolled, published: true,
+    }, sessions);
+    return format ? [{...row, scheduled_format: format}] : [];
+  });
+}
+
 async function publicServices(request: Request) {
   const db = serviceClient();
   const studioId = await publicStudioId(db),
@@ -303,6 +329,31 @@ async function publicServices(request: Request) {
       .createSignedUrl(branding.logoStoragePath, 3600);
     if (signed?.signedUrl) branding.logoUrl = signed.signedUrl;
   }
+  const scheduled = await scheduledClasses(db, studioId, offerings || []);
+  const dates = scheduled.filter(date => normalizedServices.some(service =>
+    service.category === "group_class" && service.id === date.service_id &&
+    service.location_options.includes(date.scheduled_format) &&
+    Date.parse(date.starts_at) <= Date.now() + service.booking_horizon_days * 86400000));
+  const bookingPage = { ...studio.settings?.bookingPage };
+  const path = bookingPage.headshotStoragePath;
+  delete bookingPage.giftCoachIntro;
+  delete bookingPage.headshotStoragePath;
+  delete bookingPage.headshotUrl;
+  const intro = publicIntroduction(studio.settings || {});
+  if (bookingPage.showCoachIntro !== false) {
+    bookingPage.coachBio = intro.bio;
+    if (!path) bookingPage.headshotUrl = intro.photo;
+    else if (!bookingPage.hideHeadshot && typeof path === "string" && path.startsWith(studioId + "/")) {
+      const {data: image} = await db.from("file_assets").select("id")
+        .eq("studio_id", studioId).eq("storage_path", path).eq("visibility", "public_actor")
+        .is("owner_student_id", null).in("mime_type", ["image/jpeg","image/png","image/webp"]).maybeSingle();
+      if (image) {
+        const {data} = await db.storage.from("studio-materials").createSignedUrl(path, 3600);
+        bookingPage.headshotUrl = data?.signedUrl;
+      }
+    }
+    if (path && !bookingPage.headshotUrl) bookingPage.hideHeadshot = true;
+  } else delete bookingPage.coachBio;
   return {
     studio: {
       arrival,
@@ -311,12 +362,13 @@ async function publicServices(request: Request) {
       coachName: studio.settings?.coachName,
       branding,
       bookingCopy: studio.settings?.bookingCopy,
-      bookingPage: studio.settings?.bookingPage,
+      bookingPage,
       bookingDefaults: studio.settings?.bookingDefaults,
       contactEmail: studio.settings?.contactEmail,
     },
-    services: normalizedServices,
-    offerings,
+    services: normalizedServices.filter(service => service.category === "private" ||
+      dates.some(date => date.service_id === service.id)),
+    offerings: dates,
   };
 }
 
@@ -337,6 +389,7 @@ async function availability(url: URL) {
       .single();
   if (serviceError || !service)
     throw serviceError || new Error("SERVICE_NOT_FOUND");
+  if (service.category === "group_class") return [];
   const [
     { data: rules, error: rulesError },
     { data: exceptions, error: exceptionsError },
@@ -714,7 +767,8 @@ async function createBooking(request: Request, context: Context) {
       !service.location_options.includes(input.location) ||
       !service.payment_policies.includes(input.paymentPolicy) ||
       !service.recurrence_options.includes(input.recurrence) ||
-      (service.category === "group_class" && input.recurrence !== "none") ||
+      (service.category === "group_class" && (!input.offeringId || input.recurrence !== "none")) ||
+      (service.category === "private" && input.offeringId) ||
       (input.paymentPolicy === "deposit" && Number(service.deposit_minor) <= 0)
     )
       throw new Error(
@@ -736,9 +790,10 @@ async function createBooking(request: Request, context: Context) {
       const { data: offering, error: offeringError } = await db
         .from("service_offerings")
         .select(
-          "id,starts_at,enrollment_closes_at,capacity,enrolled,lesson_ids",
+          "id,service_id,starts_at,enrollment_closes_at,capacity,enrolled,lesson_ids",
         )
         .eq("id", input.offeringId)
+        .eq("studio_id", studioId)
         .eq("service_id", service.id)
         .eq("published", true)
         .single();
@@ -750,6 +805,10 @@ async function createBooking(request: Request, context: Context) {
         offering.enrolled >= offering.capacity
       )
         throw new Error("OFFERING_FULL");
+      if (service.category === "group_class") {
+        const [date] = await scheduledClasses(db, studioId, [offering]);
+        if (date?.scheduled_format !== input.location) throw new Error("OFFERING_FULL");
+      }
       offeringOccurrenceCount = Math.max(1, offering.lesson_ids?.length || 1);
     }
     const proposedCount =
@@ -1592,6 +1651,7 @@ async function manage(url: URL, request: Request) {
   }
   if (
     body.command === "reschedule" &&
+    !booking.offering_id &&
     body.startsAt &&
     body.endsAt &&
     booking.reschedule_count < Number(booking.policy_snapshot.rescheduleLimit)
@@ -1701,11 +1761,7 @@ export default async (request: Request, context: Context) => {
       return json(await publicServices(request), 200, {
         "Cache-Control": "no-store",
         Vary: "Authorization",
-        "Netlify-CDN-Cache-Control":
-          request.headers.has("authorization") ||
-          url.searchParams.has("student")
-            ? "private, no-store"
-            : "public, max-age=15, stale-while-revalidate=60",
+        "Netlify-CDN-Cache-Control": "private, no-store",
       });
     if (action === "lesson-price" && request.method === "GET")
       return json(await quoteBookingLesson(request), 200, {

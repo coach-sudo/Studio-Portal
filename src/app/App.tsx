@@ -177,6 +177,7 @@ function AppRoutes() {
           element={<LegacyPortalRedirect legacyPrefix="guardian" />}
         />
         <Route path="/actors/:slug" element={<PublicActorPage />} />
+        <Route path="/classes" element={<PublicBooking classes />} />
         <Route path="/book" element={<PublicBooking />} />
         <Route path="/book/:slug" element={<PublicBooking />} />
         <Route path="/booking/:token" element={<PublicBooking />} />

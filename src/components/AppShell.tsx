@@ -16,7 +16,7 @@ import { ActivityCenter } from "./ActivityCenter";
 import { WorkspaceSearch } from "./WorkspaceSearch";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import { WorkspaceScrollRestoration } from "../hooks/useWorkspaceLocation";
-import { coachNavigation, studioNavigation } from "../app/coachNavigation";
+import { coachNavigation, schedulingShortcuts, studioNavigation } from "../app/coachNavigation";
 import { useSidebarCollapse } from "../hooks/useSidebarCollapse";
 import { SessionAction } from "./SessionAction";
 import "./IdentityActions.css";
@@ -186,7 +186,7 @@ export function AppShell() {
       {searchOpen && (
         <WorkspaceSearch
           audience="coach"
-          destinations={[...coachNavigation, ...studioNavigation]}
+          destinations={[...coachNavigation, ...studioNavigation, ...schedulingShortcuts]}
           demoData={isDemo ? data : undefined}
           onClose={() => setSearchOpen(false)}
         />

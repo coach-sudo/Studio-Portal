@@ -832,7 +832,7 @@
     max-width: 100%;
   }
   .subnav,
-  .record-tabs {
+  .record-tabs:not(.personal-settings-layout > .record-tabs) {
     display: flex !important;
     width: calc(100% + 26px);
     margin-inline: -13px;

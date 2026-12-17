@@ -29,6 +29,7 @@ import { WorkspaceReturn } from "../../components/WorkspaceReturn";
 import {
   Link,
   useLocation,
+  Navigate,
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
@@ -44,7 +45,6 @@ import {
   bookingAdminCommand,
   createCoachBooking,
   loadPlatformHealth,
-  studioCommand,
   type BookingAdminResource,
   type PlatformHealth,
 } from "../../data/bookingCommands";
@@ -58,7 +58,6 @@ import type {
   MeetingProvider,
   RecurringSeries,
   ServiceOffering,
-  StudioSettings,
   StudioSnapshot,
 } from "../../domain/model";
 import {
@@ -82,7 +81,7 @@ import { Classes } from "./BookingClasses";
 import { ManualBookingDialog, Overview } from "./BookingOverview";
 import { Series } from "./BookingSeries";
 import { Services } from "./BookingServices";
-import { BookingSetup } from "./BookingSetup";
+
 import { bookingCenterDomains } from "./routeDomains";
 import { LessonReadinessPanel } from "./LessonReadinessPanel";
 
@@ -100,6 +99,21 @@ function calendarBookings(lesson: Lesson, data: StudioSnapshot): Booking[] {
 }
 
 export function BookingCenter() {
+  const [params] = useSearchParams();
+  const view = params.get("view");
+  if (view === "setup" || view === "services" || view === "availability") {
+    const next = new URLSearchParams(params);
+    next.delete("view");
+    next.set("panel", view === "setup" ? "booking" : view);
+    return <Navigate replace to={"/coach/settings?" + next} />;
+  }
+  return <BookingWorkspace />;
+}
+
+export function BookingWorkspace({ settingsView, onSaveVisibility }: {
+  settingsView?: "services" | "availability";
+  onSaveVisibility?: (value: 100 | 90 | 75) => Promise<void>;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const { state: navigationState } = useLocation();
   const openedAppointmentRequest = useRef("");
@@ -109,12 +123,12 @@ export function BookingCenter() {
     opened: boolean;
   } | null>(null);
   const scheduleStudentId = searchParams.get("scheduleStudent");
-  const requestedView = searchParams.get("view");
-  const [tab, setTab] = useUrlChoice(
+  const [urlTab, setTab] = useUrlChoice(
     "view",
     tabs.map(([id]) => id),
     "calendar",
   );
+  const tab = settingsView ?? urlTab;
   const store = useStudioStore();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -391,50 +405,16 @@ export function BookingCenter() {
     );
   }
 
-  async function saveBookingSettings(updates: Partial<StudioSettings>) {
-    setNotice("");
-    try {
-      if (isDemo)
-        store.transact((draft) => {
-          draft.settings = { ...draft.settings, ...updates };
-        });
-      else {
-        await studioCommand("settings", {
-          command: "update",
-          expectedVersion: 1,
-          payload: { settings: updates, baseSettings: data!.settings },
-          reason: "Coach updated booking setup",
-        });
-        await invalidateStudioDomains(queryClient, ["identity", "booking"]);
-      }
-      setNotice("Booking page and booking preferences saved.");
-    } catch (reason) {
-      setNotice(
-        reason instanceof Error
-          ? reason.message
-          : "Booking setup could not be saved.",
-      );
-      throw reason;
-    }
-  }
-
-  const isConfiguration = ["setup", "services", "availability"].includes(tab);
   const configuration = (
-    <details className="booking-configuration" open={isConfiguration}>
-      <summary>Scheduling configuration</summary>
+    <section className="booking-configuration">
+      <h3>Scheduling configuration</h3>
       <nav className="subnav" aria-label="Scheduling configuration">
-        {tabs
-          .filter(([id]) => ["setup", "services", "availability"].includes(id))
+        {tabs.filter(([id]) => ["setup", "services", "availability"].includes(id))
           .map(([id, label]) => (
-            <button
-              key={id}
-              className={tab === id ? "active" : ""}
-              aria-pressed={tab === id}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
+            <button key={id} onClick={() => navigate("/coach/settings?panel=" + (id === "setup" ? "booking" : id))}>{label}</button>
           ))}
+        <Link to="/coach/settings?panel=public">Public booking pages</Link>
+        <Link to="/coach/settings?panel=arrival">In-person sessions</Link>
       </nav>
       {!data.availabilityRules.length && (
         <p className="portal-notice" role="status">
@@ -443,14 +423,12 @@ export function BookingCenter() {
           at least one bookable window.
         </p>
       )}
-      <a href="/book" target="_blank" rel="noreferrer">
-        View public booking page
-      </a>
-    </details>
+    </section>
   );
 
   return (
     <div className="page booking-center">
+      {!settingsView && <>
       <WorkspaceReturn from={/^\/coach\/students\//} label="Back to student" />
       <PageHeader
         title="Scheduling"
@@ -471,12 +449,13 @@ export function BookingCenter() {
           refresh.
         </p>
       )}
+      </>}
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
         </p>
       )}
-      <nav className="subnav record-tabs" aria-label="Booking sections">
+      {!settingsView && <nav className="subnav record-tabs" aria-label="Booking sections">
         {tabs
           .filter(([id]) =>
             ["calendar", "overview", "classes", "series"].includes(id),
@@ -491,8 +470,7 @@ export function BookingCenter() {
               {label}
             </button>
           ))}
-      </nav>
-      {isConfiguration && configuration}
+      </nav>}
       {tab === "overview" && (
         <Overview
           data={data}
@@ -500,9 +478,6 @@ export function BookingCenter() {
           onViewAll={() => setTab("calendar")}
           onBooking={(item) => setDialog({ type: "booking", item })}
         />
-      )}
-      {tab === "setup" && (
-        <BookingSetup studio={data.studioId} value={data.settings} onSave={saveBookingSettings} />
       )}
       {tab === "calendar" && (
         <LessonsView
@@ -518,17 +493,10 @@ export function BookingCenter() {
           onEdit={(item) => setDialog({ type: "service", item })}
         />
       )}
-      {tab === "availability" && (
+      {tab === "availability" && onSaveVisibility && (
         <Availability
           data={data}
-          onSaveVisibility={(percent) =>
-            saveBookingSettings({
-              bookingDefaults: {
-                ...data.settings.bookingDefaults,
-                visibleSlotsPercent: percent,
-              },
-            })
-          }
+          onSaveVisibility={onSaveVisibility}
           onRule={(item) => setDialog({ type: "rule", item })}
           onException={() => setDialog({ type: "exception" })}
           onDeleteRule={(item) =>
@@ -580,7 +548,7 @@ export function BookingCenter() {
           }}
         />
       )}
-      {!isConfiguration && configuration}
+      {!settingsView && configuration}
       {scheduleStudentId &&
       !data.students.some((student) => student.id === scheduleStudentId) ? (
         <p className="portal-notice" role="alert">
@@ -1884,7 +1852,7 @@ function BookingDialog({
             <LessonReadinessPanel lesson={lesson} data={data} />
           )}
         {lesson && <LessonArrival lesson={lesson} />}
-{booking.location==="in_person"&&<Link to="/coach/bookings?view=setup">In-person sessions</Link>}
+{booking.location==="in_person"&&<Link to="/coach/settings?panel=arrival">In-person sessions</Link>}
         <div className="form-actions appointment-actions">
           {relatedStudentId && (
             <Link

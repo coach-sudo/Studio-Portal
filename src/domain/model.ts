@@ -258,6 +258,7 @@ export type Classroom = {
   files?: SharedFile[];
 };
 export interface ServiceOffering extends Versioned {
+  scheduledFormat?: MeetingProvider;
   studioId: UUID;
   serviceId: UUID;
   title: string;
@@ -747,6 +748,14 @@ export interface StudioSettings {
   };
   bookingCopy: { eyebrow: string; headline: string; intro: string };
   bookingPage: {
+    classHeadline?: string;
+    classIntro?: string;
+    registerLabel?: string;
+    coachBio?: string;
+    showCoachIntro?: boolean;
+    hideHeadshot?: boolean;
+    headshotStoragePath?: string;
+    headshotUrl?: string;
     giftCoachIntro?: {
       bio?: string;
       headshotUrl?: string;

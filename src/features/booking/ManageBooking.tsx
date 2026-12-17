@@ -1,4 +1,4 @@
-import {LessonArrival} from "../../components/ArrivalDetails";
+import { LessonArrival } from "../../components/ArrivalDetails";
 import { lessonPaymentLabel } from "../../domain/lessonExperience";
 import { ShieldCheck, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -64,6 +64,7 @@ export function ManageBooking({
             id: row.id,
             reference: row.reference,
             serviceId: row.service_id,
+            offeringId: row.offering_id ?? undefined,
             studentId: row.student_id,
             guestName: row.guest_name,
             guestEmail: "",
@@ -108,7 +109,7 @@ export function ManageBooking({
     : undefined;
   const demoManageSlots = useMemo(
     () =>
-      service && booking
+      service && booking && !booking.offeringId
         ? buildAvailability({
             service,
             rules: store.snapshot.availabilityRules,
@@ -139,7 +140,7 @@ export function ManageBooking({
   const [slots, setSlots] = useState(demoManageSlots);
   useEffect(() => {
     setSlots(demoManageSlots);
-    if (!live || !service) return;
+    if (!live || !service || service.category === "group_class") return;
     fetch(
       `/api/v2/public/booking/availability?serviceId=${encodeURIComponent(service.id)}`,
     )
@@ -267,7 +268,7 @@ export function ManageBooking({
         <div className="loading">Checking booking status…</div>
       </main>
     );
-  if (!booking || !service)
+  if (!booking || (!service && !booking.offeringId))
     return (
       <main className="booking-public">
         <BookingHeader back studio={studio} />
@@ -286,7 +287,7 @@ export function ManageBooking({
       <BookingHeader back studio={studio} />
       <section>
         <span className="eyebrow">Secure booking management</span>
-        <h1>{service.name}</h1>
+        <h1>{service?.name || "Group class"}</h1>
         {message && (
           <p className="portal-notice" role="status">
             <ShieldCheck />
@@ -309,7 +310,8 @@ export function ManageBooking({
             <small>
               {locationLabel(booking.location)} · {booking.reference}
             </small>
-{booking.location==="in_person"&&booking.status==="confirmed"&&<LessonArrival token={token}/>}
+            {booking.location === "in_person" &&
+              booking.status === "confirmed" && <LessonArrival token={token} />}
           </div>
           <dl>
             <div>
@@ -324,12 +326,18 @@ export function ManageBooking({
               <dt>Policy</dt>
               <dd>
                 {booking.policySnapshot.cancellationWindowHours}-hour notice ·{" "}
-                {Math.max(
-                  0,
-                  booking.policySnapshot.rescheduleLimit -
-                    booking.rescheduleCount,
-                )}{" "}
-                reschedules left
+                {booking.offeringId ? (
+                  "Fixed class date"
+                ) : (
+                  <>
+                    {Math.max(
+                      0,
+                      booking.policySnapshot.rescheduleLimit -
+                        booking.rescheduleCount,
+                    )}{" "}
+                    reschedules left
+                  </>
+                )}
               </dd>
             </div>
           </dl>
@@ -389,16 +397,18 @@ export function ManageBooking({
                   </>
                 ) : (
                   <>
-                    <button
-                      className="booking-primary"
-                      disabled={
-                        booking.rescheduleCount >=
-                        booking.policySnapshot.rescheduleLimit
-                      }
-                      onClick={() => setMode("reschedule")}
-                    >
-                      Reschedule
-                    </button>
+                    {!booking.offeringId && (
+                      <button
+                        className="booking-primary"
+                        disabled={
+                          booking.rescheduleCount >=
+                          booking.policySnapshot.rescheduleLimit
+                        }
+                        onClick={() => setMode("reschedule")}
+                      >
+                        Reschedule
+                      </button>
+                    )}
                     <button onClick={() => setMode("cancel")}>
                       Cancel booking
                     </button>

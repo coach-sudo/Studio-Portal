@@ -75,8 +75,10 @@ describe("coach credit adjustments", () => {
     });
     await user.selectOptions(visibility, "75");
     await user.click(screen.getByRole("button", { name: "Save visibility" }));
+    expect(await screen.findByText("Availability saved.")).toBeInTheDocument();
     expect(
-      await screen.findByText(/Booking page and booking preferences saved/),
-    ).toBeInTheDocument();
+      screen.getByRole("combobox", { name: /Show this share of open times/i }),
+    ).toHaveValue("75");
+    expect(screen.queryByText(/Unsaved changes/)).not.toBeInTheDocument();
   });
 });

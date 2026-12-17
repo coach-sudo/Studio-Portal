@@ -762,19 +762,16 @@
   padding-block: var(--space-2);
 }
 
-.booking-configuration > summary {
-  cursor: pointer;
-  min-height: var(--control-md);
-  align-content: center;
-  font-weight: var(--weight-strong);
+.booking-configuration .subnav {
+  flex-wrap: wrap;
+  overflow: visible;
 }
-
-.booking-configuration > a {
+.booking-configuration .subnav a {
   display: inline-flex;
   align-items: center;
   min-height: var(--control-md);
+  padding-inline: 12px;
 }
-
 .booking-public .booking-catalog-intro {
   min-height: 0;
   padding-block: clamp(1.75rem, 5vw, 3.25rem);
@@ -835,4 +832,60 @@
   .service-description {
     grid-column: 1 / -1;
   }
+}
+
+.booking-paths {
+  width: min(1180px, calc(100% - 40px));
+  margin: 20px auto 0;
+  display: flex;
+  gap: clamp(16px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+}
+.booking-paths a {
+  padding: 14px 2px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: clamp(14px,2vw,16px);
+  text-decoration: none;
+}
+.booking-paths a:is(:hover, [aria-current="page"]) {
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--gold);
+}
+.booking-public .booking-catalog-intro {
+  width: min(1180px, calc(100% - 40px));
+  margin-inline: auto;
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}
+.booking-public .service-catalog { padding-block: 12px 48px; }
+.booking-public .class-date { font-weight: 650; color: var(--burgundy); line-height:1.6; }
+.booking-public .service-card .service-meta { margin: 0; font-size: 13px; gap:6px 14px; }
+.booking-public .service-card .service-description p {white-space:pre-line;}
+.booking-public .service-next a {font-weight:650; gap:4px; max-width:13em; overflow-wrap:anywhere;}
+.booking-public .group_class .service-next a {
+  background:var(--forest);
+  color:var(--on-forest);
+  padding:10px 16px;
+  border-radius:12px;
+}
+.booking-introduction {
+  display:flex;
+  align-items:center;
+  gap:clamp(18px,4vw,36px);
+  overflow-wrap:anywhere;
+  padding-block:36px;
+  border-top:1px solid var(--line);
+}
+.booking-public .booking-introduction {
+  width:min(1180px,calc(100% - 40px));
+  margin:0 auto 32px;
+}
+.booking-introduction img {object-fit:cover; border-radius:16px; flex:none;}
+.booking-introduction :is(h2,h3) {margin:8px 0;}
+.booking-introduction p {white-space:pre-line; max-width:65ch; line-height:1.65; margin:0; color:var(--muted);}
+@media(max-width:600px) {
+  .booking-introduction {flex-direction:column; align-items:flex-start}
+  .booking-introduction img {width:88px; height:110px;}
+  .booking-public .service-next a {max-width:9em}
 }

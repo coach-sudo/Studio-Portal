@@ -25,7 +25,7 @@ export function CoachLocation({ studio }: { studio: string }) {
         In person ·{" "}
         {config?.details?.custom ||
           config?.details?.city ||
-          "Set up a studio under Booking"}
+          "Add a location in Settings under In-person sessions"}
       </strong>
       <p>{config?.details?.message}</p>
     </div>
@@ -34,10 +34,12 @@ export function CoachLocation({ studio }: { studio: string }) {
 export function InPersonSetup({
   studio,
   defaults,
+  onDirty,
   onSave,
 }: {
   studio: string;
   defaults: StudioSettings["bookingDefaults"];
+  onDirty: (dirty: boolean) => void;
   onSave: (changes: Partial<StudioSettings>) => Promise<void>;
 }) {
   const [saved, setSaved] = useState<ArrivalConfig>(),
@@ -73,14 +75,8 @@ export function InPersonSetup({
     };
   }, [studio]);
   useEffect(() => {
-    if (!dirty) return;
-    function warn(event: BeforeUnloadEvent) {
-      event.preventDefault();
-      event.returnValue = true;
-    }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+    onDirty(Boolean(dirty));
+  }, [dirty, onDirty]);
   const missing = requiredFields.filter((k) => !form[k].trim());
   function field(k: LocationField) {
     const props = {

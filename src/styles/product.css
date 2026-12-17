@@ -1959,7 +1959,24 @@ input[type="radio"] {
 
 @media (max-width: 740px) {
   .personal-settings-layout > .record-tabs {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    width: 100%;
+    margin-inline: 0;
+  }
+  .personal-settings-layout > .record-tabs a {
+    display: flex;
+    align-items: center;
+    white-space: normal;
+    min-height: 48px;
+    padding: 10px;
+    line-height: 1.35;
+  }
+  .personal-settings-layout > .record-tabs a[aria-current="location"] {
+    box-shadow: inset 3px 0 var(--gold);
+    font-weight: 600;
   }
 }
 
@@ -1969,4 +1986,15 @@ input[type="radio"] {
   border-radius: 0;
   box-shadow: none;
   background: transparent;
+}
+
+.studio-settings-workspace .setting-toggle strong,
+.personal-settings .setting-toggle strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.studio-settings-workspace .setting-toggle small,
+.personal-settings .setting-toggle small {
+  font-size: 13px;
+  line-height: 1.45;
 }
