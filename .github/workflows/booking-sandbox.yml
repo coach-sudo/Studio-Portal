@@ -22,6 +22,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run prebuild
       - run: npx playwright install chromium
       - name: Verify finite card payments in Stripe test mode
         run: node --import tsx scripts/booking-sandbox.mjs

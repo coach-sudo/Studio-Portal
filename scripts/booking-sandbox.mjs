@@ -1,4 +1,9 @@
+import process from "node:process";
+import crypto from "node:crypto";
+import console from "node:console";
+import { URL } from "node:url";
 import Stripe from "stripe";
+import { refundInstallments } from "../netlify/functions/_shared/refund-installments.ts";
 import { chromium } from "playwright";
 import { PGlite } from "@electric-sql/pglite";
 import assert from "node:assert/strict";
@@ -157,6 +162,33 @@ async function verify(count) {
       [{ paid_minor: 1001, installments_paid: count }],
     );
     console.log(count + "-part sandbox plan settled exactly once.");
+    step = "refund individual sandbox payments";
+    const refunds = new Map();
+    const client = {
+      rpc,
+      from: () => ({
+        upsert: async (row) => {
+          refunds.set(row.external_reference, row.amount_minor);
+          return {};
+        },
+      }),
+    };
+    for (let i = 0; i < 2; i++)
+      await refundInstallments(client, stripe, {
+        id: booking,
+        version: count,
+        currency: "USD",
+        student_id: booking,
+        reference: "synthetic",
+        paid_minor: 1001,
+        installments_paid: count,
+      });
+    assert.equal(refunds.size, count);
+    assert.equal(
+      [...refunds.values()].reduce((a, b) => a + b, 0),
+      1001,
+    );
+    console.log("Test refunds reconciled on replay.");
   } finally {
     await browser?.close();
     await db.close();

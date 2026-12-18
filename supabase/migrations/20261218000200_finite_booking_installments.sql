@@ -9,6 +9,7 @@ create table workspace_internal.booking_charges (
   initial_intent text not null,
   intent text unique,
   state text not null default 'waiting' check(state in ('waiting','submitted','paid','failed','review')),
+  refund_started boolean not null default false,
   retry_at timestamptz,
   primary key(booking,sequence_no)
 );
@@ -87,13 +88,14 @@ begin
       where initial_intent=ref or intent=ref limit 1;
     if not found then return null; end if;
     update public.bookings set status='needs_attention',version=version+1,updated_at=now()
-      where id=target and status='confirmed' and installments_paid<installment_count;
+      where id=target and status='confirmed' and installments_paid<installment_count
+        and not exists(select 1 from workspace_internal.booking_charges where booking=target and refund_started);
     return jsonb_build_object('booking',target);
   end if;
   if p_action='claim' then
     select q.* into c from workspace_internal.booking_charges q
       join public.bookings x on x.id=q.booking
-      where q.state in ('waiting','submitted') and q.due_at<=now()
+      where not q.refund_started and q.state in ('waiting','submitted') and q.due_at<=now()
         and (q.retry_at is null or q.retry_at<=now())
         and x.status='confirmed' and x.payment_policy='installments'
         and x.payment_status='partially_paid' and x.installments_paid=q.sequence_no-1
@@ -111,6 +113,25 @@ begin
   perform pg_advisory_xact_lock(hashtext(b.studio_id::text));
   select * into b from public.bookings where id=target for update;
   plan:=b.pricing_snapshot->'installmentPlan';
+  if p_action='refund_parts' then
+    if b.version is distinct from (p_value->>'version')::int or b.payment_status='refunded' then
+      raise exception 'VERSION_CONFLICT: Refresh the booking before refunding.';
+    end if;
+    if exists(select 1 from workspace_internal.booking_charges where booking=target and state in ('submitted','review')) then
+      raise exception 'REVIEW_REQUIRED: Reconcile the current installment before refunding.';
+    end if;
+    -- Freeze any uncollected parts before contacting Stripe. A retry reads the same intents.
+    update workspace_internal.booking_charges set refund_started=true where booking=target;
+    select jsonb_agg(jsonb_build_object('intent',pi,'amount',value) order by part)
+      into result from (
+        select 1 part,initial_intent pi,(plan->'payments'->0->>'amountMinor')::bigint value
+          from workspace_internal.booking_charges where booking=target and sequence_no=2
+        union all
+        select sequence_no,intent,amount from workspace_internal.booking_charges
+          where booking=target and state='paid'
+      ) parts;
+    return result;
+  end if;
   if p_action='activate' then
     if b.stripe_checkout_session_id is distinct from p_value->>'session'
       or b.stripe_checkout_session_id is null or lower(b.currency) is distinct from p_value->>'currency'
@@ -133,6 +154,7 @@ begin
   end if;
   select * into c from workspace_internal.booking_charges where booking=target and sequence_no=seq for update;
   if not found then raise exception 'VALIDATION_FAILED: Unknown installment.'; end if;
+  if c.refund_started then return null; end if;
   if c.state in ('paid','failed','review') then return jsonb_build_object('state',c.state); end if;
   if b.status<>'confirmed' or b.payment_status<>'partially_paid' or b.installments_paid<>seq-1
     or c.due_at>now() or b.paid_minor+c.amount>b.total_minor then return null; end if;

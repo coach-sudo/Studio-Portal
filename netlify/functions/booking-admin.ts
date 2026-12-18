@@ -1,3 +1,4 @@
+import { refundInstallments } from "./_shared/refund-installments";
 import { calendarOAuthConfig } from "./_shared/calendar-oauth";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Config, Context } from "@netlify/functions";
@@ -550,34 +551,38 @@ export default async (request: Request, context: Context) => {
         throw new Error(
           "VALIDATION_FAILED: No Stripe Checkout session is linked to this booking.",
         );
-      const session = await stripe.checkout.sessions.retrieve(
-        visible.stripe_checkout_session_id,
-      );
-      const paymentIntent =
-        typeof session.payment_intent === "string"
-          ? session.payment_intent
-          : session.payment_intent?.id;
-      if (!paymentIntent)
-        throw new Error(
-          "VALIDATION_FAILED: No Stripe payment is available to refund.",
+      if (visible.payment_policy === "installments" && visible.pricing_snapshot?.installmentPlan) {
+        await refundInstallments(service, stripe, visible);
+      } else {
+        const session = await stripe.checkout.sessions.retrieve(
+          visible.stripe_checkout_session_id,
         );
-      const refund = await stripe.refunds.create(
-        {
-          payment_intent: paymentIntent,
-          amount: visible.paid_minor,
-          metadata: { booking_id: visible.id, correlation_id: id },
-        },
-        { idempotencyKey: `booking-refund:${visible.id}:${visible.version}` },
-      );
-      if (visible.student_id)
-        await service.from("payment_entries").insert({
-          student_id: visible.student_id,
-          kind: "refund",
-          amount_minor: visible.paid_minor,
-          currency: visible.currency,
-          external_reference: refund.id,
-          reason: `Booking refund ${visible.reference}`,
-        });
+        const paymentIntent =
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent?.id;
+        if (!paymentIntent)
+          throw new Error(
+            "VALIDATION_FAILED: No Stripe payment is available to refund.",
+          );
+        const refund = await stripe.refunds.create(
+          {
+            payment_intent: paymentIntent,
+            amount: visible.paid_minor,
+            metadata: { booking_id: visible.id, correlation_id: id },
+          },
+          { idempotencyKey: `booking-refund:${visible.id}:${visible.version}` },
+        );
+        if (visible.student_id)
+          await service.from("payment_entries").insert({
+            student_id: visible.student_id,
+            kind: "refund",
+            amount_minor: visible.paid_minor,
+            currency: visible.currency,
+            external_reference: refund.id,
+            reason: `Booking refund ${visible.reference}`,
+          });
+      }
       const { data, error } = await service
         .from("bookings")
         .update({

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { refundInstallments } from "./refund-installments";
 import { PGlite } from "@electric-sql/pglite";
 import { seedInstallments } from "./finite-installments.fixture";
 import { it, expect, vi } from "vitest";
@@ -242,6 +243,12 @@ it("activates and settles each part once, stops at three and guards older client
     await call("pause", { intent: "pi_first" });
     expect(await call("claim")).toBeNull();
     await db.exec("rollback");
+    await db.exec("begin");
+    expect(await call("refund_parts", { version: 1 })).toEqual([
+      { intent: "pi_first", amount: 333 },
+    ]);
+    expect(await call("claim")).toBeNull();
+    await db.exec("rollback");
     for (const sequence of [2, 3]) {
       const part = {
         sequence,
@@ -254,6 +261,9 @@ it("activates and settles each part once, stops at three and guards older client
       expect(await call("submit", part)).toEqual({ expired: true });
       await db.exec("update lessons set starts_at=now()+interval '40 days'");
       expect(await call("submit", part)).toEqual({ submit: true });
+      await expect(
+        call("refund_parts", { version: sequence - 1 }),
+      ).rejects.toThrow(/Reconcile/);
       await expect(
         db.exec("update bookings set status='cancelled'"),
       ).rejects.toThrow(/processing/);
@@ -276,6 +286,52 @@ it("activates and settles each part once, stops at three and guards older client
     expect((await db.query("select * from payment_entries")).rows).toHaveLength(
       2,
     );
+    const parts = await call("refund_parts", { version: 3 });
+    expect(parts).toEqual([
+      { intent: "pi_first", amount: 333 },
+      { intent: "pi_2", amount: 333 },
+      { intent: "pi_3", amount: 335 },
+    ]);
+    const receipts = new Map();
+    const refunds = {
+      list: async ({ payment_intent: key }: { payment_intent: string }) => ({
+        data: receipts.has(key) ? [receipts.get(key)] : [],
+      }),
+      create: vi.fn(async (part: { payment_intent: string }) => {
+        const receipt = {
+          ...part,
+          id: "re_" + part.payment_intent,
+          currency: "usd",
+          status: "succeeded",
+        };
+        receipts.set(part.payment_intent, receipt);
+        return receipt;
+      }),
+    };
+    const ledger = new Map();
+    const fake = {
+      rpc: async () => ({ data: parts }),
+      from: () => ({
+        upsert: async (row: { external_reference: string }) => {
+          ledger.set(row.external_reference, row);
+          return {};
+        },
+      }),
+    };
+    for (let i = 0; i < 2; i++)
+      await refundInstallments(fake as never, { refunds } as never, {
+        id: booking,
+        version: 3,
+        paid_minor: 1001,
+        currency: "USD",
+        reference: "test",
+        student_id: "test",
+        installments_paid: 3,
+      });
+    expect(refunds.create).toHaveBeenCalledTimes(3);
+    expect([...ledger.values()].map((row) => row.amount_minor)).toEqual([
+      333, 333, 335,
+    ]);
   } finally {
     await db.close();
   }
