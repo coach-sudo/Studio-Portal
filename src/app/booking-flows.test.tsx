@@ -178,6 +178,14 @@ describe("interactive booking flows", () => {
     expect(
       await screen.findByAltText("Group class header preview"),
     ).toHaveAttribute("src", expect.stringMatching(/^data:image\/png/));
+    const link = screen.getByLabelText(/Banner link/);
+    await user.type(link, "javascript:alert(1)");
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("banner link");
+    await user.clear(link);
+    await user.type(link, "https://example.com/workshop");
     await user.type(
       screen.getByLabelText(/Photo description/),
       "Acting workshop",
@@ -193,6 +201,23 @@ describe("interactive booking flows", () => {
     expect(await screen.findByLabelText(/Photo description/)).toHaveValue(
       "Acting workshop",
     );
+    const savedLink = screen.getByLabelText(/Banner link/);
+    expect(savedLink).toHaveValue("https://example.com/workshop");
+    const preview = within(
+      screen.getByRole("region", { name: "Booking page preview" }),
+    );
+    const group = screen.getByRole("group", { name: "Page preview" });
+    await user.click(
+      within(group).getByRole("button", { name: "Group classes" }),
+    );
+    const banner = preview.getByRole("link", {
+      name: /Acting workshop.*new tab/,
+    });
+    expect(banner).toHaveAttribute("href", "https://example.com/workshop");
+    expect(banner).toHaveAttribute("target", "_blank");
+    await user.clear(savedLink);
+    expect(preview.queryByRole("link")).toBeNull();
+    expect(preview.getByAltText("Acting workshop")).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: "Remove header photo" }),
     );

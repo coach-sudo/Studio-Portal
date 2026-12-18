@@ -1,3 +1,4 @@
+import { safeResourceUrl } from "../../domain/resourceViewer";
 import { BookingAppearance } from "./BookingAppearance";
 import { useImageColors } from "../booking/useImageColors";
 import { useBookingPhoto } from "./useBookingPhoto";
@@ -51,6 +52,7 @@ export function BookingSetup({
       classHeaderFit: "contain",
       classHeaderOverlay: false,
       classHeaderAlt: "",
+      classHeaderLink: "",
     });
   const updateDefaults = (
     updates: Partial<StudioSettings["bookingDefaults"]>,
@@ -62,6 +64,13 @@ export function BookingSetup({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving || header.reading) return;
+    const link = form.bookingPage.classHeaderLink?.trim();
+    if (publicPage && link && !safeResourceUrl(link)) {
+      setError(
+        "Enter a valid http:// or https:// banner link without login details.",
+      );
+      return;
+    }
     if (
       !publicPage &&
       JSON.stringify(form.bookingDefaults) !==
@@ -88,6 +97,7 @@ export function BookingSetup({
               form.bookingPage.colorSource === "banner" && header.preview
                 ? palette.colors
                 : undefined,
+            classHeaderLink: link || undefined,
             classHeaderStoragePath: photo?.path,
             classHeaderUrl: isDemo ? photo?.url : undefined,
           },
@@ -259,6 +269,23 @@ export function BookingSetup({
                         }
                       />
                       Place the title and introduction over the banner
+                    </label>
+                    <label htmlFor="class-header-link">
+                      Banner link (optional)
+                      <input
+                        id="class-header-link"
+                        type="url"
+                        placeholder="https://example.com"
+                        aria-describedby="class-header-link-help"
+                        value={form.bookingPage.classHeaderLink ?? ""}
+                        onChange={(event) =>
+                          updatePage({ classHeaderLink: event.target.value })
+                        }
+                      />
+                      <small id="class-header-link-help">
+                        Opens in a new tab. Leave blank to keep the photo
+                        unlinked.
+                      </small>
                     </label>
                     <label htmlFor="class-header-alt">
                       Photo description for screen readers (optional)

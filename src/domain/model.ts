@@ -752,6 +752,7 @@ export interface StudioSettings {
     classHeaderStoragePath?: string;
     classHeaderUrl?: string;
     classHeaderAlt?: string;
+    classHeaderLink?: string;
     classHeaderPosition?: number;
     colorSource?: "portal" | "banner" | "logo" | "custom";
     colorSwatch?: "primary" | "secondary" | "accent" | "background";
