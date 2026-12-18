@@ -131,6 +131,7 @@ async function main() {
   );
   const schedules = {
     "provider-intake": "*/10 * * * *",
+    "booking-installments": "* * * * *",
     "booking-maintenance": "*/5 * * * *",
     "calendar-worker": "*/5 * * * *",
     "outbox-worker": "*/5 * * * *",
@@ -273,17 +274,20 @@ async function main() {
   } finally {
     globalThis.fetch = originalFetch;
   }
-  if (hasAutopay) {
-    const worker = functions.find((fn) => fn.name === autopayName);
+  for (const name of [
+    "booking-installments",
+    ...(hasAutopay ? [autopayName] : []),
+  ]) {
+    const worker = functions.find((fn) => fn.name === name);
     assert.equal(worker.runtimeVersion, "nodejs22.x");
-    const workerDir = join(evidence, "training-worker-unpacked");
+    const workerDir = join(evidence, name + "-unpacked");
     await mkdir(workerDir);
     run("unzip", ["-q", worker.path, "-d", workerDir], root);
     const workerEntry = run("unzip", ["-Z1", worker.path], root)
       .trim()
       .split("\n")
-      .find((name) =>
-        /netlify\/functions\/training-lesson-autopay\.m?js$/.test(name),
+      .find((entry) =>
+        entry.replace(/\.m?js$/, "").endsWith("netlify/functions/" + name),
       );
     assert.ok(workerEntry);
     const originalNetlify = globalThis.Netlify;

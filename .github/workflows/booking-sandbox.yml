@@ -1,0 +1,30 @@
+name: Booking installment sandbox
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "netlify/functions/_shared/booking-installments.ts"
+      - "scripts/booking-sandbox.mjs"
+      - ".github/workflows/booking-sandbox.yml"
+permissions:
+  contents: read
+jobs:
+  sandbox:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install chromium
+      - name: Verify finite card payments in Stripe test mode
+        run: node --import tsx scripts/booking-sandbox.mjs
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.CI_STRIPE_RESTRICTED_TEST_KEY }}
+          E2E_EPHEMERAL: "true"
