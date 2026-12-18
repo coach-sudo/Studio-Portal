@@ -108,18 +108,44 @@ async function verify(count) {
       r.fulfill({ body: "Complete" }),
     );
     await page.goto(session.url);
-    for (const [id, value] of Object.entries({
-      cardNumber: "4242424242424242",
-      cardExpiry: "1235",
-      cardCvc: "123",
-      billingName: "Test Payer",
-      billingPostalCode: "10001",
-    })) {
-      step = "Checkout field " + id;
-      await page.locator("#" + id).fill(value, { timeout: 12000 });
+    let frame = page.mainFrame();
+    for (let retry = 0; retry < 30; retry++) {
+      const found = page
+        .frames()
+        .find((f) => f.url().includes("/elements-inner-habanero-"));
+      if (found) {
+        frame = found;
+        break;
+      }
+      if (await page.locator("#cardNumber").isVisible()) break;
+      await page.waitForTimeout(500);
     }
+    if (frame !== page.mainFrame())
+      await frame
+        .getByText("Card", { exact: true })
+        .first()
+        .click({ timeout: 10000 });
+    for (const [field, value] of Object.entries({
+      "cc-number": "4242424242424242",
+      "cc-exp": "1235",
+      "cc-csc": "123",
+      "cc-name": "Test Payer",
+      "postal-code": "10001",
+    })) {
+      step = "Checkout field " + field;
+      await frame
+        .locator('input[autocomplete~="' + field + '"]:visible')
+        .first()
+        .fill(value, { timeout: 10000 });
+    }
+    const link = frame.locator("#payment-linkOptInInput");
+    if (await link.isChecked({ timeout: 1200 }).catch(() => false))
+      await link.uncheck();
     step = "confirm Checkout";
-    await page.locator('button[type="submit"]').last().click();
+    await frame
+      .getByRole("button", { name: /^Pay($|\s)/i })
+      .last()
+      .click({ timeout: 8000 });
     await page.waitForURL("https://example.invalid/done", { timeout: 30000 });
     step = "read test checkout";
     const paid = await stripe.checkout.sessions.retrieve(session.id);
