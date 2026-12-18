@@ -1,3 +1,5 @@
+import { BookingAppearance } from "./BookingAppearance";
+import { useImageColors } from "../booking/useImageColors";
 import { useBookingPhoto } from "./useBookingPhoto";
 import {
   classHeadline,
@@ -35,11 +37,19 @@ export function BookingSetup({
     value.bookingPage.classHeaderUrl,
     value.bookingPage.classHeaderStoragePath,
   );
+  const palette = useImageColors(
+    publicPage ? header.preview : undefined,
+    header.preview && header.preview === value.bookingPage.classHeaderUrl
+      ? value.bookingPage.bannerColors
+      : undefined,
+  );
+  const logo = useImageColors(publicPage ? form.branding.logoUrl : undefined);
   const clearCrop = () =>
     updatePage({
       classHeaderPosition: 50,
       classHeaderHorizontal: 50,
       classHeaderFit: "contain",
+      classHeaderOverlay: false,
       classHeaderAlt: "",
     });
   const updateDefaults = (
@@ -74,6 +84,10 @@ export function BookingSetup({
           bookingCopy: form.bookingCopy,
           bookingPage: {
             ...form.bookingPage,
+            bannerColors:
+              form.bookingPage.colorSource === "banner" && header.preview
+                ? palette.colors
+                : undefined,
             classHeaderStoragePath: photo?.path,
             classHeaderUrl: isDemo ? photo?.url : undefined,
           },
@@ -145,6 +159,138 @@ export function BookingSetup({
         <form className="settings-form booking-setup-form" onSubmit={submit}>
           {publicPage && (
             <>
+              <BookingAppearance
+                form={form}
+                update={updatePage}
+                url={header.preview}
+                banner={palette.colors}
+                logo={logo.colors}
+                loading={
+                  form.bookingPage.colorSource === "logo"
+                    ? logo.loading
+                    : palette.loading
+                }
+              />
+              <div className="full class-header-editor">
+                <label htmlFor="class-header-file">
+                  Group class header photo
+                  <input
+                    type="file"
+                    id="class-header-file"
+                    accept="image/png,image/jpeg,image/webp"
+                    aria-describedby="class-header-help"
+                    disabled={saving || header.reading}
+                    onChange={(event) => header.select(event, clearCrop)}
+                  />
+                </label>
+                <small id="class-header-help">
+                  Shown on the group classes page and during registration.
+                  Choose a PNG, JPEG or WebP up to 5 MB. Fit the entire image to
+                  keep logos visible, or fill the header with a wide photo.
+                </small>
+                {header.error && <p role="alert">{header.error}</p>}
+                {header.preview && (
+                  <>
+                    <img
+                      className="class-header-photo"
+                      src={header.preview}
+                      alt="Group class header preview"
+                      style={headerStyle(form.bookingPage)}
+                    />
+                    <label htmlFor="class-header-fit">
+                      Image fit
+                      <select
+                        id="class-header-fit"
+                        value={form.bookingPage.classHeaderFit ?? "contain"}
+                        onChange={(e) =>
+                          updatePage({
+                            classHeaderFit:
+                              e.target.value === "cover" ? "cover" : "contain",
+                          })
+                        }
+                      >
+                        <option value="contain">
+                          Fit entire image · best for logos
+                        </option>
+                        <option value="cover">Fill header · crop edges</option>
+                      </select>
+                    </label>
+                    {form.bookingPage.classHeaderFit === "cover" && (
+                      <>
+                        {" "}
+                        <label htmlFor="class-header-x">
+                          Horizontal position
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            id="class-header-x"
+                            value={form.bookingPage.classHeaderHorizontal ?? 50}
+                            onChange={(e) =>
+                              updatePage({
+                                classHeaderHorizontal: e.target.valueAsNumber,
+                              })
+                            }
+                          />
+                        </label>
+                        <label htmlFor="class-header-crop">
+                          Vertical position
+                          <input
+                            type="range"
+                            min={0}
+                            max={100}
+                            id="class-header-crop"
+                            value={form.bookingPage.classHeaderPosition ?? 50}
+                            onChange={(event) =>
+                              updatePage({
+                                classHeaderPosition: event.target.valueAsNumber,
+                              })
+                            }
+                          />
+                        </label>
+                      </>
+                    )}{" "}
+                    <label className="overlay-choice">
+                      <input
+                        type="checkbox"
+                        checked={form.bookingPage.classHeaderOverlay ?? false}
+                        onChange={(e) =>
+                          updatePage({ classHeaderOverlay: e.target.checked })
+                        }
+                      />
+                      Place the title and introduction over the banner
+                    </label>
+                    <label htmlFor="class-header-alt">
+                      Photo description for screen readers (optional)
+                      <input
+                        id="class-header-alt"
+                        maxLength={180}
+                        value={form.bookingPage.classHeaderAlt ?? ""}
+                        onChange={(event) =>
+                          updatePage({ classHeaderAlt: event.target.value })
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+                {(header.preview ||
+                  (!header.removed &&
+                    value.bookingPage.classHeaderStoragePath)) && (
+                  <button
+                    type="button"
+                    className="toggle-button"
+                    disabled={saving || header.reading}
+                    onClick={() => {
+                      header.remove();
+                      if (form.bookingPage.colorSource === "banner")
+                        updatePage({ colorSource: "custom" });
+                      clearCrop();
+                    }}
+                  >
+                    Remove header photo
+                  </button>
+                )}
+              </div>
               <h3 className="full">Private lessons</h3>
               <label>
                 Booking link in student accounts
@@ -212,109 +358,6 @@ export function BookingSetup({
                 />
               </label>
               <h3 className="full">Group classes</h3>
-              <div className="full class-header-editor">
-                <label htmlFor="class-header-file">
-                  Group class header photo
-                  <input
-                    type="file"
-                    id="class-header-file"
-                    accept="image/png,image/jpeg,image/webp"
-                    aria-describedby="class-header-help"
-                    disabled={saving || header.reading}
-                    onChange={(event) => header.select(event, clearCrop)}
-                  />
-                </label>
-                <small id="class-header-help">
-                  Shown on the group classes page and during registration.
-                  Choose a PNG, JPEG or WebP up to 5 MB. Fit the entire image to
-                  keep logos visible, or fill the header with a wide photo.
-                </small>
-                {header.error && <p role="alert">{header.error}</p>}
-                {header.preview && (
-                  <>
-                    <img
-                      className="class-header-photo"
-                      src={header.preview}
-                      alt="Group class header preview"
-                      style={headerStyle(form.bookingPage)}
-                    />
-                    <label htmlFor="class-header-fit">
-                      Image fit
-                      <select
-                        id="class-header-fit"
-                        value={form.bookingPage.classHeaderFit ?? "contain"}
-                        onChange={(e) =>
-                          updatePage({
-                            classHeaderFit:
-                              e.target.value === "cover" ? "cover" : "contain",
-                          })
-                        }
-                      >
-                        <option value="contain">
-                          Fit entire image · best for logos
-                        </option>
-                        <option value="cover">Fill header · crop edges</option>
-                      </select>
-                    </label>
-                    <label htmlFor="class-header-x">
-                      Horizontal position
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        id="class-header-x"
-                        value={form.bookingPage.classHeaderHorizontal ?? 50}
-                        onChange={(e) =>
-                          updatePage({
-                            classHeaderHorizontal: e.target.valueAsNumber,
-                          })
-                        }
-                      />
-                    </label>
-                    <label htmlFor="class-header-crop">
-                      Vertical position
-                      <input
-                        type="range"
-                        min={0}
-                        max={100}
-                        id="class-header-crop"
-                        value={form.bookingPage.classHeaderPosition ?? 50}
-                        onChange={(event) =>
-                          updatePage({
-                            classHeaderPosition: event.target.valueAsNumber,
-                          })
-                        }
-                      />
-                    </label>
-                    <label htmlFor="class-header-alt">
-                      Photo description for screen readers (optional)
-                      <input
-                        id="class-header-alt"
-                        maxLength={180}
-                        value={form.bookingPage.classHeaderAlt ?? ""}
-                        onChange={(event) =>
-                          updatePage({ classHeaderAlt: event.target.value })
-                        }
-                      />
-                    </label>
-                  </>
-                )}
-                {(header.preview ||
-                  (!header.removed &&
-                    value.bookingPage.classHeaderStoragePath)) && (
-                  <button
-                    type="button"
-                    className="toggle-button"
-                    disabled={saving || header.reading}
-                    onClick={() => {
-                      header.remove();
-                      clearCrop();
-                    }}
-                  >
-                    Remove header photo
-                  </button>
-                )}
-              </div>
               <label htmlFor="class-title">
                 Group class headline
                 <input

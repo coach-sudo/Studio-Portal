@@ -1,4 +1,4 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, User } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import {
@@ -32,11 +32,15 @@ export function BookingHeader({
             Booking
           </span>
         ) : studio.branding.logoUrl ? (
-          <img
-            src={studio.branding.logoUrl}
-            alt={studio.name}
-            className="booking-logo"
-          />
+          <>
+            {" "}
+            <img
+              src={studio.branding.logoUrl}
+              alt=""
+              className="booking-logo"
+            />
+            <strong>{studio.name}</strong>
+          </>
         ) : (
           <span className="wordmark">{studio.name}</span>
         )}
@@ -50,6 +54,7 @@ export function BookingHeader({
         <Link to="/portal">Booking as {booker.name}</Link>
       ) : (
         <Link
+          aria-label="Student or guardian sign in"
           to={
             "/login?returnTo=" +
             encodeURIComponent(
@@ -57,7 +62,8 @@ export function BookingHeader({
             )
           }
         >
-          Student or guardian sign in
+          <User aria-hidden="true" size={20} />
+          Sign in
         </Link>
       )}
     </header>
