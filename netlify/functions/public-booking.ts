@@ -7,7 +7,7 @@ import { z } from "zod";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { apiError, correlationId, json } from "./_shared/http";
 import { googleAccessToken, googleFreeBusy } from "./_shared/google";
-import { installmentPlan } from "../../src/domain/installments";
+import { availableInstallments } from "../../src/domain/installments";
 import { installmentMode } from "./_shared/booking-installments";
 import { publicBookingSchema, publicManageBookingSchema } from "./_shared/schemas";
 import { serviceClient, userClient } from "./_shared/supabase";
@@ -945,7 +945,8 @@ async function createBooking(request: Request, context: Context) {
       Number(pricingRule?.price_minor ?? service.price_minor) +
       locationUpcharge;
     const plan = input.paymentPolicy === "installments"
-      ? installmentPlan(preferences.installments, unitPrice, input.startsAt, bookingTimezone)
+      ? availableInstallments(preferences.installments, unitPrice, input.startsAt, bookingTimezone)
+          .find(option => option.cadence === input.installmentAgreement?.cadence)
       : null;
     if (input.paymentPolicy === "installments" && (
       !plan || !installmentMode(context) || !service.payment_policies.includes("pay_now") ||

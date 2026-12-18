@@ -1,6 +1,5 @@
 import {
   defaultInstallments,
-  intervalNames,
   type InstallmentSettings,
 } from "../../domain/installments";
 import { safeResourceUrl } from "../../domain/resourceViewer";
@@ -578,35 +577,12 @@ export function BookingSetup({
                       <option value={3}>3 payments</option>
                     </select>
                   </label>
-                  <label htmlFor="plan-interval">
-                    Payment frequency
-                    <select
-                      id="plan-interval"
-                      value={plan.cadence}
-                      onChange={(e) =>
-                        changePlan({
-                          cadence: e.target
-                            .value as InstallmentSettings["cadence"],
-                        })
-                      }
-                    >
-                      {Object.entries(intervalNames).map(([value, name]) => (
-                        <option key={value} value={value}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
                   <p className="full">
-                    Students pay {plan.count === 2 ? "half" : "one third"} at
-                    registration and authorize{" "}
-                    {plan.count === 2 ? "one more charge" : "two more charges"}{" "}
-                    {plan.cadence === "monthly"
-                      ? "a month apart"
-                      : plan.cadence === "weekly"
-                        ? "at weekly intervals"
-                        : "at two-week intervals"}
-                    . Charges are scheduled around 9 a.m. ({value.timezone}). Any extra cents
+                    Students choose weekly, biweekly or monthly payments at
+                    checkout. They pay {plan.count === 2 ? "half" : "one third"}{" "}
+                    at registration and authorize the remaining{" "}
+                    {plan.count === 2 ? "charge" : "two charges"}. Charges are
+                    scheduled around 9 a.m. ({value.timezone}). Any extra cents
                     go into the final payment.
                   </p>
                   <p className="full">

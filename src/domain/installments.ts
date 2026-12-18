@@ -3,26 +3,25 @@ import { formatZonedInput, zonedInputInstants } from "./zonedInput";
 export interface InstallmentSettings {
   enabled: boolean;
   count: 2 | 3;
-  cadence: "weekly" | "biweekly" | "monthly";
 }
 export const defaultInstallments: InstallmentSettings = {
   enabled: false,
   count: 2,
-  cadence: "weekly",
 };
 export const intervalNames = {
   weekly: "Weekly",
-  biweekly: "Every two weeks",
+  biweekly: "Biweekly (every two weeks)",
   monthly: "Monthly",
 };
 export type InstallmentPlan = {
-  cadence: InstallmentSettings["cadence"];
+  cadence: keyof typeof intervalNames;
   payments: { amountMinor: number; dueAt: string | null }[];
 };
 
 // Anchor each month to the original day, even after a short February.
 export function installmentPlan(
-  settings: InstallmentSettings | undefined,
+  settings:
+    (InstallmentSettings & { cadence: InstallmentPlan["cadence"] }) | undefined,
   total: number,
   startsAt: string | undefined,
   zone: string,
@@ -84,4 +83,24 @@ export function installmentPlan(
     });
   }
   return { cadence, payments };
+}
+
+export function availableInstallments(
+  settings: InstallmentSettings | undefined,
+  total: number,
+  startsAt: string | undefined,
+  zone: string,
+  now = new Date(),
+): InstallmentPlan[] {
+  if (!settings?.enabled) return [];
+  return (["weekly", "biweekly", "monthly"] as const).flatMap((cadence) => {
+    const plan = installmentPlan(
+      { ...settings, cadence },
+      total,
+      startsAt,
+      zone,
+      now,
+    );
+    return plan ? [plan] : [];
+  });
 }

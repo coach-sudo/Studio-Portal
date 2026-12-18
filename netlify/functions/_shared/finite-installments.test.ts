@@ -7,7 +7,10 @@ import {
   collectInstallment,
   type Charge,
 } from "./booking-installments";
-import { installmentPlan } from "../../../src/domain/installments";
+import {
+  availableInstallments,
+  installmentPlan,
+} from "../../../src/domain/installments";
 
 it("verifies the paid Checkout and saved card before activating a finite plan", async () => {
   vi.stubGlobal("Netlify", {
@@ -71,6 +74,20 @@ it("verifies the paid Checkout and saved card before activating a finite plan", 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+it("offers only payment frequencies that finish before the first session cutoff", () => {
+  const options = (date: string) =>
+    availableInstallments(
+      { enabled: true, count: 3 },
+      3000,
+      date + "T12:00Z",
+      "UTC",
+      new Date("2031-01-01T08:00Z"),
+    ).map((plan) => plan.cadence);
+  expect(options("2031-01-15")).toEqual([]);
+  expect(options("2031-01-16")).toEqual(["weekly"]);
+  expect(options("2031-01-30")).toEqual(["weekly", "biweekly"]);
+  expect(options("2031-03-02")).toEqual(["weekly", "biweekly", "monthly"]);
 });
 it("preserves studio calendar days, cent totals and the first-day deadline", () => {
   const zone = "America/New_York",

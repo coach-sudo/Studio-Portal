@@ -972,3 +972,10 @@
 .installment-review p:has(span) { display:flex; justify-content:space-between; gap: 12px; flex-wrap:wrap; }
 .installment-review label { display:flex; align-items:flex-start; gap:10px; line-height:1.5; }
 .installment-review input[type=checkbox] { flex:none; width:18px; height:18px; accent-color:var(--book-primary); }
+
+.installment-review .installment-frequency { flex-direction:column; gap:6px; font-weight:600; }
+.installment-frequency select {
+  width:100%; min-height:44px; padding:8px 12px; border:1px solid currentColor;
+  border-radius:10px; background:var(--book-bg); color:var(--book-ink); font:inherit;
+}
+.installment-review > small, .installment-review > strong { display:block; margin-top:12px; }

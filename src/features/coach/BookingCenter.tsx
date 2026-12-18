@@ -1331,7 +1331,7 @@ function ServiceDialog({
                     })
                   }
                 />
-                {item === "installments" ? "Installments · set the schedule in Settings → Booking rules" : item.replaceAll("_", " ")}
+                {item === "installments" ? "Installments · set the payment count in Settings → Booking rules" : item.replaceAll("_", " ")}
               </label>
             ))}
           </fieldset>

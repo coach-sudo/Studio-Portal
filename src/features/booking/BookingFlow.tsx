@@ -1,4 +1,4 @@
-import { installmentPlan, intervalNames } from "../../domain/installments";
+import { availableInstallments, intervalNames } from "../../domain/installments";
 import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
 import "../../components/arrival.css";
@@ -205,9 +205,12 @@ export function BookingFlow({
   const surcharge=reviewedPrice?.adjustmentMinor??locationUpcharge;
   const displayedPrice =
     reviewedPrice?.amountMinor ?? service.priceMinor + locationUpcharge;
-  const plan = !gift && !personalGift && !continuation && recurrence==="none"
-    ? installmentPlan(studio.bookingDefaults.installments,displayedPrice,slot,recurrenceTimezone)
-    : null;
+  const [frequency, setFrequency] = useState("weekly");
+  const plans = !gift && !personalGift && !continuation && recurrence === "none" &&
+    service.paymentPolicies.includes("installments")
+    ? availableInstallments(studio.bookingDefaults.installments, displayedPrice, slot, recurrenceTimezone)
+    : [];
+  const plan = plans.find(option => option.cadence === frequency) ?? plans[0];
   const agreement = JSON.stringify({slot,plan,currency:service.currency});
   const [authorized,setAuthorized]=useState("");
   const canSplit = !!plan && service.paymentPolicies.includes("pay_now");
@@ -1161,7 +1164,25 @@ export function BookingFlow({
             )}
             {payment==="installments" && plan && (
               <section className="policy-box installment-review" aria-label="Automatic payment schedule">
-                <strong>{plan.payments.length} payments · {intervalNames[plan.cadence]}</strong>
+                <label className="installment-frequency" htmlFor="installment-frequency">
+                  Payment frequency
+                  <select
+                    id="installment-frequency"
+                    value={plan.cadence}
+                    onChange={event => {
+                      setAuthorized("");
+                      setFrequency(event.target.value);
+                    }}
+                  >
+                    {plans.map(({cadence}) => (
+                      <option key={cadence} value={cadence}>{intervalNames[cadence]}</option>
+                    ))}
+                  </select>
+                </label>
+                {plans.length < 3 && (
+                  <small>Only schedules that finish at least 24 hours before the first session are available.</small>
+                )}
+                <strong aria-live="polite">{plan.payments.length} payments · {intervalNames[plan.cadence]}</strong>
                 {plan.payments.map(({amountMinor,dueAt})=>(
                   <p key={dueAt??"now"}><span>{dueAt?new Date(dueAt).toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"Due today"}</span><strong>{formatMoney(amountMinor,service.currency)}</strong></p>
                 ))}

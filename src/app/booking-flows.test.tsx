@@ -26,8 +26,17 @@ describe("interactive booking flows", () => {
     data.settings.bookingDefaults.installments = {
       enabled: true,
       count: 2,
-      cadence: "weekly",
     };
+    const offering = data.serviceOfferings.find(
+      (o) => o.id === "offering-scene-night",
+    )!;
+    const lesson = data.lessons.find((l) => l.offeringId === offering.id)!;
+    offering.startsAt = lesson.startsAt = new Date(
+      Date.now() + 45 * 86400000,
+    ).toISOString();
+    offering.endsAt = lesson.endsAt = new Date(
+      Date.parse(lesson.startsAt) + 7200000,
+    ).toISOString();
     data.bookingServices.find(
       (s) => s.slug === "scene-night",
     )!.paymentPolicies = ["pay_now", "installments"];
@@ -53,8 +62,25 @@ describe("interactive booking flows", () => {
       review.getByRole("checkbox", { name: /I authorize saving/ }),
     );
     expect(submit).toBeEnabled();
+    const frequency = review.getByRole("combobox", {
+      name: "Payment frequency",
+    });
+    expect(frequency).toHaveValue("weekly");
+    const weekly = review.getAllByText("$32.50")[1].parentElement!.textContent;
+    await user.selectOptions(frequency, "biweekly");
+    expect(
+      review.getAllByText("$32.50")[1].parentElement!.textContent,
+    ).not.toEqual(weekly);
+    expect(submit).toBeDisabled();
+    await user.selectOptions(frequency, "monthly");
+    expect(frequency).toHaveValue("monthly");
+    expect(review.getByRole("checkbox")).not.toBeChecked();
+    await user.click(review.getByRole("checkbox"));
+    expect(submit).toBeEnabled();
+    await user.selectOptions(frequency, "weekly");
+    expect(submit).toBeDisabled();
   });
-  it("saves installment frequency and count in Booking rules", async () => {
+  it("saves only the installment count in Booking rules", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     try {
@@ -68,10 +94,6 @@ describe("interactive booking flows", () => {
         screen.getByLabelText(/Number of payments/),
         "3",
       );
-      await user.selectOptions(
-        screen.getByLabelText(/Payment frequency/),
-        "monthly",
-      );
       expect(
         screen.getByText(/last charge must be at least 24 hours/),
       ).toBeInTheDocument();
@@ -80,7 +102,7 @@ describe("interactive booking flows", () => {
       );
       await screen.findByText("Booking rules saved.");
       expect(screen.getByLabelText(/Number of payments/)).toHaveValue("3");
-      expect(screen.getByLabelText(/Payment frequency/)).toHaveValue("monthly");
+      expect(screen.queryByLabelText(/Payment frequency/)).toBeNull();
     } finally {
       confirm.mockRestore();
     }

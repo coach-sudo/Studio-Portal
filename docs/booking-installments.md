@@ -2,7 +2,7 @@
 
 ## Studio setup
 
-In Settings → Booking rules, turn on automatic installments. Choose two or three payments and a weekly, every-two-weeks or monthly interval. Save the rules. In Settings → Services, enable both Pay now and Installments on each participating service. Turning the setting off stops new plans. Accepted schedules keep running.
+In Settings → Booking rules, turn on automatic installments. Choose two or three payments. At checkout, students can choose weekly, biweekly or monthly payments when the dates fit. Changing frequency updates the schedule and requires fresh consent. Save the rules. In Settings → Services, enable both Pay now and Installments on each participating service. Turning the setting off stops new plans. Accepted schedules keep running.
 
 The payer pays the first part by card at registration and authorizes the remaining amounts and dates before opening Checkout. The total is for one lesson or the entire multi-day class. The last part includes any rounding cents. Monthly dates use the original registration day or the last day of a shorter month. Subsequent charges are scheduled around 9 a.m. in the studio time zone. The payer sees local dates and times. If the final date would fall within 24 hours of the first session, use another payment option. The scheduler reserves a 15-minute processing window at the boundary. Failed charges require follow-up. A scheduled charge cannot guarantee collection.
 
