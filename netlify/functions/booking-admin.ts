@@ -1,3 +1,4 @@
+import { refundInstallments } from "./_shared/refund-installments";
 import { calendarOAuthConfig } from "./_shared/calendar-oauth";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Config, Context } from "@netlify/functions";
@@ -417,15 +418,23 @@ export default async (request: Request, context: Context) => {
       body.payload
     ) {
       if (body.payload.days !== undefined) {
+        const { data: group, error: groupError } = await db
+          .from("booking_services")
+          .select("studio_id,name,description,capacity")
+          .eq("id", body.payload.service_id)
+          .eq("category", "group_class")
+          .single();
+        if (groupError || !group) throw new Error("FORBIDDEN");
+        await requireTargetCoach(group.studio_id);
         const { data, error } = await serviceClient().rpc(
           "command_create_class_days",
           {
             actor: actorId,
             target_service: body.payload.service_id,
-            offering_title: body.payload.title,
-            seat_capacity: body.payload.capacity,
+            offering_title: group.name,
+            seat_capacity: group.capacity,
             days: body.payload.days,
-            overview: String(body.payload.description || ""),
+            overview: group.description || "",
             meeting: body.payload.meeting_url || null,
             resources: Array.isArray(body.payload.resource_links)
               ? body.payload.resource_links
@@ -469,42 +478,20 @@ export default async (request: Request, context: Context) => {
     ) {
       const { data: offering, error: offeringError } = await db
         .from("service_offerings")
-        .select("*")
+        .select("studio_id,version")
         .eq("id", body.id)
         .single();
       if (offeringError || !offering) throw new Error("FORBIDDEN");
       await requireTargetCoach(offering.studio_id);
       if (offering.version !== body.expectedVersion)
         throw new Error(`VERSION_CONFLICT:${body.expectedVersion}`);
-      const { count } = await db
-        .from("bookings")
-        .select("id", { count: "exact", head: true })
-        .eq("offering_id", offering.id)
-        .not("status", "in", "(cancelled,expired)");
-      if ((count || 0) > 0 || offering.enrolled > 0)
-        throw new Error(
-          "VALIDATION_FAILED: Cancel or move active enrollments before deleting this offering.",
-        );
-      const service = serviceClient();
-      if (offering.lesson_ids?.length)
-        throw new Error(
-          "REVIEW_REQUIRED: Classes with lesson history must use reviewed occurrence changes. Safe deletion will be available through bulk management.",
-        );
-      const linked = await service
-        .from("lessons")
-        .select("id")
-        .eq("offering_id", offering.id)
-        .limit(1);
-      if (linked.error) throw linked.error;
-      if (linked.data?.length)
-        throw new Error("REVIEW_REQUIRED: This class has lesson history.");
-      const { error } = await service
-        .from("service_offerings")
-        .delete()
-        .eq("id", offering.id)
-        .eq("version", offering.version);
+      const { data, error } = await serviceClient().rpc("command_delete_class_offering", {
+        actor: actorId,
+        target: body.id,
+        expected_version: body.expectedVersion,
+      });
       if (error) throw error;
-      return json({ resource: { id: offering.id, deleted: true } });
+      return json({ resource: data });
     }
 
     if (
@@ -564,34 +551,38 @@ export default async (request: Request, context: Context) => {
         throw new Error(
           "VALIDATION_FAILED: No Stripe Checkout session is linked to this booking.",
         );
-      const session = await stripe.checkout.sessions.retrieve(
-        visible.stripe_checkout_session_id,
-      );
-      const paymentIntent =
-        typeof session.payment_intent === "string"
-          ? session.payment_intent
-          : session.payment_intent?.id;
-      if (!paymentIntent)
-        throw new Error(
-          "VALIDATION_FAILED: No Stripe payment is available to refund.",
+      if (visible.payment_policy === "installments" && visible.pricing_snapshot?.installmentPlan) {
+        await refundInstallments(service, stripe, visible);
+      } else {
+        const session = await stripe.checkout.sessions.retrieve(
+          visible.stripe_checkout_session_id,
         );
-      const refund = await stripe.refunds.create(
-        {
-          payment_intent: paymentIntent,
-          amount: visible.paid_minor,
-          metadata: { booking_id: visible.id, correlation_id: id },
-        },
-        { idempotencyKey: `booking-refund:${visible.id}:${visible.version}` },
-      );
-      if (visible.student_id)
-        await service.from("payment_entries").insert({
-          student_id: visible.student_id,
-          kind: "refund",
-          amount_minor: visible.paid_minor,
-          currency: visible.currency,
-          external_reference: refund.id,
-          reason: `Booking refund ${visible.reference}`,
-        });
+        const paymentIntent =
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : session.payment_intent?.id;
+        if (!paymentIntent)
+          throw new Error(
+            "VALIDATION_FAILED: No Stripe payment is available to refund.",
+          );
+        const refund = await stripe.refunds.create(
+          {
+            payment_intent: paymentIntent,
+            amount: visible.paid_minor,
+            metadata: { booking_id: visible.id, correlation_id: id },
+          },
+          { idempotencyKey: `booking-refund:${visible.id}:${visible.version}` },
+        );
+        if (visible.student_id)
+          await service.from("payment_entries").insert({
+            student_id: visible.student_id,
+            kind: "refund",
+            amount_minor: visible.paid_minor,
+            currency: visible.currency,
+            external_reference: refund.id,
+            reason: `Booking refund ${visible.reference}`,
+          });
+      }
       const { data, error } = await service
         .from("bookings")
         .update({

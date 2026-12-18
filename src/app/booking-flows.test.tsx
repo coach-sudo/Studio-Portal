@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { demoSnapshot } from "../data/demo";
 import { App } from "./App";
 
 const renderApp = (path: string) =>
@@ -19,6 +20,93 @@ const renderApp = (path: string) =>
   );
 
 describe("interactive booking flows", () => {
+  it("requires explicit authorization after displaying the dates and amounts", async () => {
+    const user = userEvent.setup();
+    const data = structuredClone(demoSnapshot);
+    data.settings.bookingDefaults.installments = {
+      enabled: true,
+      count: 2,
+    };
+    const offering = data.serviceOfferings.find(
+      (o) => o.id === "offering-scene-night",
+    )!;
+    const lesson = data.lessons.find((l) => l.offeringId === offering.id)!;
+    offering.startsAt = lesson.startsAt = new Date(
+      Date.now() + 45 * 86400000,
+    ).toISOString();
+    offering.endsAt = lesson.endsAt = new Date(
+      Date.parse(lesson.startsAt) + 7200000,
+    ).toISOString();
+    data.bookingServices.find(
+      (s) => s.slug === "scene-night",
+    )!.paymentPolicies = ["pay_now", "installments"];
+    window.localStorage.setItem(
+      "stage-story-studio-core-v2",
+      JSON.stringify(data),
+    );
+    renderApp("/book/scene-night?offering=offering-scene-night");
+    await user.type(await screen.findByLabelText("Student name"), "Alex Smith");
+    await user.type(screen.getByLabelText("Student email"), "alex@example.com");
+    await user.click(screen.getByRole("button", { name: /review payment/i }));
+    await user.click(screen.getByRole("button", { name: /installments/i }));
+    const review = within(
+      screen.getByRole("region", { name: "Automatic payment schedule" }),
+    );
+    expect(review.getAllByText("$32.50")).toHaveLength(2);
+    await user.click(
+      screen.getByRole("checkbox", { name: /terms and conditions/i }),
+    );
+    const submit = screen.getByRole("button", { name: /^confirm booking$/i });
+    expect(submit).toBeDisabled();
+    await user.click(
+      review.getByRole("checkbox", { name: /I authorize saving/ }),
+    );
+    expect(submit).toBeEnabled();
+    const frequency = review.getByRole("combobox", {
+      name: "Payment frequency",
+    });
+    expect(frequency).toHaveValue("weekly");
+    const weekly = review.getAllByText("$32.50")[1].parentElement!.textContent;
+    await user.selectOptions(frequency, "biweekly");
+    expect(
+      review.getAllByText("$32.50")[1].parentElement!.textContent,
+    ).not.toEqual(weekly);
+    expect(submit).toBeDisabled();
+    await user.selectOptions(frequency, "monthly");
+    expect(frequency).toHaveValue("monthly");
+    expect(review.getByRole("checkbox")).not.toBeChecked();
+    await user.click(review.getByRole("checkbox"));
+    expect(submit).toBeEnabled();
+    await user.selectOptions(frequency, "weekly");
+    expect(submit).toBeDisabled();
+  });
+  it("saves only the installment count in Booking rules", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      renderApp("/coach/settings?panel=booking");
+      await user.click(
+        await screen.findByRole("switch", {
+          name: /Offer automatic installments/,
+        }),
+      );
+      await user.selectOptions(
+        screen.getByLabelText(/Number of payments/),
+        "3",
+      );
+      expect(
+        screen.getByText(/last charge must be at least 24 hours/),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Save booking setup" }),
+      );
+      await screen.findByText("Booking rules saved.");
+      expect(screen.getByLabelText(/Number of payments/)).toHaveValue("3");
+      expect(screen.queryByLabelText(/Payment frequency/)).toBeNull();
+    } finally {
+      confirm.mockRestore();
+    }
+  });
   it("sorts and filters lessons and resets the controls when switching catalogs", async () => {
     const user = userEvent.setup();
     renderApp("/book");
@@ -42,14 +130,57 @@ describe("interactive booking flows", () => {
       "false",
     );
   });
+  it("schedules and removes only the selected dates for an existing group class", async () => {
+    const user = userEvent.setup();
+    renderApp("/coach/bookings");
+    await user.click(await screen.findByText("Scheduling configuration"));
+    await user.click(screen.getByRole("button", { name: "Classes" }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      await user.click(screen.getByRole("button", { name: "Delete offering" }));
+      expect(confirm).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(/without registration history/),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Schedule group class" }),
+      );
+      const dialog = within(
+        screen.getByRole("dialog", { name: "Schedule group class" }),
+      );
+      expect(
+        dialog.queryByLabelText(/Offering title|Description|Capacity/),
+      ).toBeNull();
+      expect(dialog.getByText(/8 seats/)).toHaveTextContent(/65/);
+      await user.click(dialog.getByRole("button", { name: /Add day/ }));
+      await user.click(dialog.getByRole("button", { name: "Save" }));
+      const buttons = screen.getAllByRole("button", {
+        name: "Delete offering",
+      });
+      expect(buttons).toHaveLength(2);
+      await user.click(buttons[1]);
+      expect(confirm).toHaveBeenCalledWith(
+        expect.stringMatching(/Scene Night.*2 scheduled days/),
+      );
+      expect(
+        screen.getAllByRole("button", { name: "Delete offering" }),
+      ).toHaveLength(1);
+    } finally {
+      confirm.mockRestore();
+    }
+  });
   it("connects private lessons to scheduled classes and opens the exact registration", async () => {
     const user = userEvent.setup();
     renderApp("/book");
     const classes = await screen.findByRole("link", { name: "Group classes" });
     expect(classes).toHaveAttribute("href", "/classes");
-    expect(screen.queryByText("August Scene Night")).not.toBeInTheDocument();
+    expect(screen.queryByText("Scene Night")).not.toBeInTheDocument();
     await user.click(classes);
-    expect(await screen.findByText("August Scene Night")).toBeInTheDocument();
+    expect(await screen.findByText("Scene Night")).toBeInTheDocument();
+    expect(
+      screen.getByText(/A collaborative scene-work lab/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("August Scene Night")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Private lessons" }),
     ).toHaveAttribute("href", "/book");
@@ -178,6 +309,14 @@ describe("interactive booking flows", () => {
     expect(
       await screen.findByAltText("Group class header preview"),
     ).toHaveAttribute("src", expect.stringMatching(/^data:image\/png/));
+    const link = screen.getByLabelText(/Banner link/);
+    await user.type(link, "javascript:alert(1)");
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("banner link");
+    await user.clear(link);
+    await user.type(link, "https://example.com/workshop");
     await user.type(
       screen.getByLabelText(/Photo description/),
       "Acting workshop",
@@ -193,6 +332,23 @@ describe("interactive booking flows", () => {
     expect(await screen.findByLabelText(/Photo description/)).toHaveValue(
       "Acting workshop",
     );
+    const savedLink = screen.getByLabelText(/Banner link/);
+    expect(savedLink).toHaveValue("https://example.com/workshop");
+    const preview = within(
+      screen.getByRole("region", { name: "Booking page preview" }),
+    );
+    const group = screen.getByRole("group", { name: "Page preview" });
+    await user.click(
+      within(group).getByRole("button", { name: "Group classes" }),
+    );
+    const banner = preview.getByRole("link", {
+      name: /Acting workshop.*new tab/,
+    });
+    expect(banner).toHaveAttribute("href", "https://example.com/workshop");
+    expect(banner).toHaveAttribute("target", "_blank");
+    await user.clear(savedLink);
+    expect(preview.queryByRole("link")).toBeNull();
+    expect(preview.getByAltText("Acting workshop")).toBeInTheDocument();
     await user.click(
       screen.getByRole("button", { name: "Remove header photo" }),
     );

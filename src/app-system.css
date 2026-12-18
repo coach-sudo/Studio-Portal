@@ -136,7 +136,7 @@ input:hover, select:hover, textarea:hover, [contenteditable="true"]:hover { bord
   white-space: nowrap;
 }
 
-.offering-actions { display: flex; align-items: center; justify-content: flex-end; gap: 7px; }
+.offering-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 7px; }
 .offering-actions button { min-height: 38px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 9px; font-size: 10px; font-weight: 800; }
 .class-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .class-summary-grid > article { min-width: 0; min-height: 92px; padding: 15px; border: 1px solid var(--app-border); border-radius: var(--app-radius-card); background: var(--app-surface); box-shadow: var(--app-shadow-card); display: flex; align-items: center; gap: 12px; }

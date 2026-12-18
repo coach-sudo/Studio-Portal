@@ -44,12 +44,22 @@ async function catalog(status: string, publicPhoto: boolean) {
     },
     booking_services: [
       { ...common, id: "lesson", category: "private" },
-      { ...common, id: "class", category: "group_class" },
+      {
+        ...common,
+        id: "class",
+        category: "group_class",
+        name: "Intensive",
+        description: "Two days",
+        price_minor: 17500,
+        location_price_adjustments: { google_meet: 500, in_person: 2500 },
+      },
       { ...common, id: "undated", category: "group_class" },
     ],
     service_offerings: [
       {
         id: "date",
+        title: "Old title",
+        description: "Private notes",
         service_id: "class",
         lesson_ids: ["slot"],
         starts_at,
@@ -65,7 +75,7 @@ async function catalog(status: string, publicPhoto: boolean) {
         offering_id: "date",
         status,
         starts_at,
-        ends_at: new Date(Date.parse(starts_at)+3600000).toISOString(),
+        ends_at: new Date(Date.parse(starts_at) + 3600000).toISOString(),
         location_type: "virtual",
       },
     ],
@@ -128,8 +138,15 @@ it("publishes only scheduled classes and uses a separately authorized public pho
     "class",
   ]);
   expect(payload.offerings).toMatchObject([
-    { id: "date", scheduled_format: "google_meet" },
+    {
+      id: "date",
+      scheduled_format: "google_meet",
+      title: "Intensive",
+      description: "Two days",
+    },
   ]);
+  expect(payload.services[1].price_minor).toBe(17500);
+  expect(payload.services[1].location_price_adjustments).toEqual({});
   expect(payload.studio.bookingPage).toEqual({
     coachBio: "About me",
     headshotUrl: "temporary-photo",

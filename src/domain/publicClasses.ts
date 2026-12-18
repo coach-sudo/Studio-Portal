@@ -105,13 +105,19 @@ export function classDates(
         : offering.days;
       return [
         {
-          offering: { ...offering, days },
+          offering: {
+            ...offering,
+            title: service.name,
+            description: service.description,
+            days,
+          },
           service: {
             ...service,
             durationMinutes: days?.length
               ? (Date.parse(days[0].endsAt) - Date.parse(days[0].startsAt)) /
                 60000
               : service.durationMinutes,
+            locationPriceAdjustments: {},
             locationOptions: [format],
             defaultLocation: format,
           },

@@ -49,6 +49,77 @@ insert into booking_services select '${service}',id,'group_class','in_person',24
         )
       ).rows,
     ).toHaveLength(2);
+    // Rehearse the additive migration over an existing two-day schedule.
+    await db.exec(`
+      alter table service_offerings add version int default 1, add enrolled int default 0;
+      alter table lessons add version int default 1, add updated_at timestamptz;
+      alter table calendar_projections add unique(lesson_id), add claim_until timestamptz,
+        add last_error text, add next_attempt_at timestamptz, add attempts int;
+      alter table booking_holds add offering_id uuid;
+      create table bookings(offering_id uuid);
+      create table lesson_participants(lesson_id uuid);
+      create table conversations(offering_id uuid);
+      create table offering_messages(offering_id uuid);
+      create schema lesson_ops;
+      create table lesson_ops.lesson_record_state(lesson_id uuid primary key,studio_id uuid,archived_at timestamptz,archived_by uuid);
+      create table audit_events(studio_id uuid,actor_id uuid,action text,entity_type text,entity_id uuid,reason text,correlation_id text,source text,before_state jsonb);
+    `);
+    await db.exec(
+      readFileSync(
+        "supabase/migrations/20261218000100_delete_class_offering.sql",
+        "utf8",
+      ),
+    );
+    const target = (
+      await db.query<{ id: string }>("select id from service_offerings")
+    ).rows[0].id;
+    const remove = (actor = coach, version = 1) =>
+      db.query("select command_delete_class_offering($1,$2,$3)", [
+        actor,
+        target,
+        version,
+      ]);
+    await expect(remove(service)).rejects.toThrow(/FORBIDDEN/);
+    await expect(remove(coach, 2)).rejects.toThrow(/VERSION_CONFLICT/);
+    await db.exec("insert into bookings select id from service_offerings");
+    await expect(remove()).rejects.toThrow(/registration/);
+    await db.exec(
+      "delete from bookings; insert into booking_holds(offering_id,status,expires_at) select id,'active',now()+interval '1 hour' from service_offerings",
+    );
+    await expect(remove()).rejects.toThrow(/checkout/);
+    await db.exec(
+      "delete from booking_holds; update calendar_projections set claim_until=now()+interval '1 minute'",
+    );
+    await expect(remove()).rejects.toThrow(/sync/);
+    expect(
+      (await db.query("select * from lessons where status='scheduled'")).rows,
+    ).toHaveLength(2);
+    await db.exec(
+      "update calendar_projections set claim_until=null,status='synced'",
+    );
+    await db.query(
+      "select command_create_class_days($1,$2,'Another weekend',$3::jsonb,8)",
+      [
+        coach,
+        service,
+        JSON.stringify([
+          { startsAt: "2031-04-10T12:00Z", endsAt: "2031-04-10T14:00Z" },
+        ]),
+      ],
+    );
+    await remove();
+    expect(
+      (await db.query("select title from service_offerings")).rows,
+    ).toEqual([{ title: "Another weekend" }]);
+    expect(
+      (
+        await db.query(
+          "select * from lessons l join calendar_projections c on c.lesson_id=l.id join lesson_ops.lesson_record_state s on s.lesson_id=l.id where l.status='cancelled' and c.status='queued'",
+        )
+      ).rows,
+    ).toHaveLength(2);
+    expect((await db.query("select * from audit_events")).rows).toHaveLength(1);
+    await create();
   } finally {
     await db.close();
   }

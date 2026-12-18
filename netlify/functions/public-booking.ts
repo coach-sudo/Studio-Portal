@@ -7,6 +7,8 @@ import { z } from "zod";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { apiError, correlationId, json } from "./_shared/http";
 import { googleAccessToken, googleFreeBusy } from "./_shared/google";
+import { availableInstallments } from "../../src/domain/installments";
+import { installmentMode } from "./_shared/booking-installments";
 import { publicBookingSchema, publicManageBookingSchema } from "./_shared/schemas";
 import { serviceClient, userClient } from "./_shared/supabase";
 import {
@@ -140,24 +142,25 @@ async function quoteBookingLesson(request: Request) {
     studioId,
     input.student,
   );
-  const [service, studio, rate] = await Promise.all([
+  const [service, studio] = await Promise.all([
     db
       .from("booking_services")
       .select(
-        "price_minor,currency,deposit_minor,deposit_type,deposit_percentage,location_options,location_price_adjustments",
+        "category,price_minor,currency,deposit_minor,deposit_type,deposit_percentage,location_options,location_price_adjustments",
       )
       .eq("id", input.service)
       .eq("studio_id", studioId)
       .eq("published", true)
       .single(),
     db.from("studios").select("settings").eq("id", studioId).single(),
-    personalizedRate(db, studioId, student.id, input.service, input.startsAt),
   ]);
   if (service.error || studio.error || !service.data || !studio.data)
     throw new Error("SERVICE_NOT_FOUND");
   if (!service.data.location_options.includes(input.location))
     throw new Error("VALIDATION_FAILED");
-  const adjustment = Number(
+  const group = service.data.category === "group_class";
+  const rate = group ? null : await personalizedRate(db, studioId, student.id, input.service, input.startsAt);
+  const adjustment = group ? 0 : Number(
     rate?.location_price_adjustments?.[input.location] ??
       service.data.location_price_adjustments?.[input.location] ??
       (input.location === "in_person"
@@ -181,7 +184,7 @@ async function quoteBookingLesson(request: Request) {
     adjustmentMinor: adjustment,
     amountMinor: amount,
     depositMinor: Math.min(amount, deposit),
-    standardMinor:
+    standardMinor: group ? amount :
       Number(service.data.price_minor) +
       Number(
         service.data.location_price_adjustments?.[input.location] ??
@@ -239,7 +242,7 @@ async function scheduledClasses(db: ReturnType<typeof serviceClient>, studioId: 
   });
 }
 
-async function publicServices(request: Request) {
+async function publicServices(request: Request, context: Context) {
   const db = serviceClient();
   const studioId = await publicStudioId(db),
     [
@@ -260,7 +263,7 @@ async function publicServices(request: Request) {
       db
         .from("service_offerings")
         .select(
-          "id,service_id,title,description,starts_at,ends_at,enrollment_closes_at,capacity,enrolled,lesson_ids,version,updated_at",
+          "id,service_id,starts_at,ends_at,enrollment_closes_at,capacity,enrolled,lesson_ids,version,updated_at",
         )
         .eq("studio_id", studioId)
         .eq("published", true)
@@ -301,7 +304,7 @@ async function publicServices(request: Request) {
   if (personalizedStudentId) {
     const at = new Date().toISOString();
     await Promise.all(
-      (services ?? []).map(async ({ id }) => {
+      (services ?? []).filter(item => item.category !== "group_class").map(async ({ id }) => {
         const rate = await personalizedRate(
           db,
           studioId,
@@ -322,11 +325,13 @@ async function publicServices(request: Request) {
           location_options:item.location_options.filter((v:string)=>v!=="in_person"||arrival),
           default_location:!arrival&&item.default_location==="in_person"?"google_meet":item.default_location,
           payment_policies: item.payment_policies.filter(
-            (policy: string) => policy !== "installments",
+            (policy: string) => policy !== "installments" ||
+              (studio.settings?.bookingDefaults?.installments?.enabled === true &&
+                item.payment_policies.includes("pay_now") && !!installmentMode(context)),
           ),
           price_minor: Number(rate?.price_minor ?? item.price_minor),
           deposit_minor: Number(rate?.deposit_minor ?? item.deposit_minor),
-          location_price_adjustments: {
+          location_price_adjustments: item.category === "group_class" ? {} : {
             google_meet: 0,
             in_person: Number(
               studio.settings?.bookingDefaults?.inPersonUpchargeMinor || 0,
@@ -350,10 +355,14 @@ async function publicServices(request: Request) {
     if (signed?.signedUrl) branding.logoUrl = signed.signedUrl;
   }
   const scheduled = await scheduledClasses(db, studioId, offerings || []);
-  const dates = scheduled.filter(date => normalizedServices.some(service =>
-    service.category === "group_class" && service.id === date.service_id &&
-    service.location_options.includes(date.scheduled_format) &&
-    Date.parse(date.starts_at) <= Date.now() + service.booking_horizon_days * 86400000));
+  const dates = scheduled.flatMap(date => {
+    const service = normalizedServices.find(item => item.id === date.service_id);
+    if (!service || service.category !== "group_class" ||
+        !service.location_options.includes(date.scheduled_format) ||
+        Date.parse(date.starts_at) > Date.now() + service.booking_horizon_days * 86400000)
+      return [];
+    return [{ ...date, title: service.name, description: service.description }];
+  });
   const bookingPage = { ...studio.settings?.bookingPage };
   async function publicPhoto(path: unknown) {
     if (typeof path !== "string" || !path.startsWith(studioId + "/")) return;
@@ -754,7 +763,7 @@ async function createBooking(request: Request, context: Context) {
               matches[0].id,
             ).catch(() => null);
         }
-        if (authenticatedStudent?.special_pricing_enabled)
+        if (service.category !== "group_class" && authenticatedStudent?.special_pricing_enabled)
           pricingRule = await personalizedRate(
             db,
             studioId,
@@ -885,6 +894,7 @@ async function createBooking(request: Request, context: Context) {
       ? proposedCount
       : occurrenceStarts.length;
     if (
+      service.category !== "group_class" &&
       authenticatedStudent?.special_pricing_enabled &&
       occurrenceStarts.length > 1 &&
       input.paymentPolicy !== "credits"
@@ -923,7 +933,7 @@ async function createBooking(request: Request, context: Context) {
         );
       pricingRule = quoted[0].rate;
     }
-    const locationUpcharge = Number(
+    const locationUpcharge = service.category === "group_class" ? 0 : Number(
       pricingRule?.location_price_adjustments?.[input.location] ??
         service.location_price_adjustments?.[input.location] ??
         (input.location === "in_person"
@@ -934,6 +944,17 @@ async function createBooking(request: Request, context: Context) {
     const unitPrice =
       Number(pricingRule?.price_minor ?? service.price_minor) +
       locationUpcharge;
+    const plan = input.paymentPolicy === "installments"
+      ? availableInstallments(preferences.installments, unitPrice, input.startsAt, bookingTimezone)
+          .find(option => option.cadence === input.installmentAgreement?.cadence)
+      : null;
+    if (input.paymentPolicy === "installments" && (
+      !plan || !installmentMode(context) || !service.payment_policies.includes("pay_now") ||
+      !["private", "group_class"].includes(service.category) ||
+      input.quotedUnitMinor !== unitPrice || input.installmentAgreement?.currency !== service.currency ||
+      input.installmentAgreement?.cadence !== plan.cadence ||
+      JSON.stringify(input.installmentAgreement.payments) !== JSON.stringify(plan.payments)
+    )) throw new Error("VALIDATION_FAILED: This payment plan is no longer available. Refresh to check dates and prices, or pay in full.");
     if (
       (input.reviewUnitMinor !== undefined &&
         input.reviewUnitMinor !== unitPrice) ||
@@ -1269,7 +1290,7 @@ async function createBooking(request: Request, context: Context) {
         : unitPrice;
     let discountMinor = 0;
     let appliedDiscountCode = input.discountCode;
-    if (!appliedDiscountCode && authenticatedStudent && input.paymentPolicy !== "credits" && subtotalMinor > 0) {
+    if (!plan && !appliedDiscountCode && authenticatedStudent && input.paymentPolicy !== "credits" && subtotalMinor > 0) {
       const { data: availableReward, error: rewardError } = await db.from("discount_codes")
         .select("code").eq("studio_id", studioId)
         .eq("restricted_student_id", authenticatedStudent.id)
@@ -1300,7 +1321,7 @@ async function createBooking(request: Request, context: Context) {
     }
     const totalMinor = input.giftPackageId ? 0 : Math.max(0, subtotalMinor - discountMinor),
       billingCount =
-        input.paymentPolicy === "installments" ? occurrenceCount : 1,
+        plan?.payments.length ?? 1,
       installmentUnit =
         input.paymentPolicy === "installments"
           ? Math.floor(totalMinor / billingCount)
@@ -1387,6 +1408,7 @@ async function createBooking(request: Request, context: Context) {
           ...(sessionHash ? { giftBookingGrant: hash(sessionHash) } : {}),
         },
         pricing_snapshot: {
+          ...(plan ? { installmentPlan: { ...plan, authorizedAt: acceptedAt } } : {}),
           basePriceMinor: Number(pricingRule?.price_minor ?? service.price_minor),
           locationUpchargeMinor: locationUpcharge,
           unitPriceMinor: unitPrice,
@@ -1398,8 +1420,8 @@ async function createBooking(request: Request, context: Context) {
           balanceDueTiming: service.balance_due_timing,
           studentPricingRuleId: pricingRule?.id || null,
         },
-        balance_due_at: balanceDueAt,
-        auto_charge_balance: Boolean(service.auto_charge_balance),
+        balance_due_at: plan ? plan.payments.at(-1)!.dueAt : balanceDueAt,
+        auto_charge_balance: !plan && Boolean(service.auto_charge_balance),
         manage_token_hash: hash(manageToken),
         hold_ids: createdHoldIds,
         installment_count:
@@ -1524,12 +1546,15 @@ async function createBooking(request: Request, context: Context) {
     if (!stripeKey) throw new Error("Stripe is not configured.");
     const stripe = new Stripe(stripeKey, { apiVersion: "2026-07-29.dahlia" }),
       origin = portalOrigin(context),
-      recurring = ["subscription", "installments"].includes(
-        input.paymentPolicy,
-      );
+      recurring = input.paymentPolicy === "subscription";
     const session = await stripe.checkout.sessions.create(
       {
         mode: recurring ? "subscription" : "payment",
+        ...(plan ? {
+          customer_creation: "always" as const,
+          payment_method_types: ["card" as const],
+          payment_intent_data: {setup_future_usage:"off_session" as const,metadata:{installment_booking:booking.id}},
+        } : {}),
         integration_identifier: integrationIdentifier(),
         customer_email: input.guardianEmail || input.guestEmail,
         line_items: [
@@ -1538,7 +1563,7 @@ async function createBooking(request: Request, context: Context) {
               currency: service.currency.toLowerCase(),
               unit_amount: initialCharge,
               product_data: {
-                name: service.name,
+                name: plan ? service.name + " · Payment 1 of " + billingCount : service.name,
                 description: classDayCount
                   ? `Group class · ${classDayCount} ${classDayCount === 1 ? "day" : "days"}`
                   : `${service.duration_minutes} minute ${service.category.replaceAll("_", " ")}`,
@@ -1565,7 +1590,7 @@ async function createBooking(request: Request, context: Context) {
           manage_token: manageToken,
           idempotency_key: idempotency,
           ...(input.paymentPolicy === "installments"
-            ? { installment_count: String(input.occurrenceCount || 6) }
+            ? { installment_count: String(billingCount), installment_plan: "finite" }
             : {}),
         },
         subscription_data: recurring
@@ -1576,7 +1601,6 @@ async function createBooking(request: Request, context: Context) {
                 series_id: seriesId || "",
                 manage_token: manageToken,
                 payment_policy: input.paymentPolicy,
-                installment_count: String(input.occurrenceCount || 0),
               },
             }
           : undefined,
@@ -1679,7 +1703,7 @@ async function manage(url: URL, request: Request) {
   const { data: booking, error } = await db
     .from("bookings")
     .select(
-      "id,reference,studio_id,service_id,offering_id,student_id,starts_at,ends_at,timezone,location,status,payment_policy,payment_status,total_minor,paid_minor,currency,policy_snapshot,reschedule_count,guest_name,version,stripe_checkout_session_id",
+      "id,reference,studio_id,service_id,offering_id,student_id,starts_at,ends_at,timezone,location,status,payment_policy,payment_status,total_minor,paid_minor,currency,installments_paid,installment_plan:pricing_snapshot->installmentPlan,policy_snapshot,reschedule_count,guest_name,version,stripe_checkout_session_id",
     )
     .eq("manage_token_hash", hash(token))
     .single();
@@ -1821,7 +1845,7 @@ export default async (request: Request, context: Context) => {
       url = new URL(request.url);
     await rateLimit(request, action);
     if (action === "services" && request.method === "GET")
-      return json(await publicServices(request), 200, {
+      return json(await publicServices(request, context), 200, {
         "Cache-Control": "no-store",
         Vary: "Authorization",
         "Netlify-CDN-Cache-Control": "private, no-store",

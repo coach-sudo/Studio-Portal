@@ -1,3 +1,8 @@
+import {
+  defaultInstallments,
+  type InstallmentSettings,
+} from "../../domain/installments";
+import { safeResourceUrl } from "../../domain/resourceViewer";
 import { BookingAppearance } from "./BookingAppearance";
 import { useImageColors } from "../booking/useImageColors";
 import { useBookingPhoto } from "./useBookingPhoto";
@@ -51,6 +56,7 @@ export function BookingSetup({
       classHeaderFit: "contain",
       classHeaderOverlay: false,
       classHeaderAlt: "",
+      classHeaderLink: "",
     });
   const updateDefaults = (
     updates: Partial<StudioSettings["bookingDefaults"]>,
@@ -59,15 +65,25 @@ export function BookingSetup({
       ...form,
       bookingDefaults: { ...form.bookingDefaults, ...updates },
     });
+  const plan = form.bookingDefaults.installments ?? defaultInstallments;
+  const changePlan = (changes: Partial<InstallmentSettings>) =>
+    updateDefaults({ installments: { ...plan, ...changes } });
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving || header.reading) return;
+    const link = form.bookingPage.classHeaderLink?.trim();
+    if (publicPage && link && !safeResourceUrl(link)) {
+      setError(
+        "Enter a valid http:// or https:// banner link without login details.",
+      );
+      return;
+    }
     if (
       !publicPage &&
       JSON.stringify(form.bookingDefaults) !==
         JSON.stringify(value.bookingDefaults) &&
       !window.confirm(
-        "Update booking defaults for new services? Review booking, cancellation and payment rules before saving.",
+        "Save these booking rules? Installment changes apply to new registrations. Existing payment plans keep their original dates.",
       )
     )
       return;
@@ -88,6 +104,7 @@ export function BookingSetup({
               form.bookingPage.colorSource === "banner" && header.preview
                 ? palette.colors
                 : undefined,
+            classHeaderLink: link || undefined,
             classHeaderStoragePath: photo?.path,
             classHeaderUrl: isDemo ? photo?.url : undefined,
           },
@@ -259,6 +276,23 @@ export function BookingSetup({
                         }
                       />
                       Place the title and introduction over the banner
+                    </label>
+                    <label htmlFor="class-header-link">
+                      Banner link (optional)
+                      <input
+                        id="class-header-link"
+                        type="url"
+                        placeholder="https://example.com"
+                        aria-describedby="class-header-link-help"
+                        value={form.bookingPage.classHeaderLink ?? ""}
+                        onChange={(event) =>
+                          updatePage({ classHeaderLink: event.target.value })
+                        }
+                      />
+                      <small id="class-header-link-help">
+                        Opens in a new tab. Leave blank to keep the photo
+                        unlinked.
+                      </small>
                     </label>
                     <label htmlFor="class-header-alt">
                       Photo description for screen readers (optional)
@@ -519,6 +553,47 @@ export function BookingSetup({
                 />
               </div>
 
+              <h3 className="full">Installment payments</h3>
+              <div className="settings-list full">
+                <Toggle
+                  label="Offer automatic installments"
+                  detail="Enable Installments and Pay now under Services for each eligible lesson or group class. Turning this off only affects new registrations."
+                  checked={plan.enabled}
+                  onChange={(enabled) => changePlan({ enabled })}
+                />
+              </div>
+              {plan.enabled && (
+                <>
+                  <label htmlFor="plan-count">
+                    Number of payments
+                    <select
+                      id="plan-count"
+                      value={plan.count}
+                      onChange={(e) =>
+                        changePlan({ count: Number(e.target.value) as 2 | 3 })
+                      }
+                    >
+                      <option value={2}>2 payments</option>
+                      <option value={3}>3 payments</option>
+                    </select>
+                  </label>
+                  <p className="full">
+                    Students choose weekly, biweekly or monthly payments at
+                    checkout. They pay {plan.count === 2 ? "half" : "one third"}{" "}
+                    at registration and authorize the remaining{" "}
+                    {plan.count === 2 ? "charge" : "two charges"}. Charges are
+                    scheduled around 9 a.m. ({value.timezone}). Any extra cents
+                    go into the final payment.
+                  </p>
+                  <p className="full">
+                    The last charge must be at least 24 hours before the lesson
+                    or first class day. If there isn’t enough time, students can
+                    still pay in full. Installments apply to single lessons and
+                    whole group classes. Discounts and recurring lesson series
+                    use other payment options.
+                  </p>
+                </>
+              )}
               <h3 className="full">Default timing and price rules</h3>
               <label>
                 How soon someone can book (hours)

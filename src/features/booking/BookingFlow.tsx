@@ -1,3 +1,4 @@
+import { availableInstallments, intervalNames } from "../../domain/installments";
 import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
 import "../../components/arrival.css";
@@ -141,31 +142,12 @@ export function BookingFlow({
     service.category === "private" && !studio.bookingDefaults.allowRecurring
       ? service.recurrenceOptions.filter((item) => item === "none")
       : service.recurrenceOptions;
-  const validPayments = useMemo(
-    () =>
-      service.paymentPolicies.filter(
-        (item) =>
-          (!continuation || item === "pay_later") &&
-          (studio.bookingDefaults.allowPayLater || item !== "pay_later") &&
-          (!skippedStarts.length ||
-            !["subscription", "deposit"].includes(item)) &&
-          (recurrence !== "none" ||
-            !["installments", "subscription"].includes(item)),
-      ),
-    [
-      continuation,
-      recurrence,
-      service.paymentPolicies,
-      studio.bookingDefaults.allowPayLater,
-      skippedStarts.length,
-    ],
-  );
-  const [payment, setPayment] = useState<PaymentPolicy>(validPayments[0]);
   const [slot, setSlot] = useState<string | undefined>(
     continuation?.startsAt ?? initialOffering?.startsAt,
   );
   const identity = usePrivateIdentity();
   const personalized = !!(
+    service.category !== "group_class" &&
     live &&
     identity &&
     booker &&
@@ -223,6 +205,36 @@ export function BookingFlow({
   const surcharge=reviewedPrice?.adjustmentMinor??locationUpcharge;
   const displayedPrice =
     reviewedPrice?.amountMinor ?? service.priceMinor + locationUpcharge;
+  const [frequency, setFrequency] = useState("weekly");
+  const plans = !gift && !personalGift && !continuation && recurrence === "none" &&
+    service.paymentPolicies.includes("installments")
+    ? availableInstallments(studio.bookingDefaults.installments, displayedPrice, slot, recurrenceTimezone)
+    : [];
+  const plan = plans.find(option => option.cadence === frequency) ?? plans[0];
+  const agreement = JSON.stringify({slot,plan,currency:service.currency});
+  const [authorized,setAuthorized]=useState("");
+  const canSplit = !!plan && service.paymentPolicies.includes("pay_now");
+  const validPayments = useMemo(
+    () =>
+      service.paymentPolicies.filter(
+        (item) =>
+          (!continuation || item === "pay_later") &&
+          (studio.bookingDefaults.allowPayLater || item !== "pay_later") &&
+          (!skippedStarts.length ||
+            !["subscription", "deposit"].includes(item)) &&
+          (recurrence !== "none" || item !== "subscription") &&
+          (item !== "installments" || canSplit),
+      ),
+    [
+      canSplit,
+      continuation,
+      recurrence,
+      service.paymentPolicies,
+      studio.bookingDefaults.allowPayLater,
+      skippedStarts.length,
+    ],
+  );
+  const [payment, setPayment] = useState<PaymentPolicy>(validPayments[0]);
   const [name, setName] = useState(booker?.name || "");
   const [email, setEmail] = useState(booker?.email || "");
   const [phone, setPhone] = useState("");
@@ -389,6 +401,7 @@ export function BookingFlow({
   const steps: Step[] = initialOffering ? ["details", "payment"] : ["format", "time", "details", "payment"];
 
   async function confirm(reviewOnly = false) {
+    if (payment==="installments" && (!plan || authorized!==agreement)) return;
     if (submitting.current || !chosen || (proposedStarts.length > 0 && !selectedDates.length)) return;
     if (
       live &&
@@ -414,6 +427,7 @@ export function BookingFlow({
             proposedOccurrenceCount: proposedCount,
             skippedOccurrenceStarts: skippedStarts,
             paymentPolicy: payment,
+            installmentPlan: payment==="installments" ? plan ?? undefined : undefined,
             guestName: name,
             guestEmail: email,
             guestPhone: phone || undefined,
@@ -447,7 +461,10 @@ export function BookingFlow({
       const body = JSON.stringify({
         serviceId: service.id,
         studentId: gift || personalGift ? undefined : booker?.studentId,
-        quotedUnitMinor: location==="in_person"?displayedPrice:reviewedPrice?.amountMinor,
+        installmentAgreement: payment==="installments" ? { ...plan, currency:service.currency, authorized:true } : undefined,
+        quotedUnitMinor: payment==="installments" || service.category === "group_class" || location === "in_person"
+          ? displayedPrice
+          : reviewedPrice?.amountMinor,
         arrivalRevision: location==="in_person"?studio.arrival?.revision:undefined,
         giftPackageId: gift?.packageId,
         offeringId: chosenOffering?.id,
@@ -476,7 +493,7 @@ export function BookingFlow({
         reviewUnitMinor: !reviewOnly ? scheduleReview?.unitMinor : undefined,
         termsAccepted: true,
         termsVersion: "2026-08-20",
-        discountCode: gift ? undefined : discountCode.trim() || undefined,
+        discountCode: gift || payment==="installments" ? undefined : discountCode.trim() || undefined,
         referralCode: gift ? undefined : referralCode || undefined,
       });
       if (!reviewOnly && bookingRequest.current?.body !== body)
@@ -574,7 +591,7 @@ export function BookingFlow({
     <section className="booking-flow">
       <aside className="booking-summary">
         {initialOffering && <ClassHeaderPhoto page={studio.bookingPage} />}
-        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class · " + service.name : "Your selection"}</span>
+        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class" : "Your selection"}</span>
         <h1>{featured?.title || service.name}</h1>
         {personalGift ? (
           <p>Choose a time that works for you. No account or credit card required.</p>
@@ -1122,7 +1139,7 @@ export function BookingFlow({
                   <button
                     key={item}
                     className={payment === item ? "selected" : ""}
-                    onClick={() => setPayment(item)}
+                    onClick={() => { setAuthorized(""); setPayment(item); }}
                   >
                     <CreditCard />
                     <div>
@@ -1144,6 +1161,37 @@ export function BookingFlow({
                   </button>
                 ))}
               </div>
+            )}
+            {payment==="installments" && plan && (
+              <section className="policy-box installment-review" aria-label="Automatic payment schedule">
+                <label className="installment-frequency" htmlFor="installment-frequency">
+                  Payment frequency
+                  <select
+                    id="installment-frequency"
+                    value={plan.cadence}
+                    onChange={event => {
+                      setAuthorized("");
+                      setFrequency(event.target.value);
+                    }}
+                  >
+                    {plans.map(({cadence}) => (
+                      <option key={cadence} value={cadence}>{intervalNames[cadence]}</option>
+                    ))}
+                  </select>
+                </label>
+                {plans.length < 3 && (
+                  <small>Only schedules that finish at least 24 hours before the first session are available.</small>
+                )}
+                <strong aria-live="polite">{plan.payments.length} payments · {intervalNames[plan.cadence]}</strong>
+                {plan.payments.map(({amountMinor,dueAt})=>(
+                  <p key={dueAt??"now"}><span>{dueAt?new Date(dueAt).toLocaleString(undefined,{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"Due today"}</span><strong>{formatMoney(amountMinor,service.currency)}</strong></p>
+                ))}
+                <p>Total {formatMoney(displayedPrice,service.currency)}. Discounts do not apply to installments.</p>
+                <label className="check-row" htmlFor="installment-autopay">
+                  <input id="installment-autopay" type="checkbox" checked={authorized===agreement} onChange={e=>setAuthorized(e.target.checked?agreement:"")}/>
+                  I authorize saving my card and charging the amounts shown on these dates. Payments stop after the last charge. Contact the studio to cancel under the booking policy.
+                </label>
+              </section>
             )}
             {skippedStarts.length > 0 && !scheduleReview && (
               <div className="policy-box">
@@ -1202,7 +1250,7 @@ export function BookingFlow({
                 </button>
               </p>
             )}
-            {!gift && (
+            {!gift && payment !== "installments" && (
               <label className="booking-discount">
                 Coupon or discount code
                 <input
@@ -1307,6 +1355,8 @@ export function BookingFlow({
                   disabled={
                     status === "saving" ||
                     !termsAccepted ||
+                    !validPayments.length ||
+                    (payment === "installments" && (!plan || authorized !== agreement)) ||
                     (personalized && !reviewedPrice) ||
                     (giftPhoneRequired && phone.trim().length < 7) ||
                     Boolean(scheduleReview?.conflicts.length)
@@ -1499,7 +1549,7 @@ function paymentDescription(
     return `${formatMoney(depositMinor, service.currency)} today, balance due later`;
   if (value === "credits") return "Use an existing package after sign in";
   if (value === "installments")
-    return "Split a fixed series into scheduled payments";
+    return "Pay the first installment today and the rest automatically";
   return "Automatic billing for an ongoing series";
 }
 function Confirmation({

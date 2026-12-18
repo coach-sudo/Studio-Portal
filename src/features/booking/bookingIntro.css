@@ -50,6 +50,23 @@
   box-shadow: none;
   align-self: center;
 }
+.class-header-link {
+  display: block;
+  min-width: 0;
+  border-radius: 12px;
+}
+.catalog-intro.overlay-title .class-header-link {
+  grid-area: 1/1;
+  min-height: 0;
+}
+.catalog-intro.overlay-title:has(.class-header-link)::before,
+.catalog-intro.overlay-title:has(.class-header-link) .intro-copy {
+  pointer-events: none;
+}
+.catalog-intro.overlay-title:has(.class-header-link:focus-visible) {
+  outline: 3px solid var(--book-primary);
+  outline-offset: 3px;
+}
 .catalog-intro.overlay-title:has(img) {
   isolation: isolate;
   position: relative;

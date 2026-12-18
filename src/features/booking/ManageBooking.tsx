@@ -1,3 +1,4 @@
+import { formatMoney } from "../../domain/finance";
 import { ClassSchedule } from "../../components/ClassSchedule";
 import { LessonArrival } from "../../components/ArrivalDetails";
 import { lessonPaymentLabel } from "../../domain/lessonExperience";
@@ -79,6 +80,8 @@ export function ManageBooking({
             status: row.status,
             paymentPolicy: row.payment_policy,
             paymentStatus: row.payment_status,
+            installmentPlan: row.installment_plan,
+            installmentsPaid: row.installments_paid,
             totalMinor: Number(row.total_minor),
             paidMinor: Number(row.paid_minor),
             currency: row.currency,
@@ -165,6 +168,12 @@ export function ManageBooking({
 
   async function command(action: "cancel" | "reschedule") {
     if (!booking) return;
+    const finalDue = booking.installmentPlan?.payments.at(-1)?.dueAt;
+    if (action==="reschedule" && selectedSlot && finalDue && booking.paymentStatus!=="paid" &&
+        Date.parse(selectedSlot) < Date.parse(finalDue)+86400000) {
+      setMessage("Choose a time at least 24 hours after your last scheduled payment.");
+      return;
+    }
     setMessage("");
     try {
       let updated: Booking;
@@ -329,6 +338,22 @@ export function ManageBooking({
               <dt>Payment</dt>
               <dd>{lessonPaymentLabel(undefined, booking.paymentStatus)}</dd>
             </div>
+            {booking.installmentPlan && booking.status==="confirmed" && (
+              <div>
+                <dt>Automatic payments</dt>
+                <dd>
+                  {booking.installmentPlan.payments.map(({amountMinor,dueAt},index)=>(
+                    <p key={index}>
+                      {index<(booking.installmentsPaid??0)?"Paid · ":""}
+                      {formatMoney(amountMinor,booking.currency)} · {dueAt?new Date(dueAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}):"At registration"}
+                    </p>
+                  ))}
+                </dd>
+              </div>
+            )}
+            {booking.installmentPlan && booking.status==="needs_attention" && (
+              <div><dt>Autopay paused</dt><dd>Contact the studio to review the outstanding payment.</dd></div>
+            )}
             <div>
               <dt>Policy</dt>
               <dd>

@@ -41,7 +41,7 @@ describe("public booking terms", () => {
     timezone: "America/New_York",
   } as const;
 
-  it("blocks new installments while preserving the other public payment policies", () => {
+  it("requires explicit agreement for installments and preserves the other payment policies", () => {
     const recurring = {
       ...booking,
       recurrence: "weekly",
@@ -63,6 +63,34 @@ describe("public booking terms", () => {
           ),
         }),
       );
+    const request = {
+      ...recurring,
+      recurrence: "none",
+      paymentPolicy: "installments",
+      installmentAgreement: {
+        authorized: true,
+        currency: "USD",
+        cadence: "weekly",
+        payments: [
+          { amountMinor: 500, dueAt: null },
+          { amountMinor: 501, dueAt: "2031-03-04T09:00:00.000Z" },
+        ],
+      },
+    };
+    expect(publicBookingSchema.safeParse(request).success).toBe(true);
+    expect(
+      publicBookingSchema.safeParse({ ...request, recurrence: "weekly" })
+        .success,
+    ).toBe(false);
+    expect(
+      publicBookingSchema.safeParse({
+        ...request,
+        installmentAgreement: {
+          ...request.installmentAgreement,
+          authorized: false,
+        },
+      }).success,
+    ).toBe(false);
     for (const paymentPolicy of [
       "pay_now",
       "pay_later",
