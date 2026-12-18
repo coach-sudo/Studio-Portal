@@ -1,3 +1,4 @@
+import { activateInstallments } from "./_shared/booking-installments";
 import { portalOrigin } from "./_shared/portal-url";
 import type { Config, Context } from "@netlify/functions";
 import Stripe from "stripe";
@@ -223,6 +224,10 @@ export default async (request: Request, context: Context) => {
       const payment = event.data.object.payment_intent;
       const intent = typeof payment === "string" ? payment : payment?.id;
       if (intent && (event.type==="charge.dispute.created"||event.type==="charge.refunded"||(event.type==="refund.updated"&&event.data.object.status==="succeeded"))) {
+        const paused = await db.rpc("booking_installment", {
+          p_action:"pause", p_value:{intent}
+        });
+        if(paused.error) throw paused.error;
         // Suspend future access for the verified checkout without rewriting payment history.
         const sessions=await stripe.checkout.sessions.list({payment_intent:intent,limit:1});
         for(const session of sessions.data){
@@ -419,7 +424,10 @@ export default async (request: Request, context: Context) => {
           return await done({ bookingPaymentPending: true });
         const amount =
           object.mode === "subscription" ? 0 : object.amount_total || 0;
-        const { data, error } = await db.rpc("confirm_booking", {
+        const finitePlan = object.metadata?.installment_plan === "finite";
+        const { data, error } = finitePlan
+          ? await activateInstallments(db, stripe, object, context)
+          : await db.rpc("confirm_booking", {
           target_booking: bookingId,
           target_hold: holdId,
           amount_paid: amount,
@@ -441,7 +449,7 @@ export default async (request: Request, context: Context) => {
               .eq("id", booking.series_id);
         }
         const manageToken = object.metadata?.manage_token;
-        if (object.customer) {
+        if (object.customer && !finitePlan) {
           const { data: confirmed } = await db
             .from("bookings")
             .update({ stripe_customer_id: String(object.customer) })

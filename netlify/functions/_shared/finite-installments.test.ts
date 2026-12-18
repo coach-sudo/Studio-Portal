@@ -1,0 +1,286 @@
+// @vitest-environment node
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { it, expect, vi } from "vitest";
+import {
+  activateInstallments,
+  collectInstallment,
+  type Charge,
+} from "./booking-installments";
+import { installmentPlan } from "../../../src/domain/installments";
+
+it("verifies the paid Checkout and saved card before activating a finite plan", async () => {
+  vi.stubGlobal("Netlify", {
+    env: {
+      get: (key: string) =>
+        (
+          ({
+            E2E_EPHEMERAL: "true",
+            STRIPE_SECRET_KEY: "sk_test_mock",
+            STRIPE_WEBHOOK_SECRET: "mock",
+          }) as Record<string, string>
+        )[key],
+    },
+  });
+  try {
+    const rpc = vi.fn(async () => ({ data: {}, error: null }));
+    const session = {
+      livemode: false,
+      mode: "payment",
+      payment_status: "paid",
+      id: "cs",
+      currency: "usd",
+      amount_total: 500,
+      customer: "cus",
+      payment_intent: "pi",
+      metadata: { booking_id: "b", hold_id: "h" },
+    };
+    const intent = {
+      ...session,
+      status: "succeeded",
+      id: "pi",
+      amount_received: 500,
+      setup_future_usage: "off_session",
+      metadata: { installment_booking: "b" },
+      payment_method: "pm",
+    };
+    const run = () =>
+      activateInstallments(
+        { rpc } as never,
+        { paymentIntents: { retrieve: async () => intent } } as never,
+        session as never,
+        {} as never,
+      );
+    await run();
+    expect(rpc).toHaveBeenCalledWith("booking_installment", {
+      p_action: "activate",
+      p_value: {
+        booking: "b",
+        hold: "h",
+        amount: 500,
+        currency: "usd",
+        method: "pm",
+        customer: "cus",
+        session: "cs",
+        intent: "pi",
+      },
+    });
+    intent.amount_received = 499;
+    await expect(run()).rejects.toThrow(/mismatch/);
+    expect(rpc).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+it("preserves studio calendar days, cent totals and the first-day deadline", () => {
+  const zone = "America/New_York",
+    now = new Date("2031-01-31T16:00Z");
+  const plan = installmentPlan(
+    { enabled: true, count: 3, cadence: "monthly" },
+    10001,
+    "2031-04-03T12:00Z",
+    zone,
+    now,
+  );
+  expect(plan?.payments).toEqual([
+    { amountMinor: 3333, dueAt: null },
+    { amountMinor: 3333, dueAt: "2031-02-28T14:00:00.000Z" },
+    { amountMinor: 3335, dueAt: "2031-03-31T13:00:00.000Z" },
+  ]);
+  const settings = { enabled: true, count: 2, cadence: "biweekly" } as const;
+  expect(
+    installmentPlan(settings, 101, "2031-02-15T13:59Z", zone, now),
+  ).toBeNull();
+  expect(
+    installmentPlan(settings, 101, "2031-02-15T14:00Z", zone, now)?.payments[1],
+  ).toEqual({ amountMinor: 51, dueAt: "2031-02-14T13:45:00.000Z" });
+  expect(
+    installmentPlan(
+      { ...settings, cadence: "weekly" },
+      100,
+      "2031-02-15T14:00Z",
+      zone,
+      now,
+    )?.payments[1].dueAt,
+  ).toBe("2031-02-07T14:00:00.000Z");
+  expect(
+    installmentPlan(
+      { ...settings, enabled: false },
+      100,
+      "2031-02-15T14:00Z",
+      zone,
+      now,
+    ),
+  ).toBeNull();
+});
+
+it("binds before charging and recovers a lost Stripe response without charging again", async () => {
+  const charge: Charge = {
+    booking: "b",
+    sequence_no: 2,
+    currency: "usd",
+    amount: 503,
+    customer: "cus",
+    method: "pm",
+    intent: null,
+    deadline: new Date(Date.now() + 3600000).toISOString(),
+  };
+  const pi = {
+    id: "pi",
+    metadata: { installment_booking: "b", sequence: "2" },
+    customer: "cus",
+    payment_method: "pm",
+    amount: 503,
+    currency: "usd",
+    livemode: false,
+  };
+  const rpc = vi.fn(
+    async (_name: string, { p_action }: { p_action: string }) => ({
+      data: { submit: p_action === "submit" },
+    }),
+  );
+  const paymentIntents = {
+    create: vi.fn(async () => ({ ...pi, status: "requires_confirmation" })),
+    confirm: vi.fn(async () => {
+      expect(rpc.mock.calls[0][1].p_action).toBe("submit");
+      throw Error("timeout");
+    }),
+    retrieve: vi.fn(async () => ({
+      ...pi,
+      status: "succeeded",
+      amount_received: 503,
+    })),
+  };
+  const run = (c: Charge) =>
+    collectInstallment({ rpc } as never, { paymentIntents } as never, c, false);
+  await run(charge);
+  await run({ ...charge, intent: "pi" });
+  expect(paymentIntents.confirm).toHaveBeenCalledTimes(1);
+  expect(paymentIntents.create).toHaveBeenCalledTimes(1);
+  expect(rpc.mock.calls.map((c) => c[1].p_action)).toEqual([
+    "submit",
+    "paid",
+    "paid",
+  ]);
+  await run({ ...charge, deadline: new Date(0).toISOString() });
+  expect(rpc.mock.calls.at(-1)?.[1].p_action).toBe("failed");
+  expect(paymentIntents.create).toHaveBeenCalledTimes(1);
+});
+
+it("activates and settles each part once, stops at three and guards older clients", async () => {
+  const db = new PGlite();
+  const booking = "10000000-0000-4000-8000-000000000001";
+  try {
+    await db.exec(`create role anon;create role authenticated;create role service_role;
+      create schema workspace_internal;
+      create table bookings(id uuid primary key,studio_id uuid default gen_random_uuid(), student_id uuid default gen_random_uuid(),
+        pricing_snapshot jsonb default '{}',total_minor bigint default 1001,paid_minor bigint default 0,currency text default 'USD',
+        installment_count int,installments_paid int default 0,payment_policy text default 'installments',status text default 'pending_payment',
+        starts_at timestamptz default now()+interval '40 days',version int default 1,updated_at timestamptz,series_id uuid,
+        stripe_subscription_id text,stripe_customer_id text,stripe_checkout_session_id text default 'cs',
+        payment_status text default 'processing',hold_ids uuid[] default array['${booking}'::uuid]);
+      create table lesson_participants(booking_id uuid,lesson_id uuid,status text);
+      create table lessons(id uuid,studio_id uuid,starts_at timestamptz,status text);
+      create table payment_entries(student_id uuid,kind text,amount_minor bigint,currency text,external_reference text unique,reason text);
+      create table audit_events(studio_id uuid,action text,entity_type text,entity_id uuid,reason text,correlation_id text,source text,after_state jsonb);
+      create function public.confirm_booking(uuid,uuid,bigint,text) returns jsonb language sql as $$
+        update public.bookings set status='confirmed',paid_minor=$3,payment_status='partially_paid' where id=$1 returning '{}'::jsonb;
+      $$;`);
+    for (const file of [
+      "20261106023937_pause_new_installment_bookings",
+      "20261218000200_finite_booking_installments",
+    ])
+      await db.exec(
+        readFileSync("supabase/migrations/" + file + ".sql", "utf8"),
+      );
+    await expect(
+      db.exec("insert into bookings(id) values(gen_random_uuid())"),
+    ).rejects.toThrow(/unavailable/);
+    const plan = installmentPlan(
+      { enabled: true, count: 3, cadence: "weekly" },
+      1001,
+      new Date(Date.now() + 40 * 86400000).toISOString(),
+      "UTC",
+    )!;
+    await db.query(
+      "insert into bookings(id,installment_count,pricing_snapshot) values($1,3,$2)",
+      [
+        booking,
+        JSON.stringify({
+          installmentPlan: { ...plan, authorizedAt: new Date().toISOString() },
+        }),
+      ],
+    );
+    const call = async (action: string, value: Record<string, unknown> = {}) =>
+      (
+        await db.query<{ v: unknown }>("select booking_installment($1,$2) v", [
+          action,
+          JSON.stringify({ booking, ...value }),
+        ])
+      ).rows[0].v;
+    const checkout = {
+      hold: booking,
+      amount: 333,
+      session: "cs",
+      intent: "pi_first",
+      customer: "cus",
+      method: "pm",
+      currency: "usd",
+    };
+    await expect(
+      call("activate", { ...checkout, amount: 334 }),
+    ).rejects.toThrow(/match/);
+    await call("activate", checkout);
+    await call("activate", checkout);
+    await db.exec(
+      "insert into lessons select id,studio_id,starts_at,'scheduled' from bookings; insert into lesson_participants select id,id,'confirmed' from bookings",
+    );
+    expect(await call("claim")).toBeNull();
+    await expect(
+      db.exec("update bookings set starts_at=now()+interval '1 day'"),
+    ).rejects.toThrow(/too early/);
+    await db.exec(
+      "update workspace_internal.booking_charges set due_at=now()-interval '2 minutes'",
+    );
+    await db.exec("begin");
+    await call("pause", { intent: "pi_first" });
+    expect(await call("claim")).toBeNull();
+    await db.exec("rollback");
+    for (const sequence of [2, 3]) {
+      const part = {
+        sequence,
+        intent: "pi_" + sequence,
+        amount: sequence === 2 ? 333 : 335,
+      };
+      expect(await call("claim")).toMatchObject({ sequence_no: sequence });
+      expect(await call("claim")).toBeNull();
+      await db.exec("update lessons set starts_at=now()+interval '12 hours'");
+      expect(await call("submit", part)).toEqual({ expired: true });
+      await db.exec("update lessons set starts_at=now()+interval '40 days'");
+      expect(await call("submit", part)).toEqual({ submit: true });
+      await expect(
+        db.exec("update bookings set status='cancelled'"),
+      ).rejects.toThrow(/processing/);
+      await expect(
+        call("paid", { ...part, intent: "different" }),
+      ).rejects.toThrow(/Wrong payment/);
+      await call("paid", part);
+      await call("paid", part);
+    }
+    expect(await call("claim")).toBeNull();
+    expect(
+      (
+        await db.query(
+          "select installments_paid,paid_minor::int,payment_status from bookings",
+        )
+      ).rows,
+    ).toEqual([
+      { installments_paid: 3, paid_minor: 1001, payment_status: "paid" },
+    ]);
+    expect((await db.query("select * from payment_entries")).rows).toHaveLength(
+      2,
+    );
+  } finally {
+    await db.close();
+  }
+}, 30000);

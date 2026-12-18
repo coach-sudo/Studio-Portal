@@ -130,7 +130,7 @@ const settingsAreas: {
     icon: CalendarClock,
     group: "Bookings",
     detail:
-      "Default timing, notice, buffers, cancellations, recurring lessons and payment choices.",
+      "Default timing, notice, buffers, cancellations, recurring lessons, installment schedules and automatic payments.",
   },
   {
     id: "pricing",

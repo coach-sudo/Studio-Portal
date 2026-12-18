@@ -41,6 +41,7 @@ const CORE_KEYS = [
   "payments",
   "bookings",
   "lessonParticipants",
+  "bookingServices",
   "serviceOfferings",
   "recurringSeries",
   "invoices",

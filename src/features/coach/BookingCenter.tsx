@@ -874,6 +874,10 @@ function ServiceDialog({
       fail("Choose at least one delivery and payment option.");
       return;
     }
+    if (value.paymentPolicies.includes("installments") && !value.paymentPolicies.includes("pay_now")) {
+      fail("Keep Pay now enabled so students can book after the installment deadline.");
+      return;
+    }
     if (!value.locationOptions.includes(value.defaultLocation)) {
       fail("Choose a default delivery that is enabled.");
       return;
@@ -1327,7 +1331,7 @@ function ServiceDialog({
                     })
                   }
                 />
-                {item.replaceAll("_", " ")}
+                {item === "installments" ? "Installments · set the schedule in Settings → Booking rules" : item.replaceAll("_", " ")}
               </label>
             ))}
           </fieldset>

@@ -131,6 +131,7 @@ export interface DemoBookingInput {
   skippedOccurrenceStarts?: string[];
   proposedOccurrenceCount?: number;
   paymentPolicy: PaymentPolicy;
+  installmentPlan?: import("../../domain/installments").InstallmentPlan;
   guestName: string;
   guestEmail: string;
   guestPhone?: string;
@@ -204,7 +205,7 @@ export function createDemoBooking(
         : input.paymentPolicy === "credits"
           ? totalMinor
           : input.paymentPolicy === "installments"
-            ? Math.floor(totalMinor / occurrenceCount)
+            ? input.installmentPlan!.payments[0].amountMinor
             : input.paymentPolicy === "subscription"
               ? input.service.priceMinor
               : 0;
@@ -301,6 +302,8 @@ export function createDemoBooking(
     location: input.location,
     status: "confirmed",
     paymentPolicy: input.paymentPolicy,
+    installmentPlan:input.installmentPlan,
+    installmentsPaid:input.installmentPlan?1:undefined,
     paymentStatus:
       input.paymentPolicy === "pay_later"
         ? "due"

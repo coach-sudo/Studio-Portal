@@ -1,3 +1,8 @@
+import {
+  defaultInstallments,
+  intervalNames,
+  type InstallmentSettings,
+} from "../../domain/installments";
 import { safeResourceUrl } from "../../domain/resourceViewer";
 import { BookingAppearance } from "./BookingAppearance";
 import { useImageColors } from "../booking/useImageColors";
@@ -61,6 +66,9 @@ export function BookingSetup({
       ...form,
       bookingDefaults: { ...form.bookingDefaults, ...updates },
     });
+  const plan = form.bookingDefaults.installments ?? defaultInstallments;
+  const changePlan = (changes: Partial<InstallmentSettings>) =>
+    updateDefaults({ installments: { ...plan, ...changes } });
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving || header.reading) return;
@@ -76,7 +84,7 @@ export function BookingSetup({
       JSON.stringify(form.bookingDefaults) !==
         JSON.stringify(value.bookingDefaults) &&
       !window.confirm(
-        "Update booking defaults for new services? Review booking, cancellation and payment rules before saving.",
+        "Save these booking rules? Installment changes apply to new registrations. Existing payment plans keep their original dates.",
       )
     )
       return;
@@ -546,6 +554,70 @@ export function BookingSetup({
                 />
               </div>
 
+              <h3 className="full">Installment payments</h3>
+              <div className="settings-list full">
+                <Toggle
+                  label="Offer automatic installments"
+                  detail="Enable Installments and Pay now under Services for each eligible lesson or group class. Turning this off only affects new registrations."
+                  checked={plan.enabled}
+                  onChange={(enabled) => changePlan({ enabled })}
+                />
+              </div>
+              {plan.enabled && (
+                <>
+                  <label htmlFor="plan-count">
+                    Number of payments
+                    <select
+                      id="plan-count"
+                      value={plan.count}
+                      onChange={(e) =>
+                        changePlan({ count: Number(e.target.value) as 2 | 3 })
+                      }
+                    >
+                      <option value={2}>2 payments</option>
+                      <option value={3}>3 payments</option>
+                    </select>
+                  </label>
+                  <label htmlFor="plan-interval">
+                    Payment frequency
+                    <select
+                      id="plan-interval"
+                      value={plan.cadence}
+                      onChange={(e) =>
+                        changePlan({
+                          cadence: e.target
+                            .value as InstallmentSettings["cadence"],
+                        })
+                      }
+                    >
+                      {Object.entries(intervalNames).map(([value, name]) => (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="full">
+                    Students pay {plan.count === 2 ? "half" : "one third"} at
+                    registration and authorize{" "}
+                    {plan.count === 2 ? "one more charge" : "two more charges"}{" "}
+                    {plan.cadence === "monthly"
+                      ? "a month apart"
+                      : plan.cadence === "weekly"
+                        ? "at weekly intervals"
+                        : "at two-week intervals"}
+                    . Charges are scheduled around 9 a.m. ({value.timezone}). Any extra cents
+                    go into the final payment.
+                  </p>
+                  <p className="full">
+                    The last charge must be at least 24 hours before the lesson
+                    or first class day. If there isn’t enough time, students can
+                    still pay in full. Installments apply to single lessons and
+                    whole group classes. Discounts and recurring lesson series
+                    use other payment options.
+                  </p>
+                </>
+              )}
               <h3 className="full">Default timing and price rules</h3>
               <label>
                 How soon someone can book (hours)

@@ -196,6 +196,12 @@ export const publicBookingSchema = z
     serviceId: z.string().min(1),
     studentId: uuid.optional(),
     arrivalRevision: uuid.optional(),
+    installmentAgreement: z.object({
+      authorized:z.literal(true),
+      currency:z.string().length(3),
+      cadence:z.enum(["weekly","biweekly","monthly"]),
+      payments:z.array(z.object({amountMinor:z.number().int().positive(),dueAt:z.string().datetime().nullable()})).min(2).max(3),
+    }).optional(),
     quotedUnitMinor: z.number().int().nonnegative().max(99999999).optional(),
     giftPackageId: uuid.optional(),
     offeringId: z.string().uuid().optional(),
@@ -304,7 +310,7 @@ export const publicBookingSchema = z
         path: ["guardianEmail"],
         message: "Guardian email is required.",
       });
-    if (value.paymentPolicy === "installments")
+    if (value.paymentPolicy === "installments" && (!value.installmentAgreement || value.recurrence !== "none" || value.giftPackageId || value.discountCode || value.continuation || value.reviewOnly))
       ctx.addIssue({
         code: "custom",
         path: ["paymentPolicy"],

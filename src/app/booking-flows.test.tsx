@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import { demoSnapshot } from "../data/demo";
 import { App } from "./App";
 
 const renderApp = (path: string) =>
@@ -19,6 +20,71 @@ const renderApp = (path: string) =>
   );
 
 describe("interactive booking flows", () => {
+  it("requires explicit authorization after displaying the dates and amounts", async () => {
+    const user = userEvent.setup();
+    const data = structuredClone(demoSnapshot);
+    data.settings.bookingDefaults.installments = {
+      enabled: true,
+      count: 2,
+      cadence: "weekly",
+    };
+    data.bookingServices.find(
+      (s) => s.slug === "scene-night",
+    )!.paymentPolicies = ["pay_now", "installments"];
+    window.localStorage.setItem(
+      "stage-story-studio-core-v2",
+      JSON.stringify(data),
+    );
+    renderApp("/book/scene-night?offering=offering-scene-night");
+    await user.type(await screen.findByLabelText("Student name"), "Alex Smith");
+    await user.type(screen.getByLabelText("Student email"), "alex@example.com");
+    await user.click(screen.getByRole("button", { name: /review payment/i }));
+    await user.click(screen.getByRole("button", { name: /installments/i }));
+    const review = within(
+      screen.getByRole("region", { name: "Automatic payment schedule" }),
+    );
+    expect(review.getAllByText("$32.50")).toHaveLength(2);
+    await user.click(
+      screen.getByRole("checkbox", { name: /terms and conditions/i }),
+    );
+    const submit = screen.getByRole("button", { name: /^confirm booking$/i });
+    expect(submit).toBeDisabled();
+    await user.click(
+      review.getByRole("checkbox", { name: /I authorize saving/ }),
+    );
+    expect(submit).toBeEnabled();
+  });
+  it("saves installment frequency and count in Booking rules", async () => {
+    const user = userEvent.setup();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      renderApp("/coach/settings?panel=booking");
+      await user.click(
+        await screen.findByRole("switch", {
+          name: /Offer automatic installments/,
+        }),
+      );
+      await user.selectOptions(
+        screen.getByLabelText(/Number of payments/),
+        "3",
+      );
+      await user.selectOptions(
+        screen.getByLabelText(/Payment frequency/),
+        "monthly",
+      );
+      expect(
+        screen.getByText(/last charge must be at least 24 hours/),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Save booking setup" }),
+      );
+      await screen.findByText("Booking rules saved.");
+      expect(screen.getByLabelText(/Number of payments/)).toHaveValue("3");
+      expect(screen.getByLabelText(/Payment frequency/)).toHaveValue("monthly");
+    } finally {
+      confirm.mockRestore();
+    }
+  });
   it("sorts and filters lessons and resets the controls when switching catalogs", async () => {
     const user = userEvent.setup();
     renderApp("/book");

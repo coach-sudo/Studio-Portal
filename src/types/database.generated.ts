@@ -5102,6 +5102,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      booking_installment: {
+        Args: { p_action: string; p_value: Json }
+        Returns: Json
+      }
       calendar_claim_current: {
         Args: { p_id: string; p_token: string }
         Returns: boolean

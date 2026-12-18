@@ -355,6 +355,8 @@ export interface Booking extends Versioned {
   currency: string;
   policySnapshot: BookingPolicy;
   pricingSnapshot?: Record<string, unknown>;
+  installmentPlan?: import("./installments").InstallmentPlan;
+  installmentsPaid?: number;
   balanceDueAt?: string;
   autoChargeBalance?: boolean;
   adminOverride?: Record<string, unknown>;
@@ -715,6 +717,7 @@ export interface StudioSettings {
   reminderHours: number[];
   lessonRatesMinor: { 30: number; 60: number; 90: number; intro: number };
   bookingDefaults: {
+    installments?: import('./installments').InstallmentSettings;
     visibleSlotsPercent: 100 | 90 | 75;
     minimumNoticeHours: number;
     bookingHorizonDays: number;
