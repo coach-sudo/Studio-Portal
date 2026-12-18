@@ -166,6 +166,7 @@ export function BookingFlow({
   );
   const identity = usePrivateIdentity();
   const personalized = !!(
+    service.category !== "group_class" &&
     live &&
     identity &&
     booker &&
@@ -447,7 +448,9 @@ export function BookingFlow({
       const body = JSON.stringify({
         serviceId: service.id,
         studentId: gift || personalGift ? undefined : booker?.studentId,
-        quotedUnitMinor: location==="in_person"?displayedPrice:reviewedPrice?.amountMinor,
+        quotedUnitMinor: service.category === "group_class" || location === "in_person"
+          ? displayedPrice
+          : reviewedPrice?.amountMinor,
         arrivalRevision: location==="in_person"?studio.arrival?.revision:undefined,
         giftPackageId: gift?.packageId,
         offeringId: chosenOffering?.id,
@@ -574,7 +577,7 @@ export function BookingFlow({
     <section className="booking-flow">
       <aside className="booking-summary">
         {initialOffering && <ClassHeaderPhoto page={studio.bookingPage} />}
-        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class · " + service.name : "Your selection"}</span>
+        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class" : "Your selection"}</span>
         <h1>{featured?.title || service.name}</h1>
         {personalGift ? (
           <p>Choose a time that works for you. No account or credit card required.</p>

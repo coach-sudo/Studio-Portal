@@ -140,24 +140,25 @@ async function quoteBookingLesson(request: Request) {
     studioId,
     input.student,
   );
-  const [service, studio, rate] = await Promise.all([
+  const [service, studio] = await Promise.all([
     db
       .from("booking_services")
       .select(
-        "price_minor,currency,deposit_minor,deposit_type,deposit_percentage,location_options,location_price_adjustments",
+        "category,price_minor,currency,deposit_minor,deposit_type,deposit_percentage,location_options,location_price_adjustments",
       )
       .eq("id", input.service)
       .eq("studio_id", studioId)
       .eq("published", true)
       .single(),
     db.from("studios").select("settings").eq("id", studioId).single(),
-    personalizedRate(db, studioId, student.id, input.service, input.startsAt),
   ]);
   if (service.error || studio.error || !service.data || !studio.data)
     throw new Error("SERVICE_NOT_FOUND");
   if (!service.data.location_options.includes(input.location))
     throw new Error("VALIDATION_FAILED");
-  const adjustment = Number(
+  const group = service.data.category === "group_class";
+  const rate = group ? null : await personalizedRate(db, studioId, student.id, input.service, input.startsAt);
+  const adjustment = group ? 0 : Number(
     rate?.location_price_adjustments?.[input.location] ??
       service.data.location_price_adjustments?.[input.location] ??
       (input.location === "in_person"
@@ -181,7 +182,7 @@ async function quoteBookingLesson(request: Request) {
     adjustmentMinor: adjustment,
     amountMinor: amount,
     depositMinor: Math.min(amount, deposit),
-    standardMinor:
+    standardMinor: group ? amount :
       Number(service.data.price_minor) +
       Number(
         service.data.location_price_adjustments?.[input.location] ??
@@ -260,7 +261,7 @@ async function publicServices(request: Request) {
       db
         .from("service_offerings")
         .select(
-          "id,service_id,title,description,starts_at,ends_at,enrollment_closes_at,capacity,enrolled,lesson_ids,version,updated_at",
+          "id,service_id,starts_at,ends_at,enrollment_closes_at,capacity,enrolled,lesson_ids,version,updated_at",
         )
         .eq("studio_id", studioId)
         .eq("published", true)
@@ -301,7 +302,7 @@ async function publicServices(request: Request) {
   if (personalizedStudentId) {
     const at = new Date().toISOString();
     await Promise.all(
-      (services ?? []).map(async ({ id }) => {
+      (services ?? []).filter(item => item.category !== "group_class").map(async ({ id }) => {
         const rate = await personalizedRate(
           db,
           studioId,
@@ -326,7 +327,7 @@ async function publicServices(request: Request) {
           ),
           price_minor: Number(rate?.price_minor ?? item.price_minor),
           deposit_minor: Number(rate?.deposit_minor ?? item.deposit_minor),
-          location_price_adjustments: {
+          location_price_adjustments: item.category === "group_class" ? {} : {
             google_meet: 0,
             in_person: Number(
               studio.settings?.bookingDefaults?.inPersonUpchargeMinor || 0,
@@ -350,10 +351,14 @@ async function publicServices(request: Request) {
     if (signed?.signedUrl) branding.logoUrl = signed.signedUrl;
   }
   const scheduled = await scheduledClasses(db, studioId, offerings || []);
-  const dates = scheduled.filter(date => normalizedServices.some(service =>
-    service.category === "group_class" && service.id === date.service_id &&
-    service.location_options.includes(date.scheduled_format) &&
-    Date.parse(date.starts_at) <= Date.now() + service.booking_horizon_days * 86400000));
+  const dates = scheduled.flatMap(date => {
+    const service = normalizedServices.find(item => item.id === date.service_id);
+    if (!service || service.category !== "group_class" ||
+        !service.location_options.includes(date.scheduled_format) ||
+        Date.parse(date.starts_at) > Date.now() + service.booking_horizon_days * 86400000)
+      return [];
+    return [{ ...date, title: service.name, description: service.description }];
+  });
   const bookingPage = { ...studio.settings?.bookingPage };
   async function publicPhoto(path: unknown) {
     if (typeof path !== "string" || !path.startsWith(studioId + "/")) return;
@@ -754,7 +759,7 @@ async function createBooking(request: Request, context: Context) {
               matches[0].id,
             ).catch(() => null);
         }
-        if (authenticatedStudent?.special_pricing_enabled)
+        if (service.category !== "group_class" && authenticatedStudent?.special_pricing_enabled)
           pricingRule = await personalizedRate(
             db,
             studioId,
@@ -885,6 +890,7 @@ async function createBooking(request: Request, context: Context) {
       ? proposedCount
       : occurrenceStarts.length;
     if (
+      service.category !== "group_class" &&
       authenticatedStudent?.special_pricing_enabled &&
       occurrenceStarts.length > 1 &&
       input.paymentPolicy !== "credits"
@@ -923,7 +929,7 @@ async function createBooking(request: Request, context: Context) {
         );
       pricingRule = quoted[0].rate;
     }
-    const locationUpcharge = Number(
+    const locationUpcharge = service.category === "group_class" ? 0 : Number(
       pricingRule?.location_price_adjustments?.[input.location] ??
         service.location_price_adjustments?.[input.location] ??
         (input.location === "in_person"

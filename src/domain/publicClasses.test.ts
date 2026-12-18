@@ -63,6 +63,9 @@ describe("Public class registration", () => {
       now,
     );
     expect(rows.map((row) => row.offering.id)).toEqual(["first", date.id]);
+    expect(rows[0].offering.title).toBe(rows[0].service.name);
+    expect(rows[0].offering.description).toBe(rows[0].service.description);
+    expect(rows[0].service.locationPriceAdjustments).toEqual({});
     expect(rows[0].service.defaultLocation).toBe("in_person");
   });
 });

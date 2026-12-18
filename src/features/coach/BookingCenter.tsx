@@ -310,6 +310,30 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
     }
   }
 
+  function deleteOffering(item: ServiceOffering) {
+    if (!data) return;
+    const name = data.bookingServices.find((s) => s.id === item.serviceId)?.name || item.title;
+    const date = formatStudioDateTime(item.startsAt, data.settings.timezone);
+    if (item.enrolled || data.bookings.some((b) => b.offeringId === item.id) ||
+        data.lessonParticipants.some((p) => item.lessonIds.includes(p.lessonId)) ||
+        Date.parse(item.startsAt) <= Date.now()) {
+      setDialog(undefined);
+      setNotice("Only upcoming classes without registration history can be deleted.");
+      return;
+    }
+    const days = item.lessonIds.length;
+    if (!window.confirm(
+      "Delete “" + name + "” starting " + date + "? This removes " +
+      (days === 1 ? "one scheduled day" : "all " + days + " scheduled days") +
+      " and this classroom. The original class and its other offerings will stay available."
+    )) return;
+    setDialog(undefined);
+    void run("offerings", "delete", {}, item, (draft) => {
+      draft.serviceOfferings = draft.serviceOfferings.filter((o) => o.id !== item.id);
+      draft.lessons = draft.lessons.filter((l) => l.offeringId !== item.id);
+    });
+  }
+
   function closeManualBooking() {
     if (scheduleStudentId) {
       navigate("/coach/students/" + encodeURIComponent(scheduleStudentId), {
@@ -526,6 +550,7 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
             setDialog({ type: "offering" });
           }}
           onOpen={(item) => navigate(`/coach/classes/${item.id}`)}
+          onDelete={deleteOffering}
           onRoster={(item) => setDialog({ type: "roster", item })}
         />
       )}
@@ -672,8 +697,6 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
                 occurrence_count: value.lessonIds.length,
                 days: value.days,
                 description: value.description,
-                meeting_url: value.meetingUrl,
-                resource_links: value.resourceLinks,
               },
               undefined,
               (draft) => createDemoOffering(draft, value),
@@ -686,22 +709,7 @@ export function BookingWorkspace({ settingsView, onSaveVisibility }: {
           offering={dialog.item}
           data={data}
           onClose={() => setDialog(undefined)}
-          onDelete={() => {
-            if (
-              !window.confirm(
-                `Delete “${dialog.item.title}” and its unsold occurrences?`,
-              )
-            )
-              return;
-            void run("offerings", "delete", {}, dialog.item, (draft) => {
-              draft.serviceOfferings = draft.serviceOfferings.filter(
-                (item) => item.id !== dialog.item.id,
-              );
-              draft.lessons = draft.lessons.filter(
-                (lesson) => !dialog.item.lessonIds.includes(lesson.id),
-              );
-            });
-          }}
+          onDelete={() => deleteOffering(dialog.item)}
         />
       )}
       {dialog?.type === "series" && (
@@ -883,6 +891,9 @@ function ServiceDialog({
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-|-$/g, ""),
       capacity: value.category === "private" ? 1 : value.capacity,
+      locationPriceAdjustments: value.category === "group_class"
+        ? { google_meet: 0, in_person: 0 }
+        : value.locationPriceAdjustments,
     });
   };
   const toggle = <T extends string>(items: T[], item: T, checked: boolean) =>
@@ -966,7 +977,7 @@ function ServiceDialog({
         <fieldset className="editor-group full">
           <legend>Pricing</legend>
           <label>
-            Price ({value.currency})
+            {value.category === "group_class" ? "Full class price per student" : "Price"} ({value.currency})
             <input
               type="number"
               min="0"
@@ -983,7 +994,7 @@ function ServiceDialog({
               }
             />
           </label>
-          {!service && (
+          {!service && value.category !== "group_class" && (
             <label>
               Use a studio default rate
               <select
@@ -1012,29 +1023,31 @@ function ServiceDialog({
               </select>
             </label>
           )}
-          <label>
-            Extra charge for in-person lessons ({value.currency})
-            <input
-              type="number"
-              min="0"
-              step={1 / priceUnit}
-              value={
-                Number(value.locationPriceAdjustments.in_person || 0) /
-                priceUnit
-              }
-              onChange={(event) =>
-                setValue({
-                  ...value,
-                  locationPriceAdjustments: {
-                    ...value.locationPriceAdjustments,
-                    in_person: Math.round(
-                      Number(event.target.value) * priceUnit,
-                    ),
-                  },
-                })
-              }
-            />
-          </label>
+          {value.category !== "group_class" && (
+            <label>
+              Extra charge for in-person lessons ({value.currency})
+              <input
+                type="number"
+                min="0"
+                step={1 / priceUnit}
+                value={
+                  Number(value.locationPriceAdjustments.in_person || 0) /
+                  priceUnit
+                }
+                onChange={(event) =>
+                  setValue({
+                    ...value,
+                    locationPriceAdjustments: {
+                      ...value.locationPriceAdjustments,
+                      in_person: Math.round(
+                        Number(event.target.value) * priceUnit,
+                      ),
+                    },
+                  })
+                }
+              />
+            </label>
+          )}
           <label>
             Deposit ({value.currency})
             <input
@@ -1488,28 +1501,24 @@ function OfferingDialog({
   onSave: (value: ServiceOffering) => void;
 }) {
   const [serviceId, setServiceId] = useState(services[0]?.id ?? "");
-  const [title, setTitle] = useState("");
   const [rows, setRows] = useState(() => [firstDay(zone)]);
   const [issue, setIssue] = useState("");
-  const [capacity, setCapacity] = useState(8);
-  const [description, setDescription] = useState("");
-  const [meetingUrl, setMeetingUrl] = useState("");
-  const [resourceText, setResourceText] = useState("");
   const selected = services.find((item) => item.id === serviceId);
   const count = rows.length;
   return (
-    <Drawer title="Create group class" onClose={onClose}>
+    <Drawer title="Schedule group class" onClose={onClose}>
       <form
         className="workflow-form"
         onSubmit={(event) => {
           event.preventDefault();
+          if (!selected) return;
           let days;
           try {
             days = resolveDays(rows, zone);
             if (
               Date.parse(days[0].startsAt) <=
               Date.now() +
-                Math.max(24, selected?.minimumNoticeHours ?? 0) * 3600000
+                Math.max(24, selected.minimumNoticeHours) * 3600000
             )
               throw Error(
                 "Choose a later first day so registration can open before the notice deadline.",
@@ -1521,40 +1530,27 @@ function OfferingDialog({
           onSave({
             days,
             id: uid("offering"),
-            studioId: selected?.studioId ?? "studio-stage-story",
+            studioId: selected.studioId,
             serviceId,
-            title,
+            title: selected.name,
             startsAt: days[0].startsAt,
             endsAt: days[days.length - 1].endsAt,
             enrollmentClosesAt: new Date(
               Date.parse(days[0].startsAt) -
-                Math.max(24, selected?.minimumNoticeHours ?? 0) * 3600000,
+                Math.max(24, selected.minimumNoticeHours) * 3600000,
             ).toISOString(),
-            capacity,
+            capacity: selected.capacity,
             enrolled: 0,
             lessonIds: Array.from({ length: count }, () => uid("lesson")),
             published: true,
-            description,
-            meetingUrl: meetingUrl || undefined,
-            resourceLinks: resourceText
-              .split("\n")
-              .map((line) => line.trim())
-              .filter(Boolean)
-              .map((line) => {
-                const [label, ...urlParts] = line.split("|");
-                const url = urlParts.join("|").trim() || label.trim();
-                return {
-                  label: urlParts.length ? label.trim() : "Resource",
-                  url,
-                };
-              }),
+            description: selected.description,
             version: 1,
             updatedAt: new Date().toISOString(),
           });
         }}
       >
-        <label>
-          Service
+        <label className="full">
+          Group class
           <select
             required
             value={serviceId}
@@ -1566,23 +1562,6 @@ function OfferingDialog({
               </option>
             ))}
           </select>
-        </label>
-        <label>
-          Capacity
-          <input
-            type="number"
-            min="1"
-            value={capacity}
-            onChange={(event) => setCapacity(Number(event.target.value))}
-          />
-        </label>
-        <label className="full">
-          Offering title
-          <input
-            required
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
         </label>
         <ClassDays
           rows={rows}
@@ -1597,37 +1576,11 @@ function OfferingDialog({
             {issue || notice}
           </p>
         )}
-        <label className="full">
-          Description
-          <WritingArea
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Public booking page overview. Add the private address and preparation notes in the class guide after saving."
-          />
-        </label>
-        <label className="full">
-          Google Meet or class link
-          <input
-            type="url"
-            value={meetingUrl}
-            onChange={(event) => setMeetingUrl(event.target.value)}
-            placeholder="https://meet.google.com/…"
-          />
-        </label>
-        <label className="full">
-          Resources
-          <WritingArea
-            value={resourceText}
-            onChange={(event) => setResourceText(event.target.value)}
-            placeholder={"Warm-up | https://…\nScript | https://…"}
-          />
-          <small>One resource per line. Use “Label | URL”.</small>
-        </label>
         <p className="portal-notice full">
           <CalendarDays />
           {count} class {count === 1 ? "day" : "days"} ·{" "}
           {selected && formatMoney(selected.priceMinor, selected.currency)} per
-          student for the full class.
+          student for the full class · {selected?.capacity} seats.
         </p>
         <FormActions onClose={onClose} />
       </form>
@@ -1712,7 +1665,7 @@ function RosterDialog({
             type="button"
             className="danger-button"
             onClick={onDelete}
-            disabled={unique.length > 0}
+            disabled={unique.length > 0 || offering.enrolled > 0}
           >
             Delete offering
           </button>

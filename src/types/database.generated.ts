@@ -5717,6 +5717,10 @@ export type Database = {
         Args: { p_key: string; p_value: Json }
         Returns: Json
       }
+      command_delete_class_offering: {
+        Args: { actor: string; expected_version: number; target: string }
+        Returns: Json
+      }
       command_grant_student_credits: {
         Args: {
           p_actor?: string

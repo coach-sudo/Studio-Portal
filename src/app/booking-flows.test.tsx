@@ -42,14 +42,57 @@ describe("interactive booking flows", () => {
       "false",
     );
   });
+  it("schedules and removes only the selected dates for an existing group class", async () => {
+    const user = userEvent.setup();
+    renderApp("/coach/bookings");
+    await user.click(await screen.findByText("Scheduling configuration"));
+    await user.click(screen.getByRole("button", { name: "Classes" }));
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    try {
+      await user.click(screen.getByRole("button", { name: "Delete offering" }));
+      expect(confirm).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(/without registration history/),
+      ).toBeInTheDocument();
+      await user.click(
+        screen.getByRole("button", { name: "Schedule group class" }),
+      );
+      const dialog = within(
+        screen.getByRole("dialog", { name: "Schedule group class" }),
+      );
+      expect(
+        dialog.queryByLabelText(/Offering title|Description|Capacity/),
+      ).toBeNull();
+      expect(dialog.getByText(/8 seats/)).toHaveTextContent(/65/);
+      await user.click(dialog.getByRole("button", { name: /Add day/ }));
+      await user.click(dialog.getByRole("button", { name: "Save" }));
+      const buttons = screen.getAllByRole("button", {
+        name: "Delete offering",
+      });
+      expect(buttons).toHaveLength(2);
+      await user.click(buttons[1]);
+      expect(confirm).toHaveBeenCalledWith(
+        expect.stringMatching(/Scene Night.*2 scheduled days/),
+      );
+      expect(
+        screen.getAllByRole("button", { name: "Delete offering" }),
+      ).toHaveLength(1);
+    } finally {
+      confirm.mockRestore();
+    }
+  });
   it("connects private lessons to scheduled classes and opens the exact registration", async () => {
     const user = userEvent.setup();
     renderApp("/book");
     const classes = await screen.findByRole("link", { name: "Group classes" });
     expect(classes).toHaveAttribute("href", "/classes");
-    expect(screen.queryByText("August Scene Night")).not.toBeInTheDocument();
+    expect(screen.queryByText("Scene Night")).not.toBeInTheDocument();
     await user.click(classes);
-    expect(await screen.findByText("August Scene Night")).toBeInTheDocument();
+    expect(await screen.findByText("Scene Night")).toBeInTheDocument();
+    expect(
+      screen.getByText(/A collaborative scene-work lab/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("August Scene Night")).toBeNull();
     expect(
       screen.getByRole("link", { name: "Private lessons" }),
     ).toHaveAttribute("href", "/book");

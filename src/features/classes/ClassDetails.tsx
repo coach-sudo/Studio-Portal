@@ -124,7 +124,7 @@ export function ClassDetails({
             }}
           >
             <label className="full" htmlFor="class-description">
-              Public booking description
+              Classroom overview for registered students
               <textarea
                 id="class-description"
                 maxLength={4000}
