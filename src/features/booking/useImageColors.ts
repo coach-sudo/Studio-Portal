@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { sampleBanner, type Palette } from "../../domain/bookingColors";
 
-export function useBannerColors(url?: string, saved?: Palette) {
+export function useImageColors(url?: string, saved?: Palette) {
   const [result, setResult] = useState<{ url: string; colors?: Palette }>();
   useEffect(() => {
     if (!url || saved) return;

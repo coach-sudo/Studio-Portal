@@ -1,5 +1,5 @@
 import { BookingAppearance } from "./BookingAppearance";
-import { useBannerColors } from "../booking/useBannerColors";
+import { useImageColors } from "../booking/useImageColors";
 import { useBookingPhoto } from "./useBookingPhoto";
 import {
   classHeadline,
@@ -37,14 +37,13 @@ export function BookingSetup({
     value.bookingPage.classHeaderUrl,
     value.bookingPage.classHeaderStoragePath,
   );
-  const palette = useBannerColors(
-    publicPage && form.bookingPage.colorSource === "banner"
-      ? header.preview
-      : undefined,
+  const palette = useImageColors(
+    publicPage ? header.preview : undefined,
     header.preview && header.preview === value.bookingPage.classHeaderUrl
       ? value.bookingPage.bannerColors
       : undefined,
   );
+  const logo = useImageColors(publicPage ? form.branding.logoUrl : undefined);
   const clearCrop = () =>
     updatePage({
       classHeaderPosition: 50,
@@ -165,7 +164,12 @@ export function BookingSetup({
                 update={updatePage}
                 url={header.preview}
                 banner={palette.colors}
-                loading={palette.loading}
+                logo={logo.colors}
+                loading={
+                  form.bookingPage.colorSource === "logo"
+                    ? logo.loading
+                    : palette.loading
+                }
               />
               <div className="full class-header-editor">
                 <label htmlFor="class-header-file">

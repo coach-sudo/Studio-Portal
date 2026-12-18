@@ -753,10 +753,11 @@ export interface StudioSettings {
     classHeaderUrl?: string;
     classHeaderAlt?: string;
     classHeaderPosition?: number;
-    colorSource?: "portal" | "banner" | "custom";
+    colorSource?: "portal" | "banner" | "logo" | "custom";
+    colorSwatch?: "primary" | "secondary" | "accent" | "background";
     colorVariant?: "original" | "swap" | "bold";
     customColors?: { background: string; primary: string; secondary: string };
-    bannerColors?: { background: string; primary: string; secondary: string };
+    bannerColors?: { background: string; primary: string; secondary: string; accent?: string };
     classHeaderOverlay?: boolean;
     classHeaderFit?: "contain" | "cover";
     classHeaderHorizontal?: number;

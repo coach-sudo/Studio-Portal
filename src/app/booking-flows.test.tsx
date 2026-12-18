@@ -140,7 +140,9 @@ describe("interactive booking flows", () => {
     const preview = await screen.findByRole("region", {
       name: "Booking page preview",
     });
-    await user.click(screen.getByRole("button", { name: "Match portal" }));
+    await user.click(screen.getByRole("button", { name: "Studio colors" }));
+    const swatches = screen.getByRole("group", { name: "Main color" });
+    await user.click(within(swatches).getByRole("button", { name: "Accent" }));
     const original = preview.style.getPropertyValue("--book-primary");
     await user.click(screen.getByRole("button", { name: "Bold background" }));
     expect(preview.style.getPropertyValue("--book-bg")).toBe(original);
@@ -155,8 +157,12 @@ describe("interactive booking flows", () => {
     expect(
       await screen.findByRole("button", { name: "Bold background" }),
     ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Accent" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(
-      screen.getByRole("button", { name: "Match portal" }),
+      screen.getByRole("button", { name: "Studio colors" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
   it("previews, saves and removes the group class header in Settings", async () => {

@@ -1,4 +1,4 @@
-import { useBannerColors } from "./useBannerColors";
+import { useImageColors } from "./useImageColors";
 import { bookingColors, arrange, themeStyle } from "../../domain/bookingColors";
 import "../../styles/bookingTheme.css";
 import { classDates } from "../../domain/publicClasses";
@@ -274,9 +274,13 @@ export function PublicBooking({
       : `${studio.name} — ${slug ? "Book a session" : "Booking"} · Coach’D`;
   }, [catalogLoading, slug, studio.name]);
   const page = studio.bookingPage;
-  const { colors } = useBannerColors(
-    page.colorSource === "banner" ? page.classHeaderUrl : undefined,
-    page.bannerColors,
+  const { colors } = useImageColors(
+    page.colorSource === "logo"
+      ? studio.branding.logoUrl
+      : page.colorSource === "banner"
+        ? page.classHeaderUrl
+        : undefined,
+    page.colorSource === "banner" ? page.bannerColors : undefined,
   );
   const theme = themeStyle(
     arrange(bookingColors(page, studio.branding, colors), page.colorVariant),

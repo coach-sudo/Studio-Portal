@@ -3,7 +3,7 @@ import type { StudioSettings } from "./model";
 import { brandingForeground, colorContrast } from "../lib/branding";
 
 type Page = StudioSettings["bookingPage"];
-export type Palette = NonNullable<Page["customColors"]>;
+export type Palette = NonNullable<Page["bannerColors"]>;
 export const baseColors: Palette = {
   background: "#fcfbfd",
   primary: "#762d77",
@@ -23,7 +23,7 @@ function valid(value: string | undefined, fallback: string) {
 export function bookingColors(
   page: Page,
   brand: StudioSettings["branding"],
-  banner?: Palette,
+  image?: Palette,
 ): Palette {
   const source = page.colorSource ?? "custom";
   const colors =
@@ -33,14 +33,31 @@ export function bookingColors(
           primary: brand.primaryColor,
           secondary: brand.secondaryColor,
         }
-      : source === "banner"
-        ? banner
+      : source === "banner" || source === "logo"
+        ? image
         : page.customColors;
-  return {
+  const palette = {
     background: valid(colors?.background, baseColors.background),
     primary: valid(colors?.primary, baseColors.primary),
     secondary: valid(colors?.secondary, baseColors.secondary),
   };
+  if (source === "custom" || !colors) return palette;
+  if (page.colorSwatch === "secondary") return arrange(palette, "swap");
+  if (page.colorSwatch === "accent")
+    return {
+      ...palette,
+      primary: valid(
+        source === "portal" ? brand.accentColor : image?.accent,
+        palette.primary,
+      ),
+    };
+  if (page.colorSwatch === "background")
+    return {
+      ...palette,
+      primary: palette.background,
+      background: baseColors.background,
+    };
+  return palette;
 }
 export function arrange(
   { background, primary, secondary }: Palette,
@@ -75,7 +92,8 @@ function readable(ink: string, paper: string) {
   }
   return target;
 }
-export function themeStyle({ background, primary, secondary }: Palette) {
+export function themeStyle({ background, primary }: Palette) {
+  const secondary = blend(primary, "#ffffff", 0.23);
   const ink =
     brandingForeground(background) === "#ffffff"
       ? "#ffffff"
@@ -83,6 +101,7 @@ export function themeStyle({ background, primary, secondary }: Palette) {
   const muted = readable(blend(ink, background, 0.29), background);
   const card = blend(background, "#ffffff", 0.94);
   return {
+    "--book-tint": blend(primary, card, 0.92),
     "--book-bg": background,
     "--book-ink": ink,
     "--book-muted": muted,
@@ -167,7 +186,18 @@ export function sampleBanner(pixels: Uint8ClampedArray): Palette | undefined {
     ranked.find(
       (x) => Math.hypot(...x.rgb.map((v, i) => v - main.rgb[i])) > 84,
     );
+  // Keep a smaller, distinct hue even when most pixels belong to the background.
+  const used = [hue, ...(accent ? [direction(accent.rgb)] : [])];
+  const extra = ranked.find(
+    (x) =>
+      x.chroma >= 40 &&
+      used.every(
+        (other) =>
+          Math.hypot(...direction(x.rgb).map((v, i) => v - other[i])) > 0.25,
+      ),
+  );
   return {
+    ...(extra && { accent: extra.color }),
     background,
     primary: readable(main.color, background),
     secondary: accent?.color ?? blend(main.color, "#252128", 0.48),

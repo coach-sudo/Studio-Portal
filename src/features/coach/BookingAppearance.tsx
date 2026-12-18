@@ -17,17 +17,42 @@ export function BookingAppearance({
   update,
   url,
   banner,
+  logo,
   loading,
 }: {
   form: StudioSettings;
   update: (changes: Partial<StudioSettings["bookingPage"]>) => void;
   url?: string;
   banner?: Palette;
+  logo?: Palette;
   loading: boolean;
 }) {
   const page = form.bookingPage;
   const source = page.colorSource ?? "custom";
-  const colors = bookingColors(page, form.branding, banner);
+  const image = source === "logo" ? logo : banner;
+  const colors = bookingColors(page, form.branding, image);
+  const sources = [
+    ["banner", "Banner", !!url],
+    ["logo", "Coach logo", !!form.branding.logoUrl],
+    ["portal", "Studio colors", true],
+    ["custom", "Custom", true],
+  ] as const;
+  const choices = (
+    [
+      ["primary", "Main"],
+      ["secondary", "Secondary"],
+      ["accent", "Accent"],
+      ["background", "Background"],
+    ] as const
+  )
+    .filter(([key]) => key !== "accent" || source === "portal" || image?.accent)
+    .map(([key, label]) => ({
+      key,
+      label,
+      color: bookingColors({ ...page, colorSwatch: key }, form.branding, image)
+        .primary,
+    }));
+  const fromImage = source === "banner" || source === "logo";
   const variant = page.colorVariant ?? "original";
   const [view, setView] = useState<"private" | "group">("group");
   const group = view === "group";
@@ -36,50 +61,99 @@ export function BookingAppearance({
       <div className="appearance-tools">
         <h3>Booking page colors</h3>
         <p>
-          One theme for private lessons and group classes. Preview changes
-          before saving.
+          Choose a main color. Buttons, icons and highlights use matching shades
+          on both booking pages.
         </p>
         <div
-          className="appearance-switch"
+          className="appearance-sources"
           role="group"
           aria-label="Color source"
         >
-          {(
-            [
-              ["portal", "Match portal"],
-              ["banner", "From banner"],
-              ["custom", "Custom"],
-            ] as const
-          ).map(([key, title]) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={source === key}
-              disabled={key === "banner" && !url}
-              onClick={() =>
-                update({
-                  colorSource: key,
-                  ...(key === "custom" && !page.customColors
-                    ? { customColors: colors }
-                    : {}),
-                })
-              }
-            >
-              {title}
-            </button>
-          ))}
+          {sources.map(([key, title, enabled]) => {
+            const sample =
+              key === "logo" ? logo : key === "banner" ? banner : undefined;
+            const palette = bookingColors(
+              { ...page, colorSource: key, colorSwatch: "primary" },
+              form.branding,
+              sample,
+            );
+            return (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={source === key}
+                disabled={!enabled}
+                onClick={() => {
+                  if (source !== key)
+                    update({
+                      colorSource: key,
+                      colorSwatch: "primary",
+                      colorVariant: "original",
+                      ...(key === "custom" && !page.customColors
+                        ? { customColors: colors }
+                        : {}),
+                    });
+                }}
+              >
+                <span aria-hidden="true">
+                  {enabled &&
+                  (key === "portal" || key === "custom" || sample) ? (
+                    [
+                      palette.primary,
+                      palette.secondary,
+                      palette.background,
+                    ].map((c, i) => (
+                      <i key={i} style={{ backgroundColor: c }} />
+                    ))
+                  ) : (
+                    <i />
+                  )}
+                </span>
+                {title}
+              </button>
+            );
+          })}
         </div>
-        {!url && (
-          <a href="#class-header-file">Add a banner to use its colors</a>
+        {(!url || !form.branding.logoUrl) && (
+          <p className="source-hint">
+            {!url && <a href="#class-header-file">Add a banner below.</a>}{" "}
+            {!form.branding.logoUrl && "Add a logo in Profile and branding."}
+          </p>
         )}
-        {source === "banner" && (
+        {fromImage && !image && (
           <p role="status">
             {loading
               ? "Finding colors…"
-              : banner
-                ? "Colors sampled from your group class banner."
-                : "Couldn’t sample this image. Using studio defaults. Try another image or choose Custom."}
+              : "This image couldn't be sampled. Showing default colors. Choose another source or upload a different image."}
           </p>
+        )}
+        {source !== "custom" && (!fromImage || image) && (
+          <div
+            className="appearance-swatches"
+            role="group"
+            aria-label="Main color"
+          >
+            {choices.map(({ key, label, color }) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={
+                  (page.colorSwatch === "accent" &&
+                  source !== "portal" &&
+                  !image?.accent
+                    ? "primary"
+                    : (page.colorSwatch ?? "primary")) === key
+                }
+                title={label + " " + color}
+                onClick={() =>
+                  update({ colorSwatch: key, colorVariant: "original" })
+                }
+              >
+                <i style={{ backgroundColor: color }} />
+                {label}
+              </button>
+            ))}
+          </div>
         )}
         {source === "custom" && (
           <div className="appearance-pickers">
@@ -134,12 +208,14 @@ export function BookingAppearance({
                 aria-pressed={key === variant}
                 onClick={() => update({ colorVariant: key })}
               >
-                <span aria-hidden="true">
-                  {[palette.background, palette.primary, palette.secondary].map(
-                    (c, i) => (
-                      <i key={i} style={{ backgroundColor: c }} />
-                    ),
-                  )}
+                <span aria-hidden="true" style={themeStyle(palette)}>
+                  {[
+                    "var(--book-bg)",
+                    "var(--book-primary)",
+                    "var(--book-tint)",
+                  ].map((c, i) => (
+                    <i key={i} style={{ backgroundColor: c }} />
+                  ))}
                 </span>
                 {label}
               </button>
@@ -179,6 +255,11 @@ export function BookingAppearance({
             classes={group}
             studio={{ ...form, bookingPage: { ...page, classHeaderUrl: url } }}
           />
+          {page.showTrustRow && (
+            <div className="preview-highlight">
+              {group ? "Group learning" : "Live availability"}
+            </div>
+          )}
           <span>
             {group
               ? page.registerLabel || "Register"

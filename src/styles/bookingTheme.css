@@ -11,7 +11,7 @@
   min-height: 100svh;
 }
 .booking-public[data-booking-theme] {
-  --tint: color-mix(in srgb, var(--book-secondary) 10%, var(--book-paper));
+  --tint: var(--book-tint);
   --edge: color-mix(in srgb, var(--book-primary) 13%, #eee);
   --card-ink: #1c1923;
   --card-muted: #4c4854;

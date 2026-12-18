@@ -94,3 +94,69 @@ it("maintains readable text across all arrangements and both dark and light back
         ).toBeGreaterThanOrEqual(4.5);
     }
 });
+
+it("uses the selected logo or banner swatch and derives highlights only from the main color", () => {
+  const image = {
+    primary: "#133f57",
+    secondary: "#a32247",
+    background: "#fafafa",
+  };
+  for (const colorSource of ["banner", "logo"] as const) {
+    const source = { ...page, colorSource, colorSwatch: "secondary" as const };
+    expect(bookingColors(source, branding, image).primary).toBe("#a32247");
+    expect(
+      bookingColors(source, branding, { ...image, secondary: "#207843" })
+        .primary,
+    ).toBe("#207843");
+    expect(bookingColors(source, branding)).toEqual(baseColors);
+  }
+  const style = (color: string) =>
+    themeStyle({ ...image, secondary: color }) as Record<string, string>;
+  expect(style("#220000")["--book-secondary"]).toBe(
+    style("#002233")["--book-secondary"],
+  );
+  expect(style("#002233")["--book-secondary"]).not.toBe(image.primary);
+});
+it("offers all four saved studio colors", () => {
+  const brand = {
+    ...branding,
+    primaryColor: "#001122",
+    secondaryColor: "#334455",
+    accentColor: "#667788",
+    surfaceColor: "#99aabb",
+  };
+  const shades = (
+    ["primary", "secondary", "accent", "background"] as const
+  ).map(
+    (colorSwatch) =>
+      bookingColors({ ...page, colorSource: "portal", colorSwatch }, brand)
+        .primary,
+  );
+  expect(shades).toEqual([
+    brand.primaryColor,
+    brand.secondaryColor,
+    brand.accentColor,
+    brand.surfaceColor,
+  ]);
+});
+
+it("keeps a smaller accent hue available on uploaded artwork", () => {
+  const pixels = new Uint8ClampedArray(
+    [
+      ...Array(100).fill([250, 250, 250, 255]),
+      ...Array(12).fill([120, 12, 11, 255]),
+      ...Array(8).fill([10, 110, 12, 255]),
+      [15, 20, 170, 255],
+    ].flat(),
+  );
+  const palette = sampleBanner(pixels)!;
+  expect(palette.accent).toBe("#0f14aa");
+  for (const colorSource of ["logo", "banner"] as const)
+    expect(
+      bookingColors(
+        { ...page, colorSource, colorSwatch: "accent" },
+        branding,
+        palette,
+      ).primary,
+    ).toBe(palette.accent);
+});
