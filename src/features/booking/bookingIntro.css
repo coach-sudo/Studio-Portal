@@ -1,0 +1,99 @@
+.catalog-intro {
+  display: grid;
+  gap: 20px;
+  color: var(--book-ink);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.catalog-intro .intro-copy {
+  align-self: center;
+  min-width: 0;
+}
+.catalog-intro .intro-copy :is(h1, strong) {
+  display: block;
+  font-size: clamp(29px, 5.1cqw, 48px);
+  font-weight: 800;
+  line-height: 1.09;
+  letter-spacing: -0.045em;
+  margin: 0;
+  color: inherit;
+  text-wrap: balance;
+}
+.catalog-intro .intro-copy p {
+  margin: 10px 0 0;
+  font-size: clamp(15px, 2.2cqw, 20px);
+  line-height: 1.42;
+  color: var(--book-muted);
+  white-space: pre-line;
+  max-width: 76ch;
+}
+.catalog-intro .intro-copy small {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--book-detail);
+  font-weight: 750;
+  margin-bottom: 10px;
+}
+.catalog-intro .intro-copy p.booking-coach {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--book-accent);
+}
+.booking-public .catalog-intro .class-header-photo,
+.appearance-preview .catalog-intro img {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  border: 0;
+  box-shadow: none;
+  align-self: center;
+}
+.catalog-intro.overlay-title:has(img) {
+  isolation: isolate;
+  position: relative;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #17131d;
+  gap: 0;
+}
+.catalog-intro.overlay-title:has(img) img {
+  grid-area: 1/1;
+  align-self: stretch;
+  height: 100% !important;
+  min-height: 0;
+  min-width: 0;
+  object-position: center;
+}
+.catalog-intro.overlay-title:has(img)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    #100b1bef 0%,
+    #100b1bbe 48%,
+    #100b1b11 96%
+  );
+  z-index: 1;
+}
+.catalog-intro.overlay-title:has(img) .intro-copy {
+  position: relative;
+  z-index: 2;
+  grid-area: 1/1;
+  padding: clamp(18px, 4.3cqw, 52px);
+  width: 65%;
+  color: white;
+}
+.catalog-intro.overlay-title:has(img) .intro-copy :is(p, small) {
+  color: inherit;
+}
+@container (max-width:580px) {
+  .catalog-intro.overlay-title:has(img) .intro-copy {
+    width: 84%;
+  }
+  .catalog-intro.overlay-title:has(img) .intro-copy :is(h1, strong) {
+    font-size: 25px;
+  }
+}

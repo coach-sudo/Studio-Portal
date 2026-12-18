@@ -31,6 +31,8 @@ export function headerStyle(page: StudioSettings["bookingPage"]) {
       "% " +
       (page.classHeaderPosition ?? 50) +
       "%",
-    backgroundColor: "var(--app-surface-soft, #f4f3ee)",
+    backgroundColor: "transparent",
+    aspectRatio: page.classHeaderFit === "cover" ? "2 / 1" : "auto",
+    height: "auto",
   };
 }

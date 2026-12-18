@@ -19,6 +19,29 @@ const renderApp = (path: string) =>
   );
 
 describe("interactive booking flows", () => {
+  it("sorts and filters lessons and resets the controls when switching catalogs", async () => {
+    const user = userEvent.setup();
+    renderApp("/book");
+    const sort = await screen.findByRole("combobox", { name: "Sort by" });
+    await user.selectOptions(sort, "name");
+    const titles = screen
+      .getAllByRole("heading", { level: 3 })
+      .map((h) => h.textContent || "");
+    expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+    await user.click(screen.getByRole("button", { name: "Filter" }));
+    await user.selectOptions(screen.getByLabelText("Format"), "in_person");
+    expect(
+      screen.getByRole("button", { name: "Filter (1)" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Group classes" }));
+    expect(
+      await screen.findByRole("combobox", { name: "Sort by" }),
+    ).toHaveValue("default");
+    expect(screen.getByRole("button", { name: "Filter" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
   it("connects private lessons to scheduled classes and opens the exact registration", async () => {
     const user = userEvent.setup();
     renderApp("/book");
@@ -110,6 +133,31 @@ describe("interactive booking flows", () => {
       await screen.findByText(/selection is no longer available/),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Student name")).not.toBeInTheDocument();
+  });
+  it("previews color arrangements and keeps the choice in booking settings", async () => {
+    const user = userEvent.setup();
+    renderApp("/coach/settings?panel=public");
+    const preview = await screen.findByRole("region", {
+      name: "Booking page preview",
+    });
+    await user.click(screen.getByRole("button", { name: "Match portal" }));
+    const original = preview.style.getPropertyValue("--book-primary");
+    await user.click(screen.getByRole("button", { name: "Bold background" }));
+    expect(preview.style.getPropertyValue("--book-bg")).toBe(original);
+    await user.click(
+      screen.getByRole("button", { name: "Save booking pages" }),
+    );
+    await screen.findByText("Booking pages saved.");
+    await user.click(screen.getByRole("button", { name: "Headshot and bio" }));
+    await user.click(
+      screen.getByRole("button", { name: "Public booking pages" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Bold background" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.getByRole("button", { name: "Match portal" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
   it("previews, saves and removes the group class header in Settings", async () => {
     const user = userEvent.setup();

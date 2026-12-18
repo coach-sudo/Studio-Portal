@@ -1,3 +1,6 @@
+import { useBannerColors } from "./useBannerColors";
+import { bookingColors, arrange, themeStyle } from "../../domain/bookingColors";
+import "../../styles/bookingTheme.css";
 import { classDates } from "../../domain/publicClasses";
 import "../../styles/booking.css";
 import "../../styles/public.css";
@@ -270,6 +273,14 @@ export function PublicBooking({
       ? "Booking · Coach’D"
       : `${studio.name} — ${slug ? "Book a session" : "Booking"} · Coach’D`;
   }, [catalogLoading, slug, studio.name]);
+  const page = studio.bookingPage;
+  const { colors } = useBannerColors(
+    page.colorSource === "banner" ? page.classHeaderUrl : undefined,
+    page.bannerColors,
+  );
+  const theme = themeStyle(
+    arrange(bookingColors(page, studio.branding, colors), page.colorVariant),
+  );
   const serviceForGift = giftPackageId
     ? services.find((service) => service.slug === slug)
     : undefined;
@@ -360,7 +371,7 @@ export function PublicBooking({
   const catalogDates =
     !initialOfferingId && relatedDates.length ? relatedDates : dates;
   return (
-    <main className="booking-public">
+    <main className="booking-public" data-booking-theme="" style={theme}>
       {personalGift ? (
         <header className="gift-booking-coach">
           {personalGift.coach.photo && (
@@ -512,6 +523,7 @@ export function PublicBooking({
         />
       ) : !catalogLoading && (isDemoMode || !catalogError) ? (
         <LiveServiceCatalog
+          key={groupPage?"classes":"private"}
           services={services.filter(
             (service) => service.category === "private",
           )}
