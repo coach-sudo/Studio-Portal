@@ -8,9 +8,6 @@ import { InstallPrompt } from "../components/InstallPrompt";
 const AuthGate = lazy(() =>
   import("./AuthRoutes").then((module) => ({ default: module.AuthGate })),
 );
-const PortalRole = lazy(() =>
-  import("./AuthRoutes").then((module) => ({ default: module.PortalRole })),
-);
 const RoleLanding = lazy(() =>
   import("./AuthRoutes").then((module) => ({ default: module.RoleLanding })),
 );
@@ -160,14 +157,7 @@ function AppRoutes() {
         <Route path="/gift/claim/:token" element={<PackageGift />} />
         <Route path="/gift/:definitionId" element={<PackageGift />} />
         <Route path="/package/:definitionId" element={<PackageLanding />} />
-        <Route
-          path="/portal/*"
-          element={
-            <AuthGate role="portal">
-              <PortalRole />
-            </AuthGate>
-          }
-        />
+        <Route path="/portal/*" element={<AuthGate role="portal" />} />
         <Route
           path="/student/*"
           element={<LegacyPortalRedirect legacyPrefix="student" />}

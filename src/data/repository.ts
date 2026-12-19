@@ -428,9 +428,6 @@ export async function loadStudioSnapshot(
       (row: any) => [row.id, row.storage_path] as [string, string],
     ),
   );
-  const signedMaterialUrls = signAssetUrls
-    ? await signedUrlsForPaths(database, storagePaths)
-    : new Map<string, string>();
   const currentStudent = studentId
     ? studentRows.find((row: any) => row.id === studentId)
     : studentRows[0];
@@ -468,33 +465,33 @@ export async function loadStudioSnapshot(
     settings.branding?.coachProfilePhotoStoragePath,
     settings.dailyPopup.backgroundImageStoragePath,
   ].filter((value): value is string => Boolean(value));
-  const brandingUrls = signAssetUrls
-    ? await signedUrlsForPaths(database, brandingPaths)
+  const signedUrls = signAssetUrls
+    ? await signedUrlsForPaths(database, [...storagePaths, ...brandingPaths])
     : new Map<string, string>();
   if (settings.branding?.logoStoragePath)
     settings.branding = {
       ...settings.branding,
-      logoUrl: brandingUrls.get(settings.branding.logoStoragePath),
+      logoUrl: signedUrls.get(settings.branding.logoStoragePath),
     };
   if (settings.branding?.coachProfilePhotoStoragePath)
     settings.branding = {
       ...settings.branding,
-      coachProfilePhotoUrl: brandingUrls.get(
+      coachProfilePhotoUrl: signedUrls.get(
         settings.branding.coachProfilePhotoStoragePath,
       ),
     };
   if (settings.bookingPage?.classHeaderStoragePath)
     settings.bookingPage = {
       ...settings.bookingPage,
-      classHeaderUrl: brandingUrls.get(settings.bookingPage.classHeaderStoragePath),
+      classHeaderUrl: signedUrls.get(settings.bookingPage.classHeaderStoragePath),
     };
   if (settings.bookingPage?.headshotStoragePath)
     settings.bookingPage = {
       ...settings.bookingPage,
-      headshotUrl: brandingUrls.get(settings.bookingPage.headshotStoragePath),
+      headshotUrl: signedUrls.get(settings.bookingPage.headshotStoragePath),
     };
   const dailyPopupBackgroundUrl = settings.dailyPopup.backgroundImageStoragePath
-    ? brandingUrls.get(settings.dailyPopup.backgroundImageStoragePath)
+    ? signedUrls.get(settings.dailyPopup.backgroundImageStoragePath)
     : undefined;
   if (settings.dailyPopup.backgroundImageStoragePath)
     settings.dailyPopup = {
@@ -541,7 +538,7 @@ export async function loadStudioSnapshot(
       notificationPreferences: r.notification_preferences,
       profilePhotoAssetId: r.profile_photo_asset_id,
       profilePhotoUrl: r.profile_photo_asset_id
-        ? signedMaterialUrls.get(
+        ? signedUrls.get(
             profileAssetPaths.get(r.profile_photo_asset_id) || "",
           )
         : undefined,
@@ -636,7 +633,7 @@ export async function loadStudioSnapshot(
         approvalStatus: r.approval_status,
         storagePath: r.storage_path,
         externalUrl: r.storage_path
-          ? signedMaterialUrls.get(r.storage_path)
+          ? signedUrls.get(r.storage_path)
           : r.external_url,
         caption: r.caption,
         mimeType: r.mime_type,
