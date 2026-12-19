@@ -11,6 +11,9 @@ import "./styles/tokens.css";
 import "./styles/product.css";
 import "./styles/connected.css";
 
+// Allow the app to start even on a slow font connection.
+const fonts = document.querySelector<HTMLLinkElement>("#studio-fonts");
+if (fonts) fonts.media = "all";
 installWorkspaceHistoryGuard();
 const queryClient = new QueryClient({
   defaultOptions: {

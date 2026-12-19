@@ -277,9 +277,11 @@ export function BookingFlow({
     setGuardian(booker.guardianName || "");
     setGuardianEmail(booker.guardianEmail || "");
   }, [booker]);
-  const demoSlots = useMemo(
+  const continuationStart = continuation?.startsAt;
+  const needsAvailability = live && service.category === "private";
+  const localSlots = useMemo(
     () =>
-      service.category === "private"
+      needsAvailability || continuationStart ? [] : service.category === "private"
         ? buildAvailability({
             service,
             rules: store.snapshot.availabilityRules,
@@ -305,10 +307,13 @@ export function BookingFlow({
                   new Date(offering.startsAt).getTime() +
                     service.durationMinutes * 60_000,
                 ).toISOString(),
-              label: `${formatStudioTime(offering.startsAt, visitorTimezone())} · ${remainingCapacity(offering.capacity, offering.enrolled)} spots`,
+              label: `${formatStudioTime(offering.startsAt, bookingTimezone)} · ${remainingCapacity(offering.capacity, offering.enrolled)} spots`,
             })),
     [
       offerings,
+      continuationStart,
+      bookingTimezone,
+      needsAvailability,
       service,
       store.snapshot.availabilityExceptions,
       store.snapshot.availabilityRules,
@@ -316,13 +321,20 @@ export function BookingFlow({
       store.snapshot.settings.bookingDefaults.visibleSlotsPercent,
     ],
   );
-  const [slots, setSlots] = useState(continuation ? [] : demoSlots);
+  const [availability, setAvailability] = useState<{
+    serviceId: string;
+    start?: string;
+    slots: typeof localSlots;
+  }>();
+  const liveSlots = availability?.serviceId === service.id && availability.start === continuationStart
+    ? availability.slots : undefined;
+  const slots = needsAvailability && liveSlots ? liveSlots : localSlots;
   useEffect(() => {
-    setSlots(continuation ? [] : demoSlots);
-    if (!live || service.category !== "private") return;
+    if (!needsAvailability) return;
+    const controller = new AbortController();
     const request = new URLSearchParams({ serviceId: service.id });
-    if (continuation) request.set("from", continuation.startsAt);
-    fetch(`/api/v2/public/booking/availability?${request}`)
+    if (continuationStart) request.set("from", continuationStart);
+    fetch(`/api/v2/public/booking/availability?${request}`, { signal: controller.signal })
       .then((response) =>
         response.ok
           ? response.json()
@@ -330,26 +342,29 @@ export function BookingFlow({
               .json()
               .then((body) => Promise.reject(new Error(body.message))),
       )
-      .then((payload: { slots: { startsAt: string; endsAt: string }[] }) =>
-        setSlots(
-          payload.slots
+      .then((payload: { slots: { startsAt: string; endsAt: string }[] }) => {
+        if (controller.signal.aborted) return;
+        setAvailability({
+          serviceId: service.id,
+          start: continuationStart,
+          slots: payload.slots
             .filter(
               (item) =>
-                !continuation ||
-                Date.parse(item.startsAt) === Date.parse(continuation.startsAt),
+                !continuationStart ||
+                Date.parse(item.startsAt) === Date.parse(continuationStart),
             )
             .map((item) => ({
               ...item,
-              label: formatStudioTime(item.startsAt, visitorTimezone()),
+              label: formatStudioTime(item.startsAt, bookingTimezone),
             })),
-        ),
-      )
-      .catch((reason) =>
-        setError(
-          reason.message || "Live availability is temporarily unavailable.",
-        ),
-      );
-  }, [continuation, demoSlots, live, service.category, service.id]);
+        });
+      })
+      .catch((reason) => {
+        if (!controller.signal.aborted)
+          setError(reason.message || "Live availability is temporarily unavailable.");
+      });
+    return () => controller.abort();
+  }, [continuationStart, needsAvailability, service.id, bookingTimezone]);
   const canSkipDates =
     service.category === "private" &&
     service.paymentPolicies.some(
@@ -366,31 +381,33 @@ export function BookingFlow({
     (date) => !skippedStarts.includes(date),
   );
   useEffect(() => setSkippedStarts([]), [slot, recurrence, proposedCount]);
-  const dayKey = (value: string | Date) =>
-    studioDateKey(value, bookingTimezone);
-  const [selectedDay, setSelectedDay] = useState("");
-  useEffect(() => {
-    const availableDays = [
-      ...new Set(slots.map((item) => dayKey(item.startsAt))),
-    ];
-    if (!availableDays.includes(selectedDay))
-      setSelectedDay(availableDays[0] || "");
-  }, [selectedDay, slots]);
+  const slotsByDay = useMemo(() => {
+    const days = new Map<string, typeof slots>();
+    for (const item of slots) {
+      const key = studioDateKey(item.startsAt, bookingTimezone);
+      const group = days.get(key);
+      if (group) group.push(item);
+      else days.set(key, [item]);
+    }
+    return days;
+  }, [slots, bookingTimezone]);
+  const [requestedDay, setSelectedDay] = useState("");
+  const selectedDay = slotsByDay.has(requestedDay)
+    ? requestedDay
+    : slotsByDay.keys().next().value || "";
   const calendarDays = useMemo(
     () =>
       Array.from({ length: 45 }, (_, index) => {
-        const value = continuation
-          ? new Date(continuation.startsAt)
+        const value = continuationStart
+          ? new Date(continuationStart)
           : new Date();
         value.setHours(12, 0, 0, 0);
         value.setDate(value.getDate() + index);
         return value;
       }),
-    [continuation],
+    [continuationStart],
   );
-  const daySlots = slots.filter(
-    (item) => dayKey(item.startsAt) === selectedDay,
-  );
+  const daySlots = slotsByDay.get(selectedDay) || [];
   const chosen = slots.find((item) => item.startsAt === slot);
   const chosenOffering = initialOffering ?? offerings.find(
     (item) =>
@@ -818,10 +835,8 @@ export function BookingFlow({
                   ),
                 )}
                 {calendarDays.map((day) => {
-                  const key = dayKey(day);
-                  const count = slots.filter(
-                    (item) => dayKey(item.startsAt) === key,
-                  ).length;
+                  const key = studioDateKey(day, bookingTimezone);
+                  const count = slotsByDay.get(key)?.length ?? 0;
                   return (
                     <button
                       key={key}
@@ -875,7 +890,10 @@ export function BookingFlow({
                 </button>
               ))}
             </div>
-            {!slots.length && (
+            {needsAvailability && !liveSlots && !error && (
+              <p role="status">Loading available times…</p>
+            )}
+            {!slots.length && (!needsAvailability || liveSlots) && !error && (
               <p className="inline-error">
                 No bookable times are currently available. The studio may be
                 fully booked or weekly hours may not be published yet.

@@ -300,23 +300,63 @@ async function publicServices(request: Request, context: Context) {
         personalizedStudentId = own.data[0].id;
     }
   }
-  const pricingRules = new Map<string, LessonRate>();
-  if (personalizedStudentId) {
-    const at = new Date().toISOString();
-    await Promise.all(
-      (services ?? []).filter(item => item.category !== "group_class").map(async ({ id }) => {
-        const rate = await personalizedRate(
-          db,
-          studioId,
-          personalizedStudentId!,
-          id,
-          at,
-        );
-        if (rate) pricingRules.set(id, rate);
-      }),
-    );
+  const branding = { ...(studio.settings?.branding || {}) };
+  delete branding.coachProfilePhotoUrl;
+  delete branding.coachProfilePhotoStoragePath;
+  delete branding.coachProfilePhotoPosition;
+  const bookingPage = { ...studio.settings?.bookingPage };
+  async function publicPhoto(path: unknown) {
+    if (typeof path !== "string" || !path.startsWith(studioId + "/")) return;
+    const { data: image } = await db.from("file_assets").select("id")
+      .eq("studio_id", studioId)
+      .eq("storage_path", path)
+      .eq("visibility", "public_actor")
+      .is("owner_student_id", null)
+      .in("mime_type", ["image/jpeg", "image/png", "image/webp"])
+      .maybeSingle();
+    if (!image) return;
+    const { data } = await db.storage.from("studio-materials").createSignedUrl(path, 3600);
+    return data?.signedUrl;
   }
-  const arrival = services?.some(item=>item.location_options.includes("in_person")) ? (await db.rpc("ip01_arrival",{p:{op:"public",studio:studioId}})).data : null;
+  const path = bookingPage.headshotStoragePath;
+  async function publicLogo() {
+    if (!branding.logoStoragePath) return;
+    delete branding.logoUrl;
+    const { data: signed } = await db.storage
+      .from("studio-materials")
+      .createSignedUrl(branding.logoStoragePath, 3600);
+    if (signed?.signedUrl) branding.logoUrl = signed.signedUrl;
+  }
+  async function loadPricing() {
+    const pricingRules = new Map<string, LessonRate>();
+    if (personalizedStudentId) {
+      const at = new Date().toISOString();
+      await Promise.all(
+        (services ?? []).filter(item => item.category !== "group_class").map(async ({ id }) => {
+          const rate = await personalizedRate(
+            db,
+            studioId,
+            personalizedStudentId!,
+            id,
+            at,
+          );
+          if (rate) pricingRules.set(id, rate);
+        }),
+      );
+    }
+    return pricingRules;
+  }
+  const [pricingRules, arrival, scheduled, banner, portrait] = await Promise.all([
+    loadPricing(),
+    services?.some(item => item.location_options.includes("in_person"))
+      ? db.rpc("ip01_arrival", { p: { op: "public", studio: studioId } }).then(result => result.data)
+      : null,
+    scheduledClasses(db, studioId, offerings || []),
+    publicPhoto(bookingPage.classHeaderStoragePath),
+    bookingPage.showCoachIntro !== false && !bookingPage.hideHeadshot
+      ? publicPhoto(path) : undefined,
+    publicLogo(),
+  ]);
   const normalizedServices = (services || [])
       .map((item) => {
         const rate = pricingRules.get(item.id);
@@ -342,19 +382,7 @@ async function publicServices(request: Request, context: Context) {
           personalized: Boolean(rate),
         };
       })
-      .filter((item) => item.location_options.length>0 && item.payment_policies.length > 0),
-    branding = { ...(studio.settings?.branding || {}) };
-  delete branding.coachProfilePhotoUrl;
-  delete branding.coachProfilePhotoStoragePath;
-  delete branding.coachProfilePhotoPosition;
-  if (branding.logoStoragePath) {
-    delete branding.logoUrl;
-    const { data: signed } = await db.storage
-      .from("studio-materials")
-      .createSignedUrl(branding.logoStoragePath, 3600);
-    if (signed?.signedUrl) branding.logoUrl = signed.signedUrl;
-  }
-  const scheduled = await scheduledClasses(db, studioId, offerings || []);
+      .filter((item) => item.location_options.length>0 && item.payment_policies.length > 0);
   const dates = scheduled.flatMap(date => {
     const service = normalizedServices.find(item => item.id === date.service_id);
     if (!service || service.category !== "group_class" ||
@@ -363,26 +391,6 @@ async function publicServices(request: Request, context: Context) {
       return [];
     return [{ ...date, title: service.name, description: service.description }];
   });
-  const bookingPage = { ...studio.settings?.bookingPage };
-  async function publicPhoto(path: unknown) {
-    if (typeof path !== "string" || !path.startsWith(studioId + "/")) return;
-    const { data: image } = await db.from("file_assets").select("id")
-      .eq("studio_id", studioId)
-      .eq("storage_path", path)
-      .eq("visibility", "public_actor")
-      .is("owner_student_id", null)
-      .in("mime_type", ["image/jpeg", "image/png", "image/webp"])
-      .maybeSingle();
-    if (!image) return;
-    const { data } = await db.storage.from("studio-materials").createSignedUrl(path, 3600);
-    return data?.signedUrl;
-  }
-  const path = bookingPage.headshotStoragePath;
-  const [banner, portrait] = await Promise.all([
-    publicPhoto(bookingPage.classHeaderStoragePath),
-    bookingPage.showCoachIntro !== false && !bookingPage.hideHeadshot
-      ? publicPhoto(path) : undefined,
-  ]);
   delete bookingPage.classHeaderStoragePath;
   bookingPage.classHeaderUrl = banner;
   if (!banner) delete bookingPage.classHeaderAlt;
@@ -431,13 +439,23 @@ async function availability(url: URL) {
   if (serviceError || !service)
     throw serviceError || new Error("SERVICE_NOT_FOUND");
   if (service.category === "group_class") return [];
+  const absoluteHorizon =
+    Date.now() + Number(service.booking_horizon_days) * 86400000;
+  if (from.getTime() > absoluteHorizon) return [];
+  const horizon = new Date(
+    Math.min(from.getTime() + 45 * 86400000, absoluteHorizon),
+  );
   const [
+    busy,
     { data: rules, error: rulesError },
     { data: exceptions, error: exceptionsError },
     { data: lessons, error: lessonsError },
     { data: holds, error: holdsError },
     { data: studio, error: studioError },
   ] = await Promise.all([
+    googleAccessToken().then((token) =>
+      googleFreeBusy(token, from.toISOString(), horizon.toISOString()),
+    ),
     db
       .from("availability_rules")
       .select("*")
@@ -466,18 +484,6 @@ async function availability(url: URL) {
   ]);
   if (rulesError || exceptionsError || lessonsError || holdsError || studioError)
     throw rulesError || exceptionsError || lessonsError || holdsError || studioError;
-  const absoluteHorizon =
-    Date.now() + Number(service.booking_horizon_days) * 86400000;
-  if (from.getTime() > absoluteHorizon) return [];
-  const horizon = new Date(
-      Math.min(from.getTime() + 45 * 86400000, absoluteHorizon),
-    ),
-    token = await googleAccessToken(),
-    busy = await googleFreeBusy(
-      token,
-      from.toISOString(),
-      horizon.toISOString(),
-    );
   const blocks = [
     ...(lessons || []),
     ...(holds || []),

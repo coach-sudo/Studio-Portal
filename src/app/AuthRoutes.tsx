@@ -5,11 +5,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ensureQueryIdentityIsolation } from "../data/queryIdentity";
 import type { Session } from "@supabase/supabase-js";
 
-const StudentPortal = lazy(() =>
+const loadStudentPortal = () =>
   import("../features/student/StudentPortal").then((module) => ({
     default: module.StudentPortal,
-  })),
-);
+  }));
+const StudentPortal = lazy(loadStudentPortal);
 
 export function RoleLanding() {
   const [destination, setDestination] = useState<string>();
@@ -78,70 +78,18 @@ export function RoleLanding() {
   );
 }
 
-export function PortalRole() {
-  const [role, setRole] = useState<"student" | "guardian">();
-  useEffect(() => {
-    let active = true;
-    const resolve = async () => {
-      if (!supabase) {
-        if (active) setRole("student");
-        return;
-      }
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) return;
-      const [{ data: owned }, { data: related }, { data: accounts }] =
-        await Promise.all([
-          supabase
-            .from("students")
-            .select("id")
-            .eq("user_id", session.user.id)
-            .eq("portal_enabled", true)
-            .limit(1),
-          supabase
-            .from("linked_contacts")
-            .select("id")
-            .eq("user_id", session.user.id)
-            .eq("portal_enabled", true)
-            .limit(1),
-          supabase
-            .from("portal_accounts")
-            .select("account_type")
-            .eq("user_id", session.user.id),
-        ]);
-      const hasStudentAccount = accounts?.some(
-        (account) => account.account_type === "student",
-      );
-      if (active)
-        setRole(
-          owned?.length || hasStudentAccount
-            ? "student"
-            : related?.length
-              ? "guardian"
-              : "guardian",
-        );
-    };
-    void resolve();
-    return () => {
-      active = false;
-    };
-  }, []);
-  return role ? (
-    <StudentPortal role={role} />
-  ) : (
-    <div className="loading">Opening the right workspace…</div>
-  );
-}
-
 export function AuthGate({
   role,
   children,
 }: {
   role: "coach" | "portal";
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const queryClient = useQueryClient();
+  const opensPortal = role === "portal" && children === undefined;
+  const [portalRole, setPortalRole] = useState<"student" | "guardian">(
+    "student",
+  );
   useEffect(() => {
     if (supabase) ensureQueryIdentityIsolation(queryClient, supabase.auth);
   }, [queryClient]);
@@ -166,6 +114,7 @@ export function AuthGate({
         return;
       }
       if (role === "coach") {
+        void import("../components/AppShell").catch(() => {});
         const { data, error } = await client
           .from("memberships")
           .select("id")
@@ -174,9 +123,11 @@ export function AuthGate({
         update(error ? "unavailable" : data?.length ? "allowed" : "role_home");
         return;
       }
+      if (opensPortal) void loadStudentPortal().catch(() => {});
       const [
         { data: owned, error: ownedError },
         { data: related, error: relatedError },
+        accounts,
       ] = await Promise.all([
         client
           .from("students")
@@ -190,7 +141,23 @@ export function AuthGate({
           .eq("user_id", session.user.id)
           .eq("portal_enabled", true)
           .limit(1),
+        opensPortal
+          ? client
+              .from("portal_accounts")
+              .select("account_type")
+              .eq("user_id", session.user.id)
+          : null,
       ]);
+      if (!active || current !== revision) return;
+      if (opensPortal)
+        setPortalRole(
+          (!ownedError && owned?.length) ||
+            accounts?.data?.some(
+              (account) => account.account_type === "student",
+            )
+            ? "student"
+            : "guardian",
+        );
       update(
         (!ownedError && owned?.length) || (!relatedError && related?.length)
           ? "allowed"
@@ -240,7 +207,7 @@ export function AuthGate({
       scheduler.port2.close();
       data.subscription.unsubscribe();
     };
-  }, [role, retry]);
+  }, [role, retry, opensPortal]);
   if (state === "checking")
     return <div className="loading">Verifying secure access…</div>;
   if (state === "login")
@@ -266,5 +233,5 @@ export function AuthGate({
         </button>
       </div>
     );
-  return children;
+  return opensPortal ? <StudentPortal role={portalRole} /> : children;
 }
