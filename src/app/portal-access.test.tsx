@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { Suspense } from "react";
+import { createElement, Suspense } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { AuthGate } from "./AuthRoutes";
@@ -50,7 +50,10 @@ it.each([
         <MemoryRouter initialEntries={["/portal"]}>
           <Suspense fallback={null}>
             <Routes>
-              <Route path="/portal" element={<AuthGate role="portal" />} />
+              <Route
+                path="/portal"
+                element={createElement(AuthGate, { role: "portal" })}
+              />
               <Route path="/" element={<p>redirected</p>} />
             </Routes>
           </Suspense>
