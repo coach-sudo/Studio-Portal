@@ -264,7 +264,7 @@ describe("50 start-to-finish studio workflows", () => {
       await user.click(
         await screen.findByRole("button", { name: /New note/i }),
       );
-      const dialog = screen.getByRole("dialog");
+      const dialog = await screen.findByRole("dialog", { name: "New note" });
       pasteNote(dialog, "Private coaching observation.");
       expect(within(dialog).getByLabelText("Note")).toHaveTextContent(
         "Private coaching observation.",
@@ -282,7 +282,7 @@ describe("50 start-to-finish studio workflows", () => {
       await user.click(
         await screen.findByRole("button", { name: /New note/i }),
       );
-      const dialog = screen.getByRole("dialog");
+      const dialog = await screen.findByRole("dialog", { name: "New note" });
       pasteNote(dialog, "Great work today.");
       await user.click(
         within(dialog).getByRole("button", { name: "Review publication" }),

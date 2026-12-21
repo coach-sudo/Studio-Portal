@@ -15,3 +15,7 @@ The original `CoachD_Audited_Lookbook_v3_1_EDITOR_UPDATED.zip` and `CoachD_Actor
 ## Release B authority
 
 The owner authorized shared-foundation implementation after the independent privacy release. The audited v3.1 approved Coach references govern the serif hierarchy, forest navigation, quiet surfaces and spacing. The audited v4 control contract governs touch targets, word wrapping, pending states, focus, and overlay behavior. The existing Student and Household routes provide the pilot content and permissions. This milestone keeps the existing Today content and operational controls while bringing Up next and today's lesson list together at wide widths.
+
+## PRC-01 scope
+
+Apply the #133 baseline with the subsequent household, billing, classroom, scheduling, catalog and performance adaptations through #158. Coach’D is the platform. Workspace and catalog identities come from the authorized studio and person. Earlier pilot captures do not confer approval on a new candidate.

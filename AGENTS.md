@@ -13,3 +13,7 @@ Follow the [canonical release procedure](docs/release-safety.md) before proposin
 For a migration, prove affected previous and candidate app contracts against the transitional schema in isolation, including rollback after candidate writes. A PostgREST-wide hook requires explicit written approval and an isolated rehearsal of application and removal. For worker changes or operational holds, verify eligibility, in-flight work, recovery and rollback. Document each temporary hold's scope, reason, purpose, responsible operation, restoration condition, verification requirement, and current state. Update the existing release or incident record with the evidence.
 
 Stop before any production mutation, merge intended for publication, publication, or live acceptance action unless that action is authorized. After authorized publication, verify the exact locked deployment and observe the next natural cycle for the affected workers. Record durable business outcomes and any evidence still missing.
+
+## Reviewing AI-assisted changes
+
+Identify the observed defect and keep a failing example. Review generated code against its real callers, including draft recovery and permission boundaries. Check grouped selectors, specificity, dynamic markup and route order before removing styles. Compare synthetic screens at phone and desktop sizes, including keyboard use, slow responses and a second studio. Keep configured copy, meaningful status and exact destinations. Record retained exceptions and gaps in the existing registers.

@@ -44,3 +44,9 @@ Page headers take titles and contextual actions. They do not choose portrait URL
 - `StudioActorPages` keeps confirmation outside the scrolling preview and sends the selected revision through the existing review command. Approval and publication remain distinct.
 - `WritingArea.css` preserves visible emphasis in the editor and note readback with an italic font face and scoped style synthesis.
 - `StudentWorkspaceNotes` clears both note and lesson URL selections on dismissal. Shared overlays restore focus and scrolling, and editing keeps its existing draft protections.
+
+## PRC-01 ownership
+
+- Keep entry order from `main.tsx`. The historical `styles.css` and `cohesion.css` precede `app-system.css` layout, semantic tokens, product interactions and connected workspace adaptations. Keep booking theme, booking flow, introduction and appearance imports with their consumers. Dashboard, directory, billing, Actor and writing styles follow their feature imports.
+- `useOverlayFocus` shares the stack, keyboard trap, scroll lock and focus return across dialogs, drawers and announcements. `Dialog.closeDisabled` protects pending reviews. Use radios for an exclusive choice and `Toggle` for independent settings.
+- `groupLessonNotes` orders already scoped notes. Each workspace owns selection, filters and publication scope. `automationRulesQuery` shares read options only. `StudentWorkspace` loads the note composer on demand. The composer owns editing and private recovery.
