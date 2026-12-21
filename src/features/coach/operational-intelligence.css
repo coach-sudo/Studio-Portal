@@ -177,9 +177,6 @@
   .student-record-page .record-side {
     grid-template-columns: 1fr;
   }
-  .student-record-page .focus-grid {
-    grid-template-columns: 1fr;
-  }
   .record-add-menu {
     min-width: 0;
   }

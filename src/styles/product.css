@@ -924,8 +924,7 @@ input[type="radio"] {
 .editor-group .option-fieldset {
   margin: 0;
 }
-.workflow-dialog .form-actions button.primary,
-.student-page .student-quick-actions a.primary-contact-action {
+.workflow-dialog .form-actions button.primary {
   background: var(--forest);
   border-color: var(--forest);
   color: var(--on-forest);
@@ -946,28 +945,6 @@ input[type="radio"] {
 }
 .operational-counts a {
   text-decoration: none;
-}
-.account-balance-card {
-  border: 0;
-  background: var(--app-surface-soft);
-  border-radius: 16px;
-  padding: 24px;
-}
-.account-balance-card strong {
-  font-size: 36px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.account-balance-card span,
-.account-balance-card small {
-  font-size: 13px;
-}
-.account-balance-card {
-  color: var(--ink);
-}
-.account-balance-card small {
-  color: var(--muted);
-  opacity: 1;
 }
 .portal-notice {
   color: var(--color-success);
@@ -1156,7 +1133,6 @@ input[type="radio"] {
     scroll-behavior: auto !important;
   }
 }
-.compact-metrics > div,
 .header-actions > *,
 .workflow-form > label,
 .table-list article > div {
@@ -1174,9 +1150,6 @@ input[type="radio"] {
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-}
-.compact-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
 }
 /* Shared finish for every coach, learner and guardian workspace. */
 .workspace-summary {
@@ -1371,12 +1344,6 @@ input[type="radio"] {
   background: var(--app-surface);
   color: var(--ink);
 }
-@media (max-width: 600px) {
-  .table-list > article > .financial-amount {
-    grid-column: 1 / -1;
-    white-space: nowrap !important;
-  }
-}
 .setup-entry-choices {
   display: grid;
   gap: 14px;
@@ -1478,8 +1445,7 @@ input[type="radio"] {
   border-bottom: 1px solid var(--app-border);
   padding: var(--space-2) 0;
 }
-.actor-builder-viewport-controls button,
-.actor-builder-mobile-tabs button {
+.actor-builder-viewport-controls button {
   color: var(--ink);
   background: var(--app-surface-soft);
 }

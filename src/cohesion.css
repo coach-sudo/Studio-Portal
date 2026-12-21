@@ -147,36 +147,6 @@
 .assignment-actions button {
   position: static !important;
 }
-.material-preview {
-  padding: 13px 15px;
-}
-.material-preview summary {
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 800;
-}
-.material-preview img,
-.material-preview video,
-.material-preview object {
-  display: block;
-  width: 100%;
-  max-height: 70vh;
-  margin: 12px 0;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--wash);
-  object-fit: contain;
-}
-.material-preview object {
-  height: clamp(420px, 65vh, 760px);
-}
-.material-preview audio {
-  width: 100%;
-  margin: 12px 0;
-}
-.compact-metrics {
-  margin-bottom: 10px;
-}
 .credential-form {
   padding: 14px !important;
   border: 1px solid var(--line);
@@ -256,9 +226,6 @@
   }
   .assignment-card > header .status {
     margin-left: auto;
-  }
-  .material-preview object {
-    height: 58vh;
   }
   .credential-form .form-actions > button {
     flex-basis: 100%;
@@ -689,39 +656,6 @@
   font-weight: 800;
   color: var(--sage);
 }
-.pricing-rule-form {
-  padding: 13px;
-  border-top: 1px solid var(--line);
-  background: var(--wash);
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.pricing-rule-form label {
-  min-width: 0;
-  display: grid;
-  gap: 5px;
-  font-size: 10px;
-  font-weight: 800;
-  text-transform: capitalize;
-}
-.pricing-rule-form input {
-  width: 100%;
-  min-height: 42px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #fff;
-}
-.pricing-rule-form button {
-  align-self: end;
-  min-height: 42px;
-}
-.payment-status-command {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
 @media (max-width: 768px) {
   html,
   body,
@@ -783,9 +717,6 @@
   .lesson-command-summary > span {
     max-width: 100%;
     overflow-wrap: anywhere;
-  }
-  .pricing-rule-form {
-    grid-template-columns: 1fr;
   }
   .special-pricing-list summary {
     align-items: flex-start;
@@ -1092,25 +1023,6 @@
   clip-path: none;
 }
 
-.guardian-context {
-  margin: 0 0 16px;
-  padding: 13px 16px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--sage);
-  border-radius: 12px;
-  background: var(--wash);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.guardian-context div {
-  display: grid;
-  gap: 3px;
-}
-
-.guardian-context small,
 .lesson-delivery-status {
   color: var(--muted);
 }
@@ -1162,17 +1074,6 @@
   margin: 0;
   padding: 12px;
   color: var(--muted);
-}
-
-.account-balance-card {
-  display: grid;
-  gap: 5px;
-}
-
-.account-balance-card strong {
-  font:
-    600 clamp(30px, 5vw, 44px) Oswald,
-    sans-serif;
 }
 
 .package-benefits {
@@ -1355,11 +1256,6 @@
 @media (max-width: 700px) {
   .demo-banner {
     padding-right: 64px;
-  }
-
-  .guardian-context {
-    align-items: flex-start;
-    flex-direction: column;
   }
 
   .settings-anchor {
@@ -1670,13 +1566,6 @@
   width: 52px;
   height: 52px;
   color: var(--sage);
-}
-
-.student-quick-actions .primary-contact-action {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: var(--on-gold);
-  font-weight: 850;
 }
 
 .student-quick-actions .secondary-contact-action {
