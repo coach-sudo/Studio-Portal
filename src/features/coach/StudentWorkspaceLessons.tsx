@@ -966,7 +966,11 @@ function CoachLessonWorkspace({
               <button
                 type="button"
                 id={`lesson-material-${lesson.id}`}
-                onClick={() => onAddMaterial(lesson.id)}
+                onClick={(event) => {
+                  // WebKit can leave focus on the page when a button is clicked.
+                  event.currentTarget.focus({ preventScroll: true });
+                  onAddMaterial(lesson.id);
+                }}
               >
                 Add resource
               </button>
