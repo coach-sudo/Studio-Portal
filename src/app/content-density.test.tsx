@@ -175,7 +175,7 @@ describe("content disclosure and decision context", () => {
       }),
     ).toBeVisible();
   });
-  async function openImport() {
+  async function openImport(change = false) {
     const user = userEvent.setup();
     const data = structuredClone(demoSnapshot);
     data.integrationImports = [
@@ -189,7 +189,7 @@ describe("content disclosure and decision context", () => {
         confidence: 0.8,
         createdAt: "2026-10-05T10:00:00Z",
         updatedAt: "2026-10-05T10:00:00Z",
-        payload: { candidate: {} },
+        payload: { candidate: {}, ...(change && { changeType: "reschedule" }) },
       },
     ];
     render(
@@ -243,6 +243,15 @@ describe("content disclosure and decision context", () => {
       command.mockRestore();
     },
   );
+  it("keeps provider changes on the existing learner", async () => {
+    await openImport(true);
+    expect(
+      screen.getByRole("radio", { name: "Link an existing student" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Create an interested student" }),
+    ).toBeDisabled();
+  });
   it("keeps import consequences visible even when the provider has no date", async () => {
     const user = await openImport();
     const existing = screen.getByRole("radio", {
