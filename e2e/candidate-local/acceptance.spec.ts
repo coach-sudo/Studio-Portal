@@ -148,20 +148,35 @@ for (const role of ["coach", "student", "guardian"] as const) {
           .map((v) => ({ id: v.id, targets: v.nodes.map((n) => n.target) })),
       ).toEqual([]);
       if (path.endsWith("payments")) {
-        await expect(
-          role === "coach"
-            ? page.getByText("Amount due · USD", { exact: true })
-            : page.getByRole("heading", {
-                name: "Account summary",
-                exact: true,
-              }),
-        ).toBeVisible();
-        await expect(
-          page.getByText("Dollar account credit · USD", { exact: true }),
-        ).toHaveCount(role === "coach" ? 1 : 0);
-        await expect(
-          page.getByRole("heading", { name: "Lesson credits", exact: true }),
-        ).toHaveCount(role === "coach" ? 1 : 0);
+        if (role === "coach") {
+          const billing = page.locator(".coach-billing-metrics");
+          await expect(
+            billing.getByText("Amount due", { exact: true }),
+          ).toBeVisible();
+          await expect(billing.locator(".coach-billing-due")).toContainText(
+            "USD 100.00",
+          );
+          await expect(
+            billing.getByText("Account credit", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            billing.getByText("USD 25.00", { exact: true }),
+          ).toBeVisible();
+          await expect(
+            billing.getByText("Available lesson credits", { exact: true }),
+          ).toBeVisible();
+        } else {
+          await expect(
+            page.getByRole("heading", { name: "Account summary", exact: true }),
+          ).toBeVisible();
+          await expect(page.locator(".coach-billing-metrics")).toHaveCount(0);
+          await expect(
+            page.getByText("Dollar account credit · USD", { exact: true }),
+          ).toHaveCount(0);
+          await expect(
+            page.getByRole("heading", { name: "Lesson credits", exact: true }),
+          ).toHaveCount(0);
+        }
         await expect(
           page.getByText("Credit coverage unavailable.", { exact: false }),
         ).toHaveCount(0);
@@ -275,6 +290,12 @@ test("forged student context returns to the roster without opening another recor
 }) => {
   await installFixture(context, "coach");
   await page.goto("/coach/students/70000000-0000-4000-8000-000000000099");
+  await expect(
+    page.getByRole("heading", { name: "Record unavailable" }),
+  ).toBeVisible();
+  await expect(page.locator(".student-record-header")).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText("E2E Candidate Student");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/coach\/students$/);
   await expect(
     page.getByRole("heading", { name: "Students", exact: true }),

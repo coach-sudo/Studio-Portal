@@ -415,7 +415,10 @@ export function TodayView({
 
   return (
     <>
-      <JoinLessonBanner lessons={data.lessons} />
+      <JoinLessonBanner
+        lessons={data.lessons}
+        timezone={data.settings.timezone}
+      />
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
@@ -1055,27 +1058,32 @@ function ImportReviewDialog({
       reason: "Coach reviewed provider lesson",
     });
   };
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const saveReview = async (action: "ignore" | "existing" | "create") => {
     if (saving) return;
     setSaving(true);
     setError("");
     try {
+      const selection =
+        action === "ignore"
+          ? {}
+          : {
+              lessonId: isChange ? selectedLesson?.id : undefined,
+              lessonVersion: isChange ? selectedLesson?.version : undefined,
+              studentId: action === "existing" ? studentId : undefined,
+              fullName: action === "create" ? name : undefined,
+              email: action === "create" ? email : undefined,
+              mergeStudentId:
+                merge && item.studentId && item.studentId !== studentId
+                  ? item.studentId
+                  : undefined,
+            };
       await reviewCommand({
-        action: mode,
+        action,
         applySimilar: !isChange && similarCount > 1,
         reviewRows: isChange
           ? [{ id: item.id, updatedAt: item.updatedAt }]
           : reviewedRows,
-        lessonId: isChange ? selectedLesson?.id : undefined,
-        lessonVersion: isChange ? selectedLesson?.version : undefined,
-        studentId: mode === "existing" ? studentId : undefined,
-        fullName: mode === "create" ? name : undefined,
-        email: mode === "create" ? email : undefined,
-        mergeStudentId:
-          merge && item.studentId && item.studentId !== studentId
-            ? item.studentId
-            : undefined,
+        ...selection,
         note,
       });
       await onReviewed();
@@ -1083,43 +1091,26 @@ function ImportReviewDialog({
       setError(
         reason instanceof Error
           ? reason.message
-          : "The lesson could not be verified.",
+          : action === "ignore"
+            ? "The provider item could not be ignored."
+            : "The lesson could not be verified.",
       );
     } finally {
       setSaving(false);
     }
   };
-  const ignore = async () => {
-    if (saving) return;
-    setSaving(true);
-    setError("");
-    try {
-      await reviewCommand({
-        action: "ignore",
-        applySimilar: !isChange && similarCount > 1,
-        reviewRows: isChange
-          ? [{ id: item.id, updatedAt: item.updatedAt }]
-          : reviewedRows,
-        note,
-      });
-      await onReviewed();
-    } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : "The provider item could not be ignored.",
-      );
-    } finally {
-      setSaving(false);
-    }
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void saveReview(mode);
   };
   return (
     <Dialog
       title="Verify imported lesson"
       description={`${sourceLabel(item.detectedSource)} · ${importSummary(item)}${similarCount > 1 ? ` · ${similarCount} matching occurrences` : ""}`}
       onClose={onClose}
+      closeDisabled={saving}
     >
-      <form className="workflow-form" onSubmit={submit}>
+      <form className="workflow-form" onSubmit={submit} aria-busy={saving}>
         {error && (
           <p className="inline-error" role="alert">
             {error}
@@ -1162,7 +1153,7 @@ function ImportReviewDialog({
                 )
                 .map((lesson) => (
                   <option key={lesson.id} value={lesson.id}>
-                    {lesson.topic} �{" "}
+                    {lesson.topic} ·{" "}
                     {formatStudioDateTime(
                       lesson.startsAt,
                       data.settings.timezone,
@@ -1176,39 +1167,44 @@ function ImportReviewDialog({
             </small>
           </label>
         )}
-        <div className="settings-list full">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={mode === "existing"}
-            className={`setting-toggle toggle-button ${mode === "existing" ? "on" : ""}`}
-            onClick={() => setMode("existing")}
-          >
+        <fieldset className="settings-list full import-student-mode">
+          <legend>Student record</legend>
+          <label className="check-row" htmlFor="import-existing">
+            <input
+              type="radio"
+              name="student-mode"
+              id="import-existing"
+              checked={mode === "existing"}
+              onChange={() => setMode("existing")}
+              aria-labelledby="existing-title"
+              aria-describedby="existing-detail"
+            />
             <span>
-              <strong>Link an existing student</strong>
-              <small>Use one current record and avoid a duplicate.</small>
+              <strong id="existing-title">Link an existing student</strong>
+              <small id="existing-detail">
+                Use one current record and avoid a duplicate.
+              </small>
             </span>
-            <i aria-hidden="true">
-              <b />
-            </i>
-          </button>
-          <button
-            type="button"
-            role="switch"
-            disabled={isChange}
-            aria-checked={mode === "create"}
-            className={`setting-toggle toggle-button ${mode === "create" ? "on" : ""}`}
-            onClick={() => setMode("create")}
-          >
+          </label>
+          <label className="check-row" htmlFor="import-create">
+            <input
+              type="radio"
+              name="student-mode"
+              id="import-create"
+              disabled={isChange}
+              checked={mode === "create"}
+              onChange={() => setMode("create")}
+              aria-labelledby="create-title"
+              aria-describedby="create-detail"
+            />
             <span>
-              <strong>Create an interested student</strong>
-              <small>Save a new lead from this provider signal.</small>
+              <strong id="create-title">Create an interested student</strong>
+              <small id="create-detail">
+                Save a new lead from this provider signal.
+              </small>
             </span>
-            <i aria-hidden="true">
-              <b />
-            </i>
-          </button>
-        </div>
+          </label>
+        </fieldset>
         {mode === "existing" ? (
           <>
             <label className="full">
@@ -1258,7 +1254,6 @@ function ImportReviewDialog({
               Full name
               <input
                 required
-                autoFocus
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
@@ -1282,13 +1277,17 @@ function ImportReviewDialog({
           />
         </label>
         <div className="form-actions full">
-          <button type="button" disabled={saving} onClick={() => void ignore()}>
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => void saveReview("ignore")}
+          >
             Ignore{similarCount > 1 ? ` ${similarCount} signals` : " signal"}
           </button>
           <button type="button" disabled={saving} onClick={onClose}>
             Cancel
           </button>
-          <button className="primary" disabled={saving}>
+          <button className="primary" disabled={saving} aria-busy={saving}>
             {saving
               ? "Saving…"
               : mode === "create"

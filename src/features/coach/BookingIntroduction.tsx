@@ -55,12 +55,13 @@ export function BookingIntroduction({
         This short introduction appears below the choices on both booking pages.
         Your private portal photo stays separate.
       </p>
-      <form className="settings-form" onSubmit={submit}>
+      <form className="settings-form" onSubmit={submit} aria-busy={busy}>
         <div className="full">
           <Toggle
             label="Show my introduction"
             detail="Visitors see your name with the photo and bio you choose here."
             checked={shown}
+            disabled={busy}
             onChange={setShown}
           />
         </div>
@@ -94,6 +95,7 @@ export function BookingIntroduction({
           <textarea
             id="booking-bio"
             value={bio}
+            disabled={busy}
             rows={5}
             maxLength={700}
             onChange={(e) => setBio(e.target.value)}
@@ -132,7 +134,7 @@ export function BookingIntroduction({
         )}
         <div className="full form-actions">
           <button className="primary" disabled={busy}>
-            {busy ? "Please wait…" : "Save introduction"}
+            {image.reading ? "Reading photo…" : saving ? "Saving introduction…" : "Save introduction"}
           </button>
         </div>
       </form>

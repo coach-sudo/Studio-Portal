@@ -10,7 +10,11 @@ import {
   portalContextLink,
 } from "../../domain/coachingContext";
 import type { StudioSnapshot } from "../../domain/model";
-import { formatStudioDate, formatStudioTime } from "../../domain/presentation";
+import {
+  formatStudioDate,
+  formatStudioDateTime,
+  formatStudioTime,
+} from "../../domain/presentation";
 import { scopeStudioSnapshot, useStudioStore } from "../../state/StudioStore";
 
 function LearnerInitials({ name }: { name: string }) {
@@ -177,6 +181,7 @@ export function FamilyHub({
                 </div>
                 <Link
                   className="button-link"
+                  aria-label={`View lesson · ${learner.preferredName || learner.fullName} · ${lesson.topic} · ${formatStudioDateTime(lesson.startsAt, timezone)}`}
                   to={portalContextLink(
                     `/portal/lessons/${lesson.id}`,
                     learner.id,

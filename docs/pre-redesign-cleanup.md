@@ -13,3 +13,9 @@ Baseline `51991932d6c2686e349b1e57e411faff4d8626fc` is the November 23 Settings 
 | Historical evidence                 | The separate archive draft covers screened content-density evidence and preserves written findings. Further release and audit candidates need provenance, operational-reference and retention checks before transfer.                                                                            |
 
 The baseline contains 1,563 tracked files and 64,790,163 Git blob bytes counted by path. Documentation accounts for 52,679,132 bytes. Of the 466 documentation PNGs, 66 Git blob groups account for 71 additional file paths and 6,422,167 repeated path bytes. Git stores identical blobs once. Archival working-tree reduction and Git object storage are separate measurements.
+
+## PRC-01 disposition at #158
+
+Git counted 1,637 paths and 44,806,418 bytes. The 293 documentation PNGs occupy 26,885,733 bytes across 268 blobs. The 111 JSON, text, CSV and log reports occupy 1,052,198 bytes across 106 blobs. Retain those records, the five proposal files (100,821 bytes), four browser preview sources (6,255 bytes), two visual fixture files (1,524 bytes), legacy snapshot input and operational evidence. No tracked build, browser report or test output directory required removal.
+
+Compared historical component removals with current source, demo, fixtures, built markup and JS. PostCSS inspection preserved grouped live branches and exclusions that still supply specificity. The old dashboard assertion in `scripts/check-content-interactions.mjs` describes a retired composition. Keep calendar sizing across distinct states. Removed redundant same-scope declarations and unused imports, assignment prop and ignore line. Retain `InlineNotice` and its independent styles because accessibility tests exercise its semantics.

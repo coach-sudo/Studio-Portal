@@ -64,7 +64,71 @@ export type AuthenticatedBooker = {
   guardianEmail?: string;
 };
 
-export const mapService = (row: any): BookingService => ({
+type ServiceRow = Pick<
+  import("../../types/database.generated").Tables<"booking_services">,
+  | "id"
+  | "version"
+  | "updated_at"
+  | "slug"
+  | "name"
+  | "description"
+  | "duration_minutes"
+  | "price_minor"
+  | "deposit_minor"
+  | "deposit_percentage"
+  | "balance_due_hours"
+  | "auto_charge_balance"
+  | "currency"
+  | "capacity"
+  | "buffer_before_minutes"
+  | "buffer_after_minutes"
+  | "minimum_notice_hours"
+  | "booking_horizon_days"
+  | "slot_interval_minutes"
+  | "policy_version"
+> & {
+  studio_id?: string;
+  category: BookingService["category"];
+  deposit_type?: BookingService["depositType"];
+  balance_due_timing?: BookingService["balanceDueTiming"];
+  location_options: MeetingProvider[];
+  default_location: MeetingProvider;
+  recurrence_options: RecurrenceCadence[];
+  payment_policies: PaymentPolicy[];
+  buffer_by_location?: BookingService["bufferByLocation"];
+  location_price_adjustments?: BookingService["locationPriceAdjustments"];
+  policy: BookingService["policy"];
+};
+
+type OfferingRow = Pick<
+  import("../../types/database.generated").Tables<"service_offerings">,
+  | "id"
+  | "version"
+  | "updated_at"
+  | "service_id"
+  | "starts_at"
+  | "ends_at"
+  | "enrollment_closes_at"
+  | "capacity"
+  | "enrolled"
+  | "lesson_ids"
+> & {
+  studio_id?: string;
+  title: string;
+  description?: string;
+  scheduled_format?: MeetingProvider;
+  days?: ServiceOffering["days"];
+  meeting_url?: string;
+  resource_links?: ServiceOffering["resourceLinks"];
+};
+
+export type PublicCatalog = {
+  studio: PublicCatalogStudio;
+  services: ServiceRow[];
+  offerings: OfferingRow[];
+};
+
+export const mapService = (row: ServiceRow): BookingService => ({
   id: row.id,
   version: row.version,
   updatedAt: row.updated_at,
@@ -100,7 +164,7 @@ export const mapService = (row: any): BookingService => ({
   policyVersion: row.policy_version ?? 1,
   published: true,
 });
-export const mapOffering = (row: any): ServiceOffering => ({
+export const mapOffering = (row: OfferingRow): ServiceOffering => ({
   id: row.id,
   version: row.version,
   updatedAt: row.updated_at,

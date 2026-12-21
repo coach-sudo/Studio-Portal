@@ -25,12 +25,11 @@ import {
   CalendarDays,
   CheckSquare,
   CircleDollarSign,
-  FolderOpen,
   MessageSquare,
   Trash2,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Dialog,
   EmptyState,

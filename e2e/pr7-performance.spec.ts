@@ -5,6 +5,7 @@ import { storageStatePath, type FixtureRole } from "./support/runtime";
 type RouteSample = {
   route: string;
   role: FixtureRole | "public";
+  readyMs: number;
   requestCount: number;
   dataRequestCount: number;
   transferBytes: number;
@@ -21,6 +22,8 @@ test("@perf @mobile measures cold representative routes", async ({
   const routes: { route: string; role: RouteSample["role"] }[] = [
     { route: "/login", role: "public" },
     { route: "/book", role: "public" },
+    { route: "/classes", role: "public" },
+    { route: "/portal", role: "guardian" },
     { route: `/actors/${runtime.actorSlug}`, role: "public" },
     { route: "/portal", role: "student" },
     { route: `/portal/lessons/${runtime.ids?.lessonPending}`, role: "student" },
@@ -44,8 +47,10 @@ test("@perf @mobile measures cold representative routes", async ({
     });
     try {
       const page = await context.newPage();
-      const cdp = await context.newCDPSession(page);
-      await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+      if (browser.browserType().name() === "chromium") {
+        const cdp = await context.newCDPSession(page);
+        await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
+      }
       const requests: string[] = [];
       page.on("request", (request) => {
         try {
@@ -55,9 +60,14 @@ test("@perf @mobile measures cold representative routes", async ({
         }
       });
       await page.goto(route);
-      await expect(page.locator("h1").first()).toBeVisible({
+      const ready =
+        route === "/book" || route === "/classes"
+          ? ".service-next a, .service-catalog .booking-empty"
+          : "h1";
+      await expect(page.locator(ready).first()).toBeVisible({
         timeout: 30_000,
       });
+      const readyMs = await page.evaluate(() => Math.round(performance.now()));
       await page.evaluate(async () => {
         await document.fonts.ready;
       });
@@ -78,6 +88,7 @@ test("@perf @mobile measures cold representative routes", async ({
       samples.push({
         route,
         role,
+        readyMs,
         requestCount: requests.length,
         dataRequestCount: requests.filter(
           (path) =>
@@ -101,7 +112,8 @@ test("@perf @mobile measures cold representative routes", async ({
 
   const body = JSON.stringify(
     {
-      method: "cold browser context; h1 visible, fonts ready, then 500 ms",
+      method:
+        "Cold context to catalog action or empty result, otherwise first heading. Transfer sampled after fonts and 500 ms.",
       project: testInfo.project.name,
       samples,
     },

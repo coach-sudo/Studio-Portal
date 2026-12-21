@@ -25,10 +25,7 @@ import { mapMaterialLibraryRow } from "../../data/studioMappers";
 import type { StudioSnapshot } from "../../domain/model";
 import { materialDisplayKind } from "../../domain/presentation";
 import { usePaginatedStudioRows } from "../../hooks/usePaginatedStudioRows";
-import {
-  invalidateStudioDomains,
-  queryLayerV2Enabled,
-} from "../../hooks/useStudio";
+import { invalidateStudioDomains } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 import "./StudioMaterials.css";
 import { ResourceBrowser } from "../library/ResourceBrowser";

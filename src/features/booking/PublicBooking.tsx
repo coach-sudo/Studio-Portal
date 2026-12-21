@@ -21,7 +21,7 @@ import {
   mapOffering,
   mapService,
   type AuthenticatedBooker,
-  type PublicCatalogStudio,
+  type PublicCatalog,
   type PublicStudio,
 } from "./PublicBooking.shared";
 
@@ -100,6 +100,7 @@ export function PublicBooking({
       window.sessionStorage.setItem("studio-reward-code", incomingDiscountCode);
   }, [incomingDiscountCode]);
   const store = useStudioStore();
+  const [defaultBooking] = useState(store.snapshot.settings.bookingDefaults);
   const [services, setServices] = useState(
     isDemoMode
       ? store.snapshot.bookingServices.filter(
@@ -115,14 +116,14 @@ export function PublicBooking({
   const [catalogError, setCatalogError] = useState("");
   const [booker, setBooker] = useState<AuthenticatedBooker>();
   const [studio, setStudio] = useState<PublicStudio>({
-    name: isDemoMode ? store.snapshot.settings.studioName : "Studio Portal",
+    name: isDemoMode ? store.snapshot.settings.studioName : "Coach’D",
     timezone: isDemoMode ? store.snapshot.settings.timezone : undefined,
     coachName: isDemoMode ? store.snapshot.settings.coachName : "",
     branding: store.snapshot.settings.branding,
     bookingCopy: store.snapshot.settings.bookingCopy,
     bookingPage: store.snapshot.settings.bookingPage,
     bookingDefaults: store.snapshot.settings.bookingDefaults,
-    contactEmail: store.snapshot.settings.contactEmail,
+    contactEmail: isDemoMode ? store.snapshot.settings.contactEmail : undefined,
   });
   useEffect(() => {
     let active = true;
@@ -196,7 +197,7 @@ export function PublicBooking({
     const sessionRequest =
       supabase && !personalGift
         ? supabase.auth.getSession()
-        : Promise.resolve({ data: { session: null } } as any);
+        : Promise.resolve({ data: { session: null } });
     sessionRequest
       .then(({ data }) =>
         fetch(
@@ -213,41 +214,61 @@ export function PublicBooking({
         ),
       )
       .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then(
-        (payload: {
-          studio: PublicCatalogStudio;
-          services: any[];
-          offerings: any[];
-        }) => {
-          if (active) {
-            setStudio({
-              ...payload.studio,
-              bookingCopy: {
-                eyebrow: "",
-                headline: "Book a lesson",
-                intro: "",
-                ...payload.studio.bookingCopy,
-              },
-              bookingPage: {
-                footerWebsiteUrl: "",
-                footerWebsiteLabel: "Studio website",
-                showCoachName: false,
-                showTrustRow: false,
-                showPolicies: true,
-                ...payload.studio.bookingPage,
-              },
-              bookingDefaults: {
-                ...store.snapshot.settings.bookingDefaults,
-                ...payload.studio.bookingDefaults,
-              },
-            });
-            setServices(payload.services.map(mapService));
-            setOfferings(payload.offerings.map(mapOffering));
-            setLiveCatalog(true);
-            setCatalogError("");
-          }
-        },
-      )
+      .then((payload: PublicCatalog) => {
+        if (active) {
+          if (
+            !payload.studio?.name ||
+            !payload.studio.branding ||
+            !Array.isArray(payload.services) ||
+            !Array.isArray(payload.offerings)
+          )
+            throw new Error("Incomplete booking catalog");
+          const choices = payload.services.map(mapService);
+          const dates = payload.offerings.map(mapOffering);
+          if (
+            choices.some(
+              (item) =>
+                !item.slug ||
+                !item.name ||
+                !Array.isArray(item.locationOptions) ||
+                !Number.isFinite(item.priceMinor) ||
+                !item.currency,
+            ) ||
+            dates.some(
+              (item) =>
+                !item.id ||
+                !item.serviceId ||
+                !Number.isFinite(Date.parse(item.startsAt)),
+            )
+          )
+            throw new Error("Invalid booking catalog");
+          setStudio({
+            ...payload.studio,
+            bookingCopy: {
+              eyebrow: "",
+              headline: "Book a lesson",
+              intro: "",
+              ...payload.studio.bookingCopy,
+            },
+            bookingPage: {
+              footerWebsiteUrl: "",
+              footerWebsiteLabel: "Studio website",
+              showCoachName: false,
+              showTrustRow: false,
+              showPolicies: true,
+              ...payload.studio.bookingPage,
+            },
+            bookingDefaults: {
+              ...defaultBooking,
+              ...payload.studio.bookingDefaults,
+            },
+          });
+          setServices(choices);
+          setOfferings(dates);
+          setLiveCatalog(true);
+          setCatalogError("");
+        }
+      })
       .catch(() => {
         if (active) {
           setLiveCatalog(false);
@@ -264,7 +285,7 @@ export function PublicBooking({
       active = false;
       controller.abort();
     };
-  }, [personalGift, continuationStudentId]);
+  }, [personalGift, continuationStudentId, defaultBooking]);
   useEffect(() => {
     applyStudioBranding(studio.branding);
   }, [studio.branding]);
@@ -429,18 +450,11 @@ export function PublicBooking({
         </div>
       )}
       {catalogLoading && !token && (
-        <section
-          className="booking-loading"
-          aria-live="polite"
-          aria-busy="true"
-        >
-          <div className="booking-loading-copy">
-            <span className="eyebrow">Live availability</span>
-            <h1>Opening the booking calendar…</h1>
-            <p>Loading services, pricing, and the studio’s current schedule.</p>
-          </div>
-          <div className="booking-loading-grid" aria-hidden="true">
-            <i />
+        <section className="booking-loading" aria-busy="true">
+          <p role="status">
+            {groupPage ? "Loading classes…" : "Loading lessons…"}
+          </p>
+          <div aria-hidden="true">
             <i />
             <i />
           </div>
@@ -527,7 +541,7 @@ export function PublicBooking({
         />
       ) : !catalogLoading && (isDemoMode || !catalogError) ? (
         <LiveServiceCatalog
-          key={groupPage?"classes":"private"}
+          key={groupPage ? "classes" : "private"}
           services={services.filter(
             (service) => service.category === "private",
           )}

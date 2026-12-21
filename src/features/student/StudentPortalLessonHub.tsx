@@ -1,3 +1,4 @@
+import { groupLessonNotes } from "../../domain/groupLessonNotes";
 import {LessonArrival} from "../../components/ArrivalDetails";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import { hasRecurringPackageOffer } from "../../domain/packagePresentation";
@@ -23,7 +24,7 @@ import {
   Video,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AssignmentActivity } from "../../components/AssignmentActivity";
 import "../../components/IdentityActions.css";
 import {
@@ -133,35 +134,8 @@ export function StudentNotes({
         .join(" ")
         .toLowerCase()
         .includes(query.toLowerCase()),
-    )
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const groups = Object.values(
-    filtered.reduce<
-      Record<
-        string,
-        { lessonId: string; notes: Snapshot["notes"]; updatedAt: string }
-      >
-    >((result, note) => {
-      const key = note.lessonId || `general-${note.id}`;
-      const group = result[key] || {
-        lessonId: note.lessonId,
-        notes: [],
-        updatedAt: note.updatedAt,
-      };
-      group.notes.push(note);
-      if (note.updatedAt > group.updatedAt) group.updatedAt = note.updatedAt;
-      result[key] = group;
-      return result;
-    }, {}),
-  ).sort((a, b) => {
-    const aDate =
-      data.lessons.find((item) => item.id === a.lessonId)?.startsAt ||
-      a.updatedAt;
-    const bDate =
-      data.lessons.find((item) => item.id === b.lessonId)?.startsAt ||
-      b.updatedAt;
-    return bDate.localeCompare(aDate);
-  });
+    );
+  const groups = groupLessonNotes(filtered, data.lessons);
   const localPage = usePagedList(groups, portalPageSize);
   const page = serverPaging
     ? {

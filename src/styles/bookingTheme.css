@@ -9,8 +9,6 @@
   --book-width: min(1080px, calc(100% - clamp(36px, 9vw, 112px)));
   background: var(--book-bg);
   min-height: 100svh;
-}
-.booking-public[data-booking-theme] {
   --tint: var(--book-tint);
   --edge: color-mix(in srgb, var(--book-primary) 13%, #eee);
   --card-ink: #1c1923;

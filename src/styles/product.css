@@ -171,35 +171,6 @@ textarea {
   background: var(--app-surface-soft);
   color: var(--ink);
 }
-.shell-search {
-  margin-top: 28px;
-  padding: 10px 12px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--muted);
-  border: 1px solid var(--app-border);
-  border-radius: 12px;
-  min-height: 44px;
-  text-align: left;
-  font-size: 13px;
-}
-.shell-search svg {
-  width: 17px;
-}
-.shell-search kbd {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-}
-.sidebar-collapsed .shell-search {
-  justify-content: center;
-  padding: 8px;
-}
-.sidebar-collapsed .shell-search span,
-.sidebar-collapsed .shell-search kbd {
-  display: none;
-}
 
 /* Editorial page introductions, no repeating decorative hero boxes. */
 .page {
@@ -242,47 +213,9 @@ textarea {
   line-height: 1.6;
   margin-top: 10px;
 }
-.creative-welcome {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-height: 0;
-  padding: 0 0 28px;
-  margin-bottom: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  box-shadow: none;
-  overflow: visible;
-}
-.creative-welcome h1 {
-  color: var(--ink);
-  font-size: var(--text-title);
-  line-height: 1.16;
-  font-weight: 600;
-  margin: 10px 0;
-}
-.creative-welcome small {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-}
-.creative-welcome p {
-  color: var(--muted);
-  font-size: 15px;
-}
-.creative-welcome > i,
-.creative-welcome > b {
-  display: none;
-}
-.creative-welcome .header-actions {
-  margin-top: 22px;
-}
 .section,
 .coach-panel,
 .record-card,
-.dashboard-rail,
 .inbox-email-history {
   border: 1px solid var(--app-border);
   background: var(--app-surface);
@@ -373,10 +306,8 @@ textarea {
 button.primary,
 .button-link.primary,
 .booking-primary,
-.creative-welcome .header-actions .primary-button,
 .offering-actions button.primary,
-.row-actions > button:last-child,
-.home-page .section:first-of-type .action-row > button {
+.row-actions > button:last-child {
   background: var(--forest);
   border: 1px solid var(--forest);
   color: var(--on-forest);
@@ -395,9 +326,7 @@ button.primary:hover:not(:disabled),
   background: var(--primary-hover);
   color: var(--on-forest);
 }
-.search-button,
 .button-link,
-.creative-welcome .header-actions .search-button,
 .form-actions > button:not(.primary, .primary-button),
 .row-actions > button:not(:last-child) {
   background: var(--app-surface);
@@ -590,26 +519,6 @@ input[type="radio"] {
 }
 
 /* Overview and people: metrics recede behind operational priorities. */
-.studio-pulse-grid {
-  gap: 16px;
-  padding: 8px 0 24px;
-}
-.studio-pulse-grid > button {
-  border: 0;
-  background: var(--app-surface);
-  border-radius: var(--radius-card);
-  box-shadow: var(--app-shadow-card);
-  padding: 20px;
-  gap: 14px;
-}
-.studio-pulse-grid strong {
-  font-size: 25px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.studio-pulse-grid small {
-  font-size: 12px;
-}
 .operational-counts {
   gap: 12px;
   flex-wrap: wrap;
@@ -620,46 +529,6 @@ input[type="radio"] {
   border: 0;
   border-radius: 12px;
   background: var(--app-surface-soft);
-}
-.home-today-link {
-  min-height: 92px;
-  border: 0;
-  border-radius: var(--radius-panel);
-  background: var(--forest);
-  color: var(--on-forest);
-  margin: 20px 0 28px;
-  padding: 22px 26px;
-}
-.home-today-link small {
-  color: var(--on-forest);
-  font-size: 13px;
-}
-.home-today-link b {
-  color: var(--on-forest);
-  font-size: 13px;
-  font-weight: 500;
-}
-.home-today-link > svg {
-  color: var(--on-forest);
-}
-.home-dashboard-grid > .section {
-  margin: 0;
-}
-.dashboard-rail {
-  background: var(--app-surface-soft);
-}
-.dashboard-rail header {
-  border: 0;
-  padding-bottom: 16px;
-}
-.dashboard-rail header strong {
-  font-family: inherit;
-  font-size: 18px;
-  font-weight: 500;
-}
-.dashboard-rail header small,
-.dashboard-rail button small {
-  font-size: 12px;
 }
 .timeline {
   border: 0;
@@ -744,26 +613,6 @@ input[type="radio"] {
 }
 
 /* Scheduling, finance, communications and editorial teaching surfaces. */
-.workflow-list:has(.today-lesson-row) {
-  position: relative;
-  gap: 16px;
-}
-.workflow-list > .today-lesson-row {
-  position: relative;
-  border-left: 3px solid var(--app-border-strong);
-  background: var(--app-surface);
-  border-radius: 0 16px 16px 0;
-  padding: 20px;
-}
-.workflow-list > .today-lesson-row.featured {
-  border-left-color: var(--gold);
-  background: var(--app-surface-soft);
-  box-shadow: none;
-}
-.today-lesson-row > span:first-child {
-  background: var(--app-surface-soft);
-  color: var(--muted);
-}
 .today-prep-checks {
   gap: 16px;
 }
@@ -880,8 +729,7 @@ input[type="radio"] {
 }
 .lesson-note-stack > article,
 .lesson-note-index > button,
-.assignment-card,
-.current-script-card {
+.assignment-card {
   border: 0 !important;
   background: var(--app-surface-soft);
   border-radius: var(--radius-card);
@@ -898,36 +746,6 @@ input[type="radio"] {
 .portal-row small {
   font-size: 13px;
   line-height: 1.6;
-}
-.portal-priority-stack .portal-row:first-child {
-  min-height: 106px;
-  background: var(--app-surface-soft);
-}
-.portal-home-grid.portal-home-prioritized {
-  grid-template-columns: minmax(0, 1fr);
-  max-width: none;
-}
-.portal-home-prioritized .portal-priority-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr);
-  gap: 24px;
-  align-items: stretch;
-}
-.portal-home-prioritized .portal-priority-stack > .section {
-  margin: 0;
-}
-.portal-home-prioritized .portal-priority-stack > .section:nth-child(2) {
-  grid-column: 1 / -1;
-}
-.portal-home-prioritized .portal-account-summary {
-  grid-column: 2;
-  grid-row: 1;
-  margin: 0;
-  padding: 24px;
-  border: 1px solid var(--app-border);
-  border-radius: 16px;
-  background: var(--app-surface);
-  box-shadow: var(--app-shadow-card);
 }
 .portal-account-summary > header {
   display: grid;
@@ -1032,44 +850,6 @@ input[type="radio"] {
   border-radius: 20px;
   animation: sheet-enter var(--motion-standard) ease-out;
 }
-.command-search {
-  padding: 20px 24px;
-}
-.command-search > label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--app-border-strong);
-  border-radius: 12px;
-}
-.command-search input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-}
-.command-search > div {
-  display: grid;
-  gap: 4px;
-  padding-top: 12px;
-}
-.command-search > div > button {
-  min-height: 48px;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  padding: 12px;
-  text-align: left;
-  border-radius: 12px;
-}
-.command-search > div > button:hover {
-  background: var(--app-surface-soft);
-}
-.command-search svg {
-  width: 19px;
-}
 @keyframes sheet-enter {
   from {
     opacity: 0;
@@ -1144,13 +924,7 @@ input[type="radio"] {
 .editor-group .option-fieldset {
   margin: 0;
 }
-.workflow-dialog .form-actions button.primary,
-.student-page
-  .portal-priority-stack
-  > .section:first-child
-  .portal-row
-  > button,
-.student-page .student-quick-actions a.primary-contact-action {
+.workflow-dialog .form-actions button.primary {
   background: var(--forest);
   border-color: var(--forest);
   color: var(--on-forest);
@@ -1171,33 +945,6 @@ input[type="radio"] {
 }
 .operational-counts a {
   text-decoration: none;
-}
-.dashboard-rail > button strong,
-.home-today-link strong {
-  font-size: 15px;
-  font-weight: 500;
-}
-.account-balance-card {
-  border: 0;
-  background: var(--app-surface-soft);
-  border-radius: 16px;
-  padding: 24px;
-}
-.account-balance-card strong {
-  font-size: 36px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-.account-balance-card span,
-.account-balance-card small {
-  font-size: 13px;
-}
-.account-balance-card {
-  color: var(--ink);
-}
-.account-balance-card small {
-  color: var(--muted);
-  opacity: 1;
 }
 .portal-notice {
   color: var(--color-success);
@@ -1235,26 +982,6 @@ input[type="radio"] {
   color: var(--muted);
   opacity: 1;
 }
-
-.portal-home-prioritized
-  .portal-priority-stack:not(:has(.portal-account-summary)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-@media (max-width: 1100px) {
-  .studio-pulse-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .creative-home-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .dashboard-rail {
-    position: static;
-  }
-  .creative-home-grid > .dashboard-rail {
-    order: -1;
-  }
-}
 @media (max-width: 900px) {
   .settings-nav {
     display: grid;
@@ -1279,14 +1006,6 @@ input[type="radio"] {
   .main :is(button, a, input, select, textarea),
   .student-shell > main :is(button, a, input, select, textarea) {
     scroll-margin-block: 80px;
-  }
-  .portal-home-prioritized .portal-priority-stack {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 18px;
-  }
-  .portal-home-prioritized .portal-account-summary {
-    grid-column: 1;
-    grid-row: auto;
   }
   .sidebar,
   .student-shell > aside {
@@ -1319,29 +1038,6 @@ input[type="radio"] {
   .page-actions {
     justify-content: flex-start;
   }
-  .creative-welcome {
-    padding-bottom: 24px;
-  }
-  .creative-welcome .header-actions {
-    flex-wrap: wrap;
-  }
-  .studio-pulse-grid {
-    gap: 10px;
-  }
-  .studio-pulse-grid > button {
-    padding: 16px 12px;
-    gap: 10px;
-  }
-  .studio-pulse-grid strong {
-    font-size: 22px;
-  }
-  .home-today-link {
-    padding: 18px;
-    flex-wrap: wrap;
-  }
-  .home-today-link b {
-    margin-left: 0;
-  }
   .operational-counts {
     display: grid;
   }
@@ -1352,13 +1048,6 @@ input[type="radio"] {
   .section {
     padding: 16px 14px;
   }
-  .workflow-list > .today-lesson-row {
-    padding: 16px;
-  }
-  .today-lesson-row .row-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
   .table-list > article,
   .workflow-list > article {
     gap: 12px;
@@ -1367,8 +1056,7 @@ input[type="radio"] {
   .workflow-list article > div {
     min-width: 0;
   }
-  .service-admin-grid,
-  .service-grid {
+  .service-admin-grid {
     grid-template-columns: minmax(0, 1fr);
   }
   .dialog-backdrop {
@@ -1445,8 +1133,6 @@ input[type="radio"] {
     scroll-behavior: auto !important;
   }
 }
-.compact-metrics > div,
-.metric-strip > div,
 .header-actions > *,
 .workflow-form > label,
 .table-list article > div {
@@ -1465,29 +1151,7 @@ input[type="radio"] {
   max-width: 100%;
   box-sizing: border-box;
 }
-.compact-metrics {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
-}
 /* Shared finish for every coach, learner and guardian workspace. */
-.metric-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
-  gap: 12px;
-  margin-block: 20px;
-}
-.metric-strip > div {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 16px;
-  border-radius: 12px;
-  background: var(--app-surface-soft);
-}
-.metric-strip strong {
-  font-size: 28px;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
 .workspace-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1542,11 +1206,7 @@ input[type="radio"] {
   color: var(--on-forest);
   text-align: left;
 }
-.current-script-card > .button-link {
-  margin: 12px 20px;
-}
-.assignment-card > header,
-.current-script-card > header {
+.assignment-card > header {
   background: var(--app-surface-soft);
   border-color: var(--app-border);
 }
@@ -1632,18 +1292,9 @@ input[type="radio"] {
   color: var(--muted);
 }
 .table-list > article:hover,
-.workflow-list > article:hover,
-.workspace-destinations a:hover {
+.workflow-list > article:hover {
   border-color: var(--app-border-strong);
 }
-.workspace-destinations a {
-  background: var(--app-surface);
-  box-shadow: var(--app-shadow-card);
-  font-size: 15px;
-  font-weight: 600;
-  min-height: 76px;
-}
-.workspace-destinations svg,
 .empty-state > svg {
   color: var(--ink);
   padding: 10px;
@@ -1681,18 +1332,6 @@ input[type="radio"] {
 .status {
   font-weight: 600;
 }
-.coaching-next {
-  display: grid;
-  gap: 14px;
-}
-.coaching-next h3,
-.coaching-next p {
-  margin-block: 0 6px;
-}
-.coaching-next small {
-  color: var(--muted);
-  line-height: 1.6;
-}
 .coaching-history {
   margin-block: 24px;
 }
@@ -1704,12 +1343,6 @@ input[type="radio"] {
   border-radius: var(--radius-control);
   background: var(--app-surface);
   color: var(--ink);
-}
-@media (max-width: 600px) {
-  .table-list > article > .financial-amount {
-    grid-column: 1 / -1;
-    white-space: nowrap !important;
-  }
 }
 .setup-entry-choices {
   display: grid;
@@ -1801,24 +1434,6 @@ input[type="radio"] {
 :is(.table-list, .workflow-list) > :is(article, .clickable-row):last-child {
   border-bottom: 0;
 }
-.page-today .coaching-next {
-  padding: var(--space-6);
-  border-radius: var(--radius-card);
-  background: var(--app-surface-soft);
-  border-inline-start: 3px solid var(--forest);
-}
-.page-today .coaching-next h3 {
-  font: 400 clamp(24px, 2.6vw, 32px)/1.2 var(--font-heading);
-  margin-top: 0;
-}
-.page-today .today-lesson-row {
-  padding-block: var(--space-4);
-}
-.page-today .today-lesson-row.featured {
-  background: var(--surface-warning);
-  border-radius: var(--radius-control);
-  padding-inline: var(--space-4);
-}
 .workflow-dialog .actor-section-order {
   border: 1px solid var(--app-border);
   border-radius: var(--radius-card);
@@ -1830,8 +1445,7 @@ input[type="radio"] {
   border-bottom: 1px solid var(--app-border);
   padding: var(--space-2) 0;
 }
-.actor-builder-viewport-controls button,
-.actor-builder-mobile-tabs button {
+.actor-builder-viewport-controls button {
   color: var(--ink);
   background: var(--app-surface-soft);
 }

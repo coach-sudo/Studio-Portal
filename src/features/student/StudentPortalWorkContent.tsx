@@ -676,6 +676,7 @@ function LegacyMaterials({
           onClose={() => setAdding(false)}
           onSave={add}
           lessons={data.lessons}
+          timezone={data.settings.timezone}
           fixedRole={actorOnly ? "actor_material" : "current_script"}
         />
       )}
@@ -687,7 +688,9 @@ function MaterialSubmission({
   onSave,
   fixedRole,
   lessons,
+  timezone,
 }: {
+  timezone: string;
   onClose: () => void;
   onSave: (
     title: string,
@@ -771,7 +774,7 @@ function MaterialSubmission({
                 .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
                 .map((lesson) => (
                   <option key={lesson.id} value={lesson.id}>
-                    {lessonDateLabel(lesson)} · {lesson.topic}
+                    {lessonDateLabel(lesson, timezone)} · {lesson.topic}
                   </option>
                 ))}
             </select>

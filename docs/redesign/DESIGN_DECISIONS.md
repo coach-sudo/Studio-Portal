@@ -48,3 +48,9 @@ Concept illustrations depicting extra dashboard metrics or decorative portraits 
 ## Published baseline
 
 Use the accepted PR #133 composition for each workspace. Keep directories searchable and compact, individual records centered on the correct person or lesson, and Finance centered on summaries and ledger detail. Settings group related controls with their own status and actions. The shared toolbar stays compact and portraits come from the authorized subject's context. Preserve the hierarchy at narrow widths alongside role scope, exact-record links, private drafts, and separate Actor approval and publication. [Component contracts](COMPONENT_REGISTRY.md#accepted-pr-133-interaction-contracts)
+
+## PRC-01
+
+Show the same lesson instant using the timezone resolved for that workspace. Coach operations use studio time. Learners use the repository’s confirmed or observed timezone policy. Public registration stays in visitor time. Keep the two catalogs distinct, show quiet loading feedback without availability claims, and give repeated actions accessible names that start with the configured label.
+
+Keep the existing public introduction compatibility path pending separately authorized persistence, asset verification and rollback. Never substitute the private account photo. Give studios without configured contact details a neutral identity.

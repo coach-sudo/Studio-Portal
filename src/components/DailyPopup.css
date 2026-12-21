@@ -4,7 +4,11 @@
   z-index: 120;
   display: grid;
   place-items: center;
-  padding: 20px;
+  --popup-gap: 20px;
+  padding: max(var(--popup-gap), env(safe-area-inset-top))
+    max(var(--popup-gap), env(safe-area-inset-right))
+    max(var(--popup-gap), env(safe-area-inset-bottom))
+    max(var(--popup-gap), env(safe-area-inset-left));
   background: rgba(17, 29, 25, 0.64);
 }
 .daily-popup-dialog {
@@ -12,11 +16,17 @@
   width: min(560px, 100%);
   border-radius: 20px;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.3);
-  overflow: hidden;
+  max-height: calc(
+    100dvh - max(var(--popup-gap), env(safe-area-inset-top)) -
+      max(var(--popup-gap), env(safe-area-inset-bottom))
+  );
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -4px;
 }
 .daily-popup-card {
   min-height: 260px;
-  padding: 52px 44px;
+  padding: 68px 44px 52px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -66,6 +76,12 @@
   text-transform: uppercase;
   opacity: 1;
 }
+.daily-popup-actions {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+}
 .daily-popup-close {
   position: absolute;
   top: 20px;
@@ -89,7 +105,7 @@
     padding: 58px 28px 34px;
   }
   .daily-popup-backdrop {
-    padding: 12px;
+    --popup-gap: 12px;
   }
   .daily-popup-close {
     top: 12px;

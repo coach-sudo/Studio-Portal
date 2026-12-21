@@ -33,45 +33,6 @@
 .booking-topbar svg {
   width: 20px;
 }
-.booking-hero {
-  min-height: 485px;
-  padding: 72px max(24px, 8vw);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  background: linear-gradient(
-    120deg,
-    #f2f4ea 0 55%,
-    #e7ddc3 55% 73%,
-    var(--forest) 73%
-  );
-  position: relative;
-  overflow: hidden;
-}
-.booking-hero:after {
-  content: "";
-  position: absolute;
-  width: 380px;
-  height: 380px;
-  right: -30px;
-  border: 1px solid #ffffff3a;
-  border-radius: 50%;
-}
-.booking-hero h1 {
-  max-width: 780px;
-  margin: 18px 0;
-  font-size: clamp(48px, 7vw, 88px);
-  line-height: 0.96;
-  letter-spacing: -0.06em;
-}
-.booking-hero p {
-  max-width: 650px;
-  margin: 0;
-  color: var(--muted);
-  font-size: 17px;
-  line-height: 1.6;
-}
 .booking-footer {
   padding: 38px max(24px, 5vw);
   background: var(--forest);
@@ -258,11 +219,6 @@
   font-size: 20px;
 }
 @media (max-width: 900px) {
-  .booking-hero {
-    background: linear-gradient(135deg, #f2f4ea 0 75%, #e7ddc3 75%);
-  }
-}
-@media (max-width: 900px) {
   .booking-flow {
     grid-template-columns: 1fr;
   }
@@ -318,22 +274,6 @@
   }
 }
 @media (max-width: 600px) {
-  .booking-hero {
-    min-height: 430px;
-    padding: 55px 20px;
-  }
-}
-@media (max-width: 600px) {
-  .booking-hero h1 {
-    font-size: 49px;
-  }
-}
-@media (max-width: 600px) {
-  .booking-hero p {
-    font-size: 14px;
-  }
-}
-@media (max-width: 600px) {
   .booking-footer {
     display: block;
   }
@@ -341,11 +281,6 @@
 @media (max-width: 600px) {
   .booking-footer p {
     margin-top: 8px;
-  }
-}
-@media (max-width: 600px) {
-  .booking-summary dl {
-    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 600px) {
@@ -379,58 +314,41 @@
   }
 }
 .booking-loading {
-  min-height: calc(100vh - 72px);
-  padding: 72px max(24px, 8vw);
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--surface), white 35%),
-    var(--surface)
-  );
+  width: var(--book-width);
+  margin: clamp(20px, 4vw, 48px) auto;
+  color: var(--card-ink);
+}
+.booking-loading p {
+  margin: 0 0 28px;
+  padding-block: 12px;
+  font-size: 1rem;
+}
+.booking-loading i {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 50px;
-}
-.booking-loading-copy h1 {
-  max-width: 650px;
-  margin: 16px 0;
-  font-size: clamp(42px, 6vw, 72px);
-  line-height: 1;
-  letter-spacing: -0.05em;
-}
-.booking-loading-copy p {
-  color: var(--muted);
-}
-.booking-loading-grid {
-  display: grid;
+  align-content: center;
   gap: 12px;
-}
-.booking-loading-grid i {
-  height: 105px;
+  min-height: 124px;
+  margin-block: 14px;
+  padding-inline: clamp(16px, 4vw, 36px);
+  border: 1px solid var(--edge);
   border-radius: 14px;
-  background: linear-gradient(
-    90deg,
-    #fff 20%,
-    color-mix(in srgb, var(--surface), #ddd 20%) 50%,
-    #fff 80%
-  );
-  background-size: 220% 100%;
-  animation: booking-shimmer 1.25s infinite;
+  background: var(--book-paper);
 }
-.booking-loading-grid i:nth-child(2) {
-  width: 88%;
+.booking-loading i::before,
+.booking-loading i::after {
+  content: "";
+  height: 12px;
+  width: min(44%, 240px);
+  border-radius: 6px;
+  background: var(--edge);
 }
-.booking-loading-grid i:nth-child(3) {
-  width: 72%;
-}
-@media (max-width: 700px) {
-  .booking-loading {
-    grid-template-columns: 1fr;
-  }
+.booking-loading i::after {
+  height: 8px;
+  width: min(78%, 400px);
 }
 @media (max-width: 700px) {
-  .booking-loading-grid {
-    display: none;
+  .booking-loading i {
+    min-height: 164px;
   }
 }
 .booking-logo {
@@ -632,18 +550,6 @@
     line-height: 1.25;
   }
 }
-@media (max-width: 420px) {
-  .booking-hero {
-    padding-inline: 17px;
-  }
-}
-@media (max-width: 420px) {
-  .booking-hero h1 {
-    font-size: clamp(38px, 13vw, 44px);
-    overflow-wrap: normal;
-    word-break: normal;
-  }
-}
 @media (max-width: 768px) {
   .booking-table-head {
     display: none !important;
@@ -731,16 +637,6 @@
 @media (max-width: 768px) {
   .booking-step {
     padding: 22px;
-  }
-}
-@media (max-width: 768px) {
-  .booking-hero {
-    padding-block: 32px;
-  }
-}
-@media (max-width: 768px) {
-  .booking-hero h1 {
-    font-size: 36px;
   }
 }
 

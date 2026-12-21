@@ -8,7 +8,7 @@ import {
   useWorkspaceNavigation,
   useWorkspaceReturnFocus,
 } from "../../hooks/useWorkspaceLocation";
-import { LessonNoteComposer } from "./LessonNoteComposer";
+import type { ComponentProps } from "react";
 import { RecordUnavailable } from "../../components/RecordRoute";
 import { WritingArea } from "../../components/WritingArea";
 import { useQueryClient } from "@tanstack/react-query";
@@ -62,6 +62,51 @@ import {
 } from "./StudentWorkspace.shared";
 import { scheduleStudentBookingHref } from "./BookingCenter.shared";
 import { studentWorkspaceDomains } from "./routeDomains";
+type NoteEditor = typeof import("./LessonNoteComposer").LessonNoteComposer;
+
+function DeferredNoteComposer(props: ComponentProps<NoteEditor>) {
+  const [Editor, setEditor] = useState<NoteEditor>();
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    import("./LessonNoteComposer").then(
+      (module) => {
+        if (active) setEditor(() => module.LessonNoteComposer);
+      },
+      () => {
+        if (active) setFailed(true);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  if (Editor) return <Editor {...props} />;
+  return (
+    <Dialog title="Lesson notes" onClose={props.onClose}>
+      <div className="workflow-content">
+        {failed ? (
+          <>
+            <p role="alert">The note editor could not load.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setFailed(false);
+                setAttempt((value) => value + 1);
+              }}
+            >
+              Try again
+            </button>
+          </>
+        ) : (
+          <p role="status">Opening note editor…</p>
+        )}
+      </div>
+    </Dialog>
+  );
+}
+
 const Account = lazy(() =>
   import("./StudentWorkspaceAccount").then((module) => ({
     default: module.Account,
@@ -1179,7 +1224,7 @@ export function StudentWorkspace() {
         />
       )}
       {sectionData && dialog === "note" && (
-        <LessonNoteComposer
+        <DeferredNoteComposer
           student={student}
           lessons={studentLessons}
           timezone={data.settings.timezone}
@@ -1218,7 +1263,6 @@ function AssignmentForm({
   student,
   lessons,
   timezone,
-  note,
   initialLessonId,
   onClose,
   onSave,
@@ -1226,7 +1270,6 @@ function AssignmentForm({
   student: Student;
   lessons: Lesson[];
   timezone: string;
-  note?: Note;
   initialLessonId?: string;
   onClose: () => void;
   onSave: (a: Assignment) => void;

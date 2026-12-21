@@ -20,6 +20,8 @@ export async function installFixture(
     guardian?: string;
     relationship?: string;
     coach?: string;
+    joinUrl?: string;
+    announcement?: string;
     resumeSession?: boolean;
     studentWorkspaces?: boolean;
     studentEmail?: string;
@@ -88,6 +90,7 @@ export async function installFixture(
     studio_id: ids.studio,
     student_id: ids.student,
     topic: "Candidate scene study",
+    join_url: names.joinUrl,
     starts_at: "2027-01-20T18:00:00Z",
     ends_at: "2027-01-20T19:00:00Z",
     status: "scheduled",
@@ -335,7 +338,16 @@ export async function installFixture(
           name: "Candidate Studio",
           slug: "candidate-local",
           timezone: "America/New_York",
-          settings: names.coach ? { coachName: names.coach } : {},
+          settings: {
+            ...(names.coach && { coachName: names.coach }),
+            ...(names.announcement && {
+              dailyPopup: {
+                enabled: true,
+                heading: "Studio news",
+                body: names.announcement,
+              },
+            }),
+          },
         },
       ];
     if (table === "linked_contacts")

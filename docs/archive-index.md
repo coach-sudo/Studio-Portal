@@ -16,3 +16,7 @@ The [original review](content-density/README.md) and [follow-up](content-density
 To recover an archived item, download the ZIP and verify its SHA-256 with `Get-FileHash -Algorithm SHA256` on Windows or `sha256sum` on Linux. Find the original repository-relative path in the private `manifest.json`. Extract its `entry`, check its size and SHA-256 against the corresponding record, and use the original path when restoring it. Multiple paths can map to the same payload.
 
 Review this October 2026 UI evidence in October 2028. Any later disposal requires an explicit retention decision. Audit, release, and recovery evidence outside this package remains in the repository for separate review.
+
+## PRC-01 retention check
+
+The 33 held paths, blob IDs and 5,302,231 path bytes match `8dd3be6`. Their hold continues. The owner-only archive folder and context record were visible, but the package was unavailable for fresh retrieval and checksum verification. No archival changes or transfers.

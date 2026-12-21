@@ -28,7 +28,6 @@
 :root[data-portal-theme="dark"] .table-list > article,
 :root[data-portal-theme="dark"] .portal-row,
 :root[data-portal-theme="dark"] .assignment-card,
-:root[data-portal-theme="dark"] .current-script-card,
 :root[data-portal-theme="dark"] .settings-form input,
 :root[data-portal-theme="dark"] .settings-form select,
 :root[data-portal-theme="dark"] .settings-form textarea,
@@ -67,7 +66,6 @@
 :root[data-portal-theme="dark"] .student-header {
   background: transparent;
 }
-:root[data-portal-theme="dark"] .search-button,
 :root[data-portal-theme="dark"]
   :is(.student-quick-actions a, .button-link):not(
     .primary,
@@ -94,12 +92,10 @@
 :root[data-portal-theme="dark"] .mobile-nav .active {
   color: #bfd4bc;
 }
-:root[data-portal-theme="dark"] .settings-section-index,
 :root[data-portal-theme="dark"] .data-summary {
   background: var(--app-surface-soft);
   border-color: var(--app-border);
 }
-:root[data-portal-theme="dark"] .settings-section-index a,
 :root[data-portal-theme="dark"] .data-summary strong {
   color: var(--ink);
 }

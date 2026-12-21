@@ -7,9 +7,11 @@ import {
 
 export function JoinLessonBanner({
   lessons,
+  timezone,
   label,
 }: {
   lessons: Lesson[];
+  timezone: string;
   label?: (lesson: Lesson) => string;
 }) {
   const lesson = lessons.find(
@@ -23,8 +25,8 @@ export function JoinLessonBanner({
       <span>
         <strong>{label?.(lesson) || lesson.topic}</strong>
         <small>
-          {lessonDateLabel(lesson)} · available from 30 minutes before through
-          30 minutes after
+          {lessonDateLabel(lesson, timezone)} · available from 30 minutes before
+          through 30 minutes after
         </small>
       </span>
       <a href={lesson.joinUrl} target="_blank" rel="noreferrer">

@@ -134,7 +134,7 @@ export function StudentHome({
               </Link>
             )}
             {(data.settings.welcomeMessage ||
-              data.settings.showContactButtons ||
+              (data.settings.showContactButtons && data.settings.contactEmail) ||
               data.settings.showBookingButton ||
               (data.settings.showDriveFolder &&
                 data.students[0]?.driveFolderUrl)) && (
@@ -150,7 +150,7 @@ export function StudentHome({
                       Book a lesson
                     </a>
                   )}
-                  {data.settings.showContactButtons && (
+                  {data.settings.showContactButtons && data.settings.contactEmail && (
                     <a
                       className="secondary-contact-action"
                       href={`mailto:${data.settings.contactEmail}`}
@@ -177,7 +177,7 @@ export function StudentHome({
         }
       />
       {!isDemo && <GiftedLessons studentId={data.students[0]?.id} />}
-      <JoinLessonBanner lessons={data.lessons} />
+      <JoinLessonBanner lessons={data.lessons} timezone={data.settings.timezone} />
       <HomePriorities
         data={data}
         base={base}
@@ -271,7 +271,12 @@ export function GuardianHome({
         <FamilyHub data={data} isDemo={isDemo} learners={authorizedLearners} />
       ) : (
         <>
-          {canViewSchedule && <JoinLessonBanner lessons={data.lessons} />}
+          {canViewSchedule && (
+            <JoinLessonBanner
+              lessons={data.lessons}
+              timezone={data.settings.timezone}
+            />
+          )}
           {canViewSchedule && (
             <FamilyHub
               data={data}

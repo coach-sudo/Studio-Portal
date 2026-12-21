@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { BookingIntro } from "./BookingIntro";
 import { ServiceIcon } from "./ServiceIcon";
 import { useCatalogOptions } from "./CatalogOptions";
@@ -53,9 +55,13 @@ export function LiveServiceCatalog({
   services: BookingService[];
   studio: PublicStudio;
 }) {
+  const [failedLogo, setFailedLogo] = useState<string>();
   const page = studio.bookingPage;
   const bio = publicIntroduction(studio);
   const photo = page.hideHeadshot ? undefined : (page.headshotUrl ?? bio.photo);
+  const action = classes
+    ? page.registerLabel || "Register"
+    : studio.bookingDefaults.bookingButtonLabel || "View times";
   const rows: { service: BookingService; offering?: ServiceOffering }[] =
     classes ? dates : services.map((service) => ({ service }));
   const { visible, controls, filters, clear } = useCatalogOptions(
@@ -221,6 +227,17 @@ export function LiveServiceCatalog({
                   <CatalogPrice service={service} />
                 )}
                 <Link
+                  aria-label={[
+                    action,
+                    offering?.title || service.name,
+                    offering &&
+                      new Date(offering.startsAt).toLocaleString(undefined, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   to={
                     `/book/${service.slug}` +
                     (offering
@@ -228,9 +245,7 @@ export function LiveServiceCatalog({
                       : "")
                   }
                 >
-                  {offering
-                    ? page.registerLabel || "Register"
-                    : studio.bookingDefaults.bookingButtonLabel || "View times"}
+                  {action}
                 </Link>
               </div>
             </article>
@@ -240,7 +255,13 @@ export function LiveServiceCatalog({
       {page.showCoachIntro !== false && (photo || bio.bio.trim()) && (
         <section className="booking-introduction" aria-label="Meet your coach">
           {photo && (
-            <img src={photo} alt="" width="120" height="150" loading="lazy" />
+            <ContextPhoto
+              src={photo}
+              alt=""
+              width="120"
+              height="150"
+              loading="lazy"
+            />
           )}
           <div>
             <span className="eyebrow">Meet your coach</span>
@@ -251,8 +272,10 @@ export function LiveServiceCatalog({
       )}
       <footer className="booking-footer">
         <div>
-          {studio.branding.logoUrl ? (
+          {studio.branding.logoUrl && studio.branding.logoUrl !== failedLogo ? (
             <img
+              key={studio.branding.logoUrl}
+              onError={() => setFailedLogo(studio.branding.logoUrl)}
               src={studio.branding.logoUrl}
               alt={studio.name}
               className="booking-logo"

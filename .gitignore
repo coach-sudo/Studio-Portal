@@ -14,7 +14,6 @@ supabase/.temp/
 .env
 .env.*
 !.env.example
-.netlify/
 npm-debug.log*
 playwright-report/
 test-results/

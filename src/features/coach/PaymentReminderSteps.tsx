@@ -1,3 +1,4 @@
+import { automationRulesQuery } from "../../data/automationRulesQuery";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -46,27 +47,7 @@ export function PaymentReminderSteps({
   const [preview, setPreview] = useState<Preview>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const rules = useQuery({
-    queryKey: [
-      "studio-page",
-      "administration",
-      "automation-rules",
-      data.studioId,
-    ],
-    enabled: !isDemo && Boolean(supabase),
-    staleTime: 30000,
-    queryFn: async ({ signal }) => {
-      const result = await supabase!
-        .from("automation_rules")
-        .select("*")
-        .eq("studio_id", data.studioId)
-        .order("priority", { ascending: false })
-        .order("rule_key")
-        .abortSignal(signal);
-      if (result.error) throw result.error;
-      return result.data;
-    },
-  });
+  const rules = useQuery(automationRulesQuery(data.studioId, isDemo));
   const messages = useQuery({
     queryKey: [
       "studio-page",

@@ -1,5 +1,5 @@
 import { demoSnapshot } from "./demo";
-import { mergeStudioSettings } from "./settings";
+import { mergeStudioSettings, studioDefaults } from "./settings";
 import { isDemoMode, isSupabaseConfigured, supabase } from "../lib/supabase";
 import type { Role, StudioSnapshot } from "../domain/model";
 import { observedTimezone } from "../domain/presentation";
@@ -440,7 +440,7 @@ export async function loadStudioSnapshot(
   const raw = (studio.data?.settings ?? {}) as Partial<
     StudioSnapshot["settings"]
   >;
-  const settings = mergeStudioSettings(structuredClone(demoSnapshot.settings), {
+  const settings = mergeStudioSettings(studioDefaults(demoSnapshot.settings), {
     ...raw,
     studioName:
       raw.studioName ?? studio.data?.name ?? demoSnapshot.settings.studioName,

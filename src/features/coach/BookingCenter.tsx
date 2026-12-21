@@ -77,7 +77,6 @@ import {
   serviceName,
   tabs,
   uid,
-  type Tab,
 } from "./BookingCenter.shared";
 import { Classes } from "./BookingClasses";
 import { ManualBookingDialog, Overview } from "./BookingOverview";

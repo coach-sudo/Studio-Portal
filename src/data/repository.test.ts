@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { loadStudioSnapshot, resolveAccountDisplayName } from "./repository";
+import { studioDefaults, mergeStudioSettings } from "./settings";
+import { demoSnapshot } from "./demo";
+import { publicIntroduction } from "../domain/bookingPage";
 import { packageOffer } from "../domain/packagePricing";
 
 const database = vi.hoisted(() => ({ rpc: vi.fn() }));
@@ -88,4 +91,23 @@ describe("account display names", () => {
       }),
     ).toBe("Maya");
   });
+});
+
+it("keeps the demo coach out of missing live identity and booking fields", () => {
+  const studio = studioDefaults(demoSnapshot.settings);
+  expect([
+    studio.coachName,
+    studio.contactEmail,
+    studio.contactPhone,
+    studio.bookingPage.footerWebsiteUrl,
+  ]).toEqual(["", "", "", ""]);
+  expect(studio.coachEmails).toEqual([]);
+  expect(publicIntroduction(studio)).toEqual({ bio: "", photo: undefined });
+  const configured = mergeStudioSettings(studio, {
+    coachName: "Taylor",
+    contactEmail: "coach@example.test",
+  });
+  expect(configured.coachName).toBe("Taylor");
+  expect(configured.contactEmail).toBe("coach@example.test");
+  expect(publicIntroduction(configured).photo).toBeUndefined();
 });

@@ -31,6 +31,7 @@ export function AppShell() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+  const coach = data?.settings.coachName?.trim() || data?.displayName?.trim() || "Coach";
   const today = pathname === "/coach/today";
   useEffect(() => {
     const open = (event: KeyboardEvent) => {
@@ -103,7 +104,7 @@ export function AppShell() {
                 }}
               />
             ) : (
-              (data?.settings.coachName ?? "Darius A. Journigan")
+              coach
                 .split(" ")
                 .map((part) => part[0])
                 .join("")
@@ -111,8 +112,8 @@ export function AppShell() {
             )}
           </span>
           <div>
-            <strong>{data?.settings.coachName ?? "Darius A. Journigan"}</strong>
-            <small>{data?.settings.coachTitle ?? "Acting Coach"}</small>
+            <strong>{coach}</strong>
+            <small>{data?.settings.coachTitle || data?.settings.studioName || "Coach’D"}</small>
           </div>
         </div>
         <SessionAction isDemo={isDemo} sidebar />

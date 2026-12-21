@@ -158,3 +158,9 @@ At the time of this comparison, renewed acceptance and some staged evidence were
 The Coach learner header now reserves its narrow portrait track only while a contextual image is rendered. The mobile identity and status share the remaining space and record actions wrap separately. Profile tabs stay horizontally scrollable and keyboard reachable. The focused synthetic browser cases cover short, long, multi-word and hyphenated names, a long email, and successful, unavailable and omitted portraits at 320, 360, 375, 390, 412, 768 and 1440 CSS px. The Morgan presentation fixture reproduces the old 52 px identity track.
 
 Direct learner Materials distinguishes loading, a completed unavailable result and a retryable workspace query error. Default access responses no longer invalidate the record that is about to resolve. The original review archive remains the reference for unaffected compositions.
+
+## PRC-01 synthetic comparison
+
+At 390 CSS px with a London browser and New York studio the January fixture showed 6 PM in the join banner and 1 PM in Up Next. Both now show 1 PM. Schedule and exact detail keep that time. The missing coach name uses the membership identity. A short announcement scrolls under a reachable close button. Public loading replaces the oversized heading and animated panels with a status and static row placeholders.
+
+Reproduce with `e2e/candidate-local/consolidation.spec.ts` and the existing isolated candidate config. Run the dashboard note actions, note recovery, writing uploads, foundations and Actor review suites alongside it. Browser emulation is separate from physical-device or owner acceptance. Use the PR for exact results.
