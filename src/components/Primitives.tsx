@@ -211,6 +211,7 @@ export function ListControls({
   );
 }
 type OverlayProps = {
+  returnFocusId?: string;
   title: string;
   className?: string;
   description?: string;
@@ -219,6 +220,7 @@ type OverlayProps = {
 };
 
 export function Dialog({
+  returnFocusId,
   title,
   className = "",
   description,
@@ -233,7 +235,7 @@ export function Dialog({
   const dismiss = () => {
     if (!closeDisabled) onClose();
   };
-  const ref = useOverlayFocus(dismiss);
+  const ref = useOverlayFocus(dismiss, returnFocusId);
   const id = useId();
   return (
     <div

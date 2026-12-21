@@ -1,3 +1,4 @@
+import { SidebarBrand } from "../../components/SidebarBrand";
 import { StudioDisplayCurrency } from "../finance/DisplayCurrencyContext";
 import { z } from "zod";
 import { workSectionSearch } from "../../hooks/useWorkView";
@@ -7,7 +8,7 @@ import {
 } from "../../data/portalContext";
 import { isDemoMode, isSupabaseConfigured } from "../../lib/supabase";
 import "../../styles/appearance.css";
-import { Menu, PanelLeftClose, PanelLeftOpen, ShieldCheck } from "lucide-react";
+import { Menu, ShieldCheck } from "lucide-react";
 import { lazy, Suspense, useEffect, useState, useRef } from "react";
 import {
   Link,
@@ -309,10 +310,10 @@ function PortalWorkspace({
   const navigatePortal = useNavigate();
   const [moreMenu, setMoreMenu] = useState<"desktop" | "mobile">();
   const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapse();
+  const studioName = data?.settings.studioName?.trim() || "Coach’D";
   useEffect(() => {
-    if (data?.settings.studioName)
-      document.title = `${data.settings.studioName} — ${role === "guardian" ? "Guardian" : "Student"} · Coach’D`;
-  }, [data?.settings.studioName, role]);
+    document.title = `${studioName} — ${role === "guardian" ? "Guardian" : "Student"} · Coach’D`;
+  }, [studioName, role]);
   useEffect(
     () => applyStudioBranding(data?.settings.branding),
     [data?.settings.branding],
@@ -410,27 +411,12 @@ function PortalWorkspace({
         Skip to main content
       </a>
       <aside>
-        <div className="shell-brand">
-          {data.settings.branding?.logoUrl && (
-            <img src={data.settings.branding.logoUrl} alt="" />
-          )}
-          {!data.settings.branding?.logoUrl && (
-            <span className="shell-mark" aria-hidden="true">
-              C’D
-            </span>
-          )}
-          <div className="wordmark">Coach'D</div>
-          <button
-            type="button"
-            className="sidebar-collapse"
-            aria-label={
-              sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-            }
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          </button>
-        </div>
+        <SidebarBrand
+          name={studioName}
+          logo={data?.settings.branding?.logoUrl}
+          collapsed={sidebarCollapsed}
+          onCollapse={setSidebarCollapsed}
+        />
         <nav aria-label="Portal navigation">
           {sidebarTabs.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={portalPath(to)} end={!to}>
@@ -482,7 +468,7 @@ function PortalWorkspace({
       <main id="portal-main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
         <WorkspaceToolbar
-          studioName={data.settings.studioName}
+          studioName={studioName}
           searchLabel="Search portal"
           onSearch={() => setSearchOpen(true)}
           context={

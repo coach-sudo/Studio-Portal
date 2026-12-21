@@ -464,6 +464,7 @@ export function StudioSettings({
         {panel === "workspace" && (
           <PortalForm
             key={epoch}
+            saving={settingsMutation.isPending()}
             value={editorBase}
             onSave={(value) =>
               void save(value, "Student workspace preferences saved.").catch(
@@ -570,6 +571,7 @@ export function StudioSettings({
               <summary>Legacy email defaults and templates</summary>
               <EmailAutomationForm
                 key={epoch}
+                saving={settingsMutation.isPending()}
                 value={editorBase}
                 onSave={(value) =>
                   void save(value, "Email automation settings saved.").catch(
@@ -943,9 +945,11 @@ export function StudioForm({
 }
 function PortalForm({
   value,
+  saving,
   onSave,
 }: {
   value: Settings;
+  saving: boolean;
   onSave: (v: Partial<Settings>) => void;
 }) {
   const [form, setForm] = useState(value);
@@ -1050,6 +1054,7 @@ function PortalForm({
         </fieldset>
         <div className="settings-list full">
           <Toggle
+            disabled={saving}
             label="Contact coach buttons"
             detail="Show email and text actions to students."
             checked={form.showContactButtons}
@@ -1058,6 +1063,7 @@ function PortalForm({
             }
           />
           <Toggle
+            disabled={saving}
             label="Drive folder"
             detail="Show a student's connected Drive folder when one is saved."
             checked={form.showDriveFolder}
@@ -1067,7 +1073,7 @@ function PortalForm({
           />
         </div>
         <div className="form-actions full">
-          <button className="primary">Save workspace</button>
+          <button className="primary" disabled={saving}>Save workspace</button>
         </div>
       </form>
     </Section>
@@ -1166,9 +1172,11 @@ function PricingForm({
 }
 function EmailAutomationForm({
   value,
+  saving,
   onSave,
 }: {
   value: Settings;
+  saving: boolean;
   onSave: (value: Partial<Settings>) => void;
 }) {
   const [form, setForm] = useState(value.emailAutomations);
@@ -1183,12 +1191,14 @@ function EmailAutomationForm({
       >
         <div className="settings-list full">
           <Toggle
+            disabled={saving}
             label="Send automated email"
             detail="Master switch for booking emails and reminders."
             checked={form.enabled}
             onChange={(enabled) => setForm({ ...form, enabled })}
           />
           <Toggle
+            disabled={saving}
             label="Notify me about new bookings"
             detail="Email the studio contact address after confirmation."
             checked={form.coachNewBooking}
@@ -1197,6 +1207,7 @@ function EmailAutomationForm({
             }
           />
           <Toggle
+            disabled={saving}
             label="Student confirmations"
             detail="Send the secure management link after confirmation."
             checked={form.studentConfirmation}
@@ -1205,6 +1216,7 @@ function EmailAutomationForm({
             }
           />
           <Toggle
+            disabled={saving}
             label="Lesson reminders"
             detail="Use the reminder timing configured under Rates & reminders."
             checked={form.reminders}
@@ -1357,7 +1369,7 @@ function EmailAutomationForm({
           </small>
         </label>
         <div className="form-actions full">
-          <button className="primary">Save email automations</button>
+          <button className="primary" disabled={saving}>Save email automations</button>
         </div>
       </form>
     </Section>

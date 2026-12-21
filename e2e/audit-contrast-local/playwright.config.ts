@@ -34,9 +34,9 @@ export default defineConfig({
     url: "http://127.0.0.1:4191",
     reuseExistingServer: false,
     env: {
-      VITE_SUPABASE_URL: "",
-      VITE_SUPABASE_ANON_KEY: "",
-      VITE_ENABLE_DEMO_MODE: "true",
+      VITE_SUPABASE_URL: "http://127.0.0.1:54399",
+      VITE_SUPABASE_ANON_KEY: "local-browser-contract-key",
+      VITE_ENABLE_DEMO_MODE: "false",
       VITE_QUERY_LAYER_V2: "true",
     },
   },

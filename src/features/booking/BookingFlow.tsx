@@ -1,3 +1,4 @@
+import type { useBookingCodes } from "./useBookingCodes";
 import { availableInstallments, intervalNames } from "../../domain/installments";
 import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassHeaderPhoto } from "./ClassHeaderPhoto";
@@ -88,8 +89,7 @@ export function BookingFlow({
   gift,
   personalGift,
   continuation,
-  initialReferralCode,
-  initialDiscountCode,
+  codes,
 }: {
   service: BookingService;
   offerings: ServiceOffering[];
@@ -100,8 +100,7 @@ export function BookingFlow({
   gift?: { packageId: string; available: number };
   personalGift?: PersonalGiftBooking;
   continuation?: BookingContinuation;
-  initialReferralCode: string;
-  initialDiscountCode: string;
+  codes: ReturnType<typeof useBookingCodes>;
 }) {
   const store = useStudioStore();
   const initialOffering = offerings.find(
@@ -246,8 +245,7 @@ export function BookingFlow({
   );
   const [createPortalProfile, setCreatePortalProfile] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
-  const [discountCode, setDiscountCode] = useState(initialDiscountCode);
-  const [referralCode, setReferralCode] = useState(initialReferralCode);
+  const { discountCode, referralCode } = codes;
   const [status, setStatus] = useState<"idle" | "saving">("idle");
   const [error, setError] = useState("");
   const [scheduleReview, setScheduleReview] = useState<ContinuationReview>();
@@ -540,9 +538,9 @@ export function BookingFlow({
         setProposedLead(undefined);
         return;
       }
-      window.sessionStorage.removeItem("studio-reward-code");
       if (result.checkoutUrl) {
         if (gift) throw new Error("This booking could not be covered by your gift. Contact your coach for help.");
+        codes.consumeReward();
         window.location.assign(result.checkoutUrl);
         return;
       }
@@ -550,6 +548,7 @@ export function BookingFlow({
         throw new Error(
           "The booking is still processing. Check your schedule before trying again.",
         );
+      codes.consumeReward();
       const paymentReview =
         continuation && scheduleReview?.canPay && result.invoicePrepared
           ? new URLSearchParams({
@@ -1259,10 +1258,7 @@ export function BookingFlow({
                 <button
                   type="button"
                   className="text-button"
-                  onClick={() => {
-                    setReferralCode("");
-                    window.sessionStorage.removeItem("studio-referral-code");
-                  }}
+                  onClick={codes.removeReferral}
                 >
                   Remove
                 </button>
@@ -1273,14 +1269,7 @@ export function BookingFlow({
                 Coupon or discount code
                 <input
                   value={discountCode}
-                  onChange={(event) => {
-                    window.sessionStorage.removeItem("studio-reward-code");
-                    setDiscountCode(
-                      event.target.value
-                        .toUpperCase()
-                        .replace(/[^A-Z0-9_-]/g, ""),
-                    );
-                  }}
+                  onChange={(event) => codes.editDiscount(event.target.value)}
                   placeholder="Optional"
                   maxLength={40}
                 />

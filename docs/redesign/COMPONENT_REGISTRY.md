@@ -50,3 +50,9 @@ Page headers take titles and contextual actions. They do not choose portrait URL
 - Keep entry order from `main.tsx`. The historical `styles.css` and `cohesion.css` precede `app-system.css` layout, semantic tokens, product interactions and connected workspace adaptations. Keep booking theme, booking flow, introduction and appearance imports with their consumers. Dashboard, directory, billing, Actor and writing styles follow their feature imports.
 - `useOverlayFocus` shares the stack, keyboard trap, scroll lock and focus return across dialogs, drawers and announcements. `Dialog.closeDisabled` protects pending reviews. Use radios for an exclusive choice and `Toggle` for independent settings.
 - `groupLessonNotes` orders already scoped notes. Each workspace owns selection, filters and publication scope. `automationRulesQuery` shares read options only. `StudentWorkspace` loads the note composer on demand. The composer owns editing and private recovery.
+
+## PRC-01.1 ownership
+
+- `SidebarBrand` renders the authorized shell identity and collapse control. The individual shells retain their navigation and titles. `TermsPage` owns public navigation around a separately authored legal document.
+- `useBookingCodes` owns active referral and discount input for the public catalog. `BookingFlow` owns the request and follows the returned outcome. Tab persistence is optional.
+- `AddResourceFlow` owns the initial material choices and their compact layout. `Drawer` can return focus by opener ID when loading the workspace replaces the original node. Payment history styling stays in the learner feature.

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import * as commands from "../data/bookingCommands";
@@ -208,6 +208,40 @@ describe("content disclosure and decision context", () => {
     await user.click(within(queue).getByRole("button", { name: "Verify" }));
     return user;
   }
+  it.each(["Ignore signal", "Create & attach lesson"])(
+    "closes %s once after delayed first-attempt success",
+    async (action) => {
+      const user = await openImport();
+      let finish!: () => void;
+      const command = vi
+        .spyOn(commands, "studioCommand")
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              finish = () => resolve({});
+            }),
+        );
+      try {
+        await user.type(screen.getByLabelText("Full name"), "Example Learner");
+        const dialog = screen.getByRole("dialog");
+        await user.dblClick(
+          within(dialog).getByRole("button", { name: action }),
+        );
+        await user.keyboard("{Escape}");
+        await user.click(dialog.parentElement!);
+        expect(
+          within(dialog).getByRole("button", { name: "Close" }),
+        ).toBeDisabled();
+        expect(dialog).toBeVisible();
+        expect(command).toHaveBeenCalledTimes(1);
+        finish();
+        await waitFor(() => expect(dialog).not.toBeInTheDocument());
+        expect(command).toHaveBeenCalledTimes(1);
+      } finally {
+        command.mockRestore();
+      }
+    },
+  );
   it.each(["Ignore signal", "Create & attach lesson"])(
     "protects %s through failure and retry",
     async (action) => {

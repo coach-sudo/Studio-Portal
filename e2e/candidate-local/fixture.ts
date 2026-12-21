@@ -20,6 +20,10 @@ export async function installFixture(
     guardian?: string;
     relationship?: string;
     coach?: string;
+    studio?: { name: string; logoUrl?: string };
+    settings?: Record<string, unknown>;
+    payerOnly?: boolean;
+    receipts?: { id: string; lesson: string }[];
     joinUrl?: string;
     announcement?: string;
     resumeSession?: boolean;
@@ -335,10 +339,14 @@ export async function installFixture(
       return [
         {
           id: ids.studio,
-          name: "Candidate Studio",
+          name: names.studio?.name ?? "Candidate Studio",
           slug: "candidate-local",
           timezone: "America/New_York",
           settings: {
+            ...names.settings,
+            ...(names.studio && {
+              branding: { logoUrl: names.studio.logoUrl },
+            }),
             ...(names.coach && { coachName: names.coach }),
             ...(names.announcement && {
               dailyPopup: {
@@ -533,11 +541,11 @@ export async function installFixture(
           fullName: student.full_name,
           preferredName: student.preferred_name,
           isMinor: false,
-          canViewSchedule: true,
+          canViewSchedule: !names.payerOnly,
           canViewWork: true,
           canViewFinance: state.canViewFinance,
           canManageProfile: true,
-          canManageLessons: true,
+          canManageLessons: !names.payerOnly,
         };
         const items = permitted ? [access] : [];
         if (
@@ -572,6 +580,17 @@ export async function installFixture(
           studio: rows("studios")[0] || null,
           students: rows("students"),
           integrationImports: state.imports,
+          payments: domains.includes("finance")
+            ? names.receipts?.map(({ id, lesson }) => ({
+                id,
+                student_id: student.id,
+                kind: "payment",
+                amount_minor: 6500,
+                currency: "USD",
+                external_reference: "lesson-checkout:" + id + ":" + lesson,
+                created_at: "2026-12-14T17:00:00Z",
+              }))
+            : [],
           bookingServices: state.bookingServices,
           bookings: state.bookings,
           packageDefinitions: domains.includes("finance")

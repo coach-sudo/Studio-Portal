@@ -237,7 +237,7 @@ describe("50 start-to-finish studio workflows", () => {
         await screen.findByRole("button", { name: /Add material/i }),
       );
       await user.click(
-        screen.getByRole("button", { name: "Add New Resource" }),
+        screen.getByRole("button", { name: "Add new resource" }),
       );
       const dialog = screen.getByRole("dialog");
       await user.type(within(dialog).getByLabelText("Title"), "Hamlet sides");
@@ -424,7 +424,9 @@ describe("50 start-to-finish studio workflows", () => {
       expect(
         await screen.findByRole("heading", { name: /Welcome back/i }),
       ).toBeInTheDocument();
-      expect(screen.getByText("Coach'D")).toBeInTheDocument();
+      expect(
+        screen.getByText("Your Studio", { selector: ".shell-brand .wordmark" }),
+      ).toBeInTheDocument();
       expect(
         screen.getByRole("link", { name: /Book a lesson/i }),
       ).toBeInTheDocument();
@@ -767,7 +769,9 @@ describe("50 start-to-finish studio workflows", () => {
     it("G1 opens the linked student overview", async () => {
       renderGuardian("/portal");
       expect(await screen.findByText(/Guardian for/i)).toBeInTheDocument();
-      expect(screen.getByText("Coach'D")).toBeInTheDocument();
+      expect(
+        screen.getByText("Your Studio", { selector: ".shell-brand .wordmark" }),
+      ).toBeInTheDocument();
       expect(screen.getByText("Dana Patterson")).toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: "Upcoming lessons" }),

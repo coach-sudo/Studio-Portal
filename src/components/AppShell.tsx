@@ -1,8 +1,7 @@
+import { SidebarBrand } from "./SidebarBrand";
 import { StudioDisplayCurrency } from "../features/finance/DisplayCurrencyContext";
 import {
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Search,
   UserRound,
@@ -48,39 +47,22 @@ export function AppShell() {
     if (!branding) return;
     applyStudioBranding(branding);
   }, [data?.settings.branding]);
+  const studioName = data?.settings.studioName?.trim() || "Coach’D";
   useEffect(() => {
-    if (data?.settings.studioName)
-      document.title = `${data.settings.studioName} — Coach’D`;
-  }, [data?.settings.studioName]);
+    document.title = `${studioName} — Coach’D`;
+  }, [studioName]);
   return (
     <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
       <aside className="sidebar" aria-label="Studio sidebar">
-        <div className="shell-brand">
-          {data?.settings.branding?.logoUrl && (
-            <img src={data.settings.branding.logoUrl} alt="" />
-          )}
-          {!data?.settings.branding?.logoUrl && (
-            <span className="shell-mark" aria-hidden="true">
-              C’D
-            </span>
-          )}
-          <div className="wordmark">
-            {data?.settings.studioName ?? "Coach’D"}
-          </div>
-          <button
-            type="button"
-            className="sidebar-collapse"
-            aria-label={
-              sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
-            }
-            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          >
-            {sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-          </button>
-        </div>
+        <SidebarBrand
+          name={studioName}
+          logo={data?.settings.branding?.logoUrl}
+          collapsed={sidebarCollapsed}
+          onCollapse={setSidebarCollapsed}
+        />
         <nav aria-label="Coach navigation">
           {coachNavigation.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} end={to === "/coach"}>
@@ -121,7 +103,7 @@ export function AppShell() {
       <main className="main" id="main-content" tabIndex={-1}>
         <WorkspaceScrollRestoration />
         <WorkspaceToolbar
-          studioName={data?.settings.studioName ?? "Coach’D"}
+          studioName={studioName}
           searchLabel="Search records and destinations"
           onSearch={() => setSearchOpen(true)}
         >

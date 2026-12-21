@@ -36,10 +36,10 @@ test("@journey @a11y Studio Library uploads once, assigns repeatedly, and preser
   await page.goto("/coach/materials");
   await page.getByRole("button", { name: "Add material", exact: true }).click();
   await page
-    .getByRole("button", { name: "Add New Resource", exact: true })
+    .getByRole("button", { name: "Add new resource", exact: true })
     .click();
   const editor = page.getByRole("dialog", {
-    name: "Add New Resource",
+    name: "Add new resource",
     exact: true,
   });
   await editor.getByLabel("Title", { exact: true }).fill(title);
@@ -149,7 +149,7 @@ test("@journey @a11y Studio Library uploads once, assigns repeatedly, and preser
     exact: true,
   });
   await choose
-    .getByRole("button", { name: "Choose from Library", exact: true })
+    .getByRole("button", { name: "Choose from library", exact: true })
     .click();
   await choose.getByRole("searchbox", { name: "Search resources" }).fill(title);
   await choose

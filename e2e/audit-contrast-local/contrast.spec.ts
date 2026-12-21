@@ -1,14 +1,13 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { demoSnapshot } from "../../src/data/demo";
-const productionColors = {
+const contrastColors = {
   primaryColor: "#37129b",
   secondaryColor: "#a7d3eb",
   accentColor: "#cf1b96",
   surfaceColor: "#c2daff",
 };
 for (const width of [320, 390, 768, 1440])
-  test(`production brand booking at ${width}`, async ({
+  test(`independent studio booking at ${width}`, async ({
     page,
     context,
   }, info) => {
@@ -18,43 +17,38 @@ for (const width of [320, 390, 768, 1440])
         ? r.continue()
         : r.abort(),
     );
-    await context.addInitScript(
-      ({ colors, services }) =>
-        localStorage.setItem(
-          "stage-story-studio-core-v2",
-          JSON.stringify({
-            settings: { branding: colors },
-            bookingServices: services,
-          }),
-        ),
-      {
-        colors: productionColors,
-        services: demoSnapshot.bookingServices.map((service) =>
-          service.slug === "private-acting-coaching"
-            ? {
-                ...service,
-                slug: "private-acting-coaching-30",
-                name: "Private Acting Coaching — 30 minutes",
-                durationMinutes: 30,
-              }
-            : service,
-        ),
-      },
+    const website =
+      width === 320 || width === 1440
+        ? "https://sunrise.example.test/lessons"
+        : "";
+    const logo = "http://127.0.0.1:4191/synthetic-logo.svg";
+    await context.route(logo, (r) =>
+      r.fulfill({
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="16" fill="#37129b"/></svg>',
+      }),
     );
-    const service = {
-      ...demoSnapshot.bookingServices[0],
+    const row = {
+      id: "voice",
       slug: "private-acting-coaching-30",
       name: "Private Acting Coaching — 30 minutes",
-      durationMinutes: 30,
-      paymentPolicies: ["pay_later"],
-      recurrenceOptions: ["none"],
+      category: "private",
+      duration_minutes: 30,
+      price_minor: 6500,
+      deposit_minor: 0,
+      currency: "USD",
+      description: "Prepare a scene for your next audition.",
+      policy: {
+        cancellationWindowHours: 24,
+        rescheduleLimit: 1,
+        settlement: "credit",
+      },
+      location_options: ["google_meet"],
+      default_location: "google_meet",
+      booking_horizon_days: 90,
+      payment_policies: ["pay_later"],
+      recurrence_options: ["none"],
     };
-    const row = Object.fromEntries(
-      Object.entries(service).map(([key, value]) => [
-        key.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`),
-        value,
-      ]),
-    );
     await context.route("**/api/v2/public/booking/services", (r) =>
       r.fulfill({
         json: {
@@ -64,11 +58,22 @@ for (const width of [320, 390, 768, 1440])
             name: "E2E Contrast Studio",
             coachName: "Synthetic Coach",
             contactEmail: "e2e-contrast@example.test",
-            branding: productionColors,
-            bookingCopy: demoSnapshot.settings.bookingCopy,
-            bookingPage: demoSnapshot.settings.bookingPage,
+            branding: { ...contrastColors, logoUrl: logo },
+            bookingCopy: {
+              eyebrow: "Sunrise",
+              headline: "Book a coaching session",
+              intro: "Choose a lesson to see the available times.",
+            },
+            bookingPage: {
+              footerWebsiteUrl: website,
+              footerWebsiteLabel: "Sunrise website",
+              showCoachIntro: false,
+            },
             bookingDefaults: {
-              ...demoSnapshot.settings.bookingDefaults,
+              allowPayLater: true,
+              requirePhone: false,
+              showPrices: true,
+              bookingButtonLabel: "View times",
               confirmationMessage:
                 "Synthetic booking response. External delivery remains unverified.",
             },
@@ -168,6 +173,37 @@ for (const width of [320, 390, 768, 1440])
       });
     }
     await page.goto("/book");
+    await expect(
+      page.getByRole("heading", { name: "Book a coaching session" }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle("E2E Contrast Studio — Booking · Coach’D");
+    await expect(
+      page.getByRole("link", { name: "E2E Contrast Studio home" }),
+    ).toHaveAttribute("href", "/book");
+    await expect(page.locator(".booking-footer")).toContainText(
+      "e2e-contrast@example.test",
+    );
+    const site = page.getByRole("link", { name: "Sunrise website" });
+    if (website) await expect(site).toHaveAttribute("href", website);
+    else
+      await expect(page.locator(".booking-footer a[href^=http]")).toHaveCount(
+        0,
+      );
+    await expect(page.locator(".booking-logo")).toHaveCount(2);
+    for (const img of await page.locator(".booking-logo").all())
+      await expect(img).toHaveAttribute("src", logo);
+    expect(await page.locator("main").ariaSnapshot()).not.toMatch(
+      /Darius|d-a-j\.com|strikingly/i,
+    );
+    expect(
+      await page
+        .locator("main a, main img")
+        .evaluateAll((nodes) =>
+          nodes
+            .map((n) => n.getAttribute("href") || n.getAttribute("src"))
+            .join(" "),
+        ),
+    ).not.toMatch(/Darius|d-a-j\.com|strikingly/i);
     await inspect("catalog");
     await page.goto("/book/private-acting-coaching-30");
     await expect(page.locator(".booking-summary")).toBeVisible();

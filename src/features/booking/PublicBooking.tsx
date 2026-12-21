@@ -13,6 +13,7 @@ import { giftRequest } from "../gifts/giftApi";
 import { isDemoMode, supabase } from "../../lib/supabase";
 import { useStudioStore } from "../../state/StudioStore";
 
+import { useBookingCodes } from "./useBookingCodes";
 import { BookingFlow } from "./BookingFlow";
 import { BookingHeader } from "./BookingHeader";
 import { LiveServiceCatalog } from "./LiveServiceCatalog";
@@ -41,10 +42,22 @@ export type PersonalGiftBooking = {
   };
 };
 
-export function PublicBooking({
-  personalGift,
-  classes,
-}: { classes?: boolean; personalGift?: PersonalGiftBooking } = {}) {
+type BookingProps = { classes?: boolean; personalGift?: PersonalGiftBooking };
+
+export function PublicBooking(props: BookingProps = {}) {
+  const [params] = useSearchParams();
+  const { token } = useParams();
+  // Private lessons and class dates share one catalog. Other flows own their inputs.
+  const scope = JSON.stringify([
+    props.personalGift?.packageId ?? params.get("gift"),
+    params.get("continueSeries"),
+    params.get("student"),
+    Boolean(token),
+  ]);
+  return <BookingPage key={scope} {...props} />;
+}
+
+function BookingPage({ personalGift, classes }: BookingProps) {
   const { slug: routeSlug, token } = useParams();
   const slug = personalGift?.serviceSlug || routeSlug;
   const [searchParams] = useSearchParams();
@@ -75,30 +88,7 @@ export function PublicBooking({
     giftPackageId || sourceSeriesId
       ? undefined
       : searchParams.get("offering") || undefined;
-  const incomingReferralCode = searchParams.get("ref")?.trim().toUpperCase();
-  const referralCode =
-    incomingReferralCode ||
-    window.sessionStorage.getItem("studio-referral-code") ||
-    "";
-  const incomingDiscountCode = searchParams
-    .get("discount")
-    ?.trim()
-    .toUpperCase();
-  const rewardDiscountCode =
-    incomingDiscountCode ||
-    window.sessionStorage.getItem("studio-reward-code") ||
-    "";
-  useEffect(() => {
-    if (incomingReferralCode)
-      window.sessionStorage.setItem(
-        "studio-referral-code",
-        incomingReferralCode,
-      );
-  }, [incomingReferralCode]);
-  useEffect(() => {
-    if (incomingDiscountCode)
-      window.sessionStorage.setItem("studio-reward-code", incomingDiscountCode);
-  }, [incomingDiscountCode]);
+  const codes = useBookingCodes(searchParams, !giftPackageId && !token);
   const store = useStudioStore();
   const [defaultBooking] = useState(store.snapshot.settings.bookingDefaults);
   const [services, setServices] = useState(
@@ -536,8 +526,7 @@ export function PublicBooking({
           }
           personalGift={personalGift}
           continuation={giftPackageId ? undefined : continuation}
-          initialReferralCode={referralCode}
-          initialDiscountCode={rewardDiscountCode}
+          codes={codes}
         />
       ) : !catalogLoading && (isDemoMode || !catalogError) ? (
         <LiveServiceCatalog

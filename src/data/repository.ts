@@ -443,7 +443,7 @@ export async function loadStudioSnapshot(
   const settings = mergeStudioSettings(studioDefaults(demoSnapshot.settings), {
     ...raw,
     studioName:
-      raw.studioName ?? studio.data?.name ?? demoSnapshot.settings.studioName,
+      raw.studioName?.trim() || studio.data?.name?.trim() || "Coach’D",
     timezone:
       studio.data?.timezone ?? raw.timezone ?? demoSnapshot.settings.timezone,
   });
