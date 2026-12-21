@@ -963,7 +963,11 @@ function CoachLessonWorkspace({
               >
                 Attach files
               </button>
-              <button type="button" onClick={() => onAddMaterial(lesson.id)}>
+              <button
+                type="button"
+                id={`lesson-material-${lesson.id}`}
+                onClick={() => onAddMaterial(lesson.id)}
+              >
                 Add resource
               </button>
             </div>

@@ -1201,28 +1201,6 @@
 }
 
 @media (max-width: 520px) {
-  .table-list > article.payment-history-row {
-    display: grid;
-    grid-template-columns: 24px minmax(0, 1fr);
-    align-items: start;
-  }
-
-  .payment-history-row > svg {
-    grid-column: 1;
-  }
-
-  .payment-history-row > div,
-  .payment-history-amount {
-    grid-column: 2;
-  }
-
-  .table-list article strong.payment-history-amount {
-    justify-self: end;
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 520px) {
   button.student-roster-row small {
     font-size: 12px;
   }

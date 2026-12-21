@@ -101,10 +101,10 @@ test("@journey PR6 coach lesson workspace opens linked work in context", async (
     const workflow = page.getByRole("dialog", { name: dialog });
     if (button === "Add resource") {
       await expect(
-        workflow.getByRole("button", { name: "Choose from Library" }),
+        workflow.getByRole("button", { name: "Choose from library" }),
       ).toBeVisible();
       await expect(
-        workflow.getByRole("button", { name: "Add New Resource" }),
+        workflow.getByRole("button", { name: "Add new resource" }),
       ).toBeVisible();
     } else
       await expect(workflow.getByLabel("Related lesson")).toHaveValue(

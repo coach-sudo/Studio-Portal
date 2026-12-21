@@ -230,12 +230,12 @@ test("prepare, reuse draft, complete independently, publish, assign and finish p
   await editor
     .getByRole("button", { name: "Attach resource", exact: true })
     .click();
-  const attachments = page.getByRole("dialog", { name: "Attach Resource" });
+  const attachments = page.getByRole("dialog", { name: "Attach resource" });
   await attachments
-    .getByRole("button", { name: "Choose from Library", exact: true })
+    .getByRole("button", { name: "Choose from library", exact: true })
     .click();
   await expect(
-    attachments.getByRole("button", { name: "Add New Resource", exact: true }),
+    attachments.getByRole("button", { name: "Add new resource", exact: true }),
   ).toBeVisible();
   await expect(
     attachments.getByText("Canonical rehearsal text", { exact: true }),

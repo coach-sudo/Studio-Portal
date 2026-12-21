@@ -16,7 +16,7 @@ import {
   useUrlValue,
   useWorkspaceNavigation,
 } from "../../hooks/useWorkspaceLocation";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Link } from "react-router-dom";
 import { ResourceWorkspace } from "./ResourceWorkspace";
@@ -1240,6 +1240,32 @@ export function ResourceBrowser({
   );
 }
 
+function MaterialChoice({
+  label,
+  detail,
+  onClick,
+  selected,
+}: {
+  label: string;
+  detail?: string;
+  onClick: () => void;
+  selected?: boolean;
+}) {
+  const id = useId();
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-describedby={detail ? id : undefined}
+      aria-pressed={selected}
+      onClick={onClick}
+    >
+      {label}
+      {detail && <small id={id}>{detail}</small>}
+    </button>
+  );
+}
+
 export function AddResourceFlow({
   data,
   isDemo,
@@ -1284,34 +1310,36 @@ export function AddResourceFlow({
         onSaved={onClose}
       />
     );
+  const picking = mode === "options";
   return (
     <Drawer
-      title={noteId ? "Attach Resource" : "Add material"}
+      title={noteId ? "Attach resource" : "Add material"}
+      className={picking ? "material-chooser" : ""}
+      returnFocusId={lessonId && !noteId ? `lesson-material-${lessonId}` : undefined}
       onClose={onClose}
     >
       <div className="page-actions resource-flow-choices">
         {studentId && (
-          <button
-            className="primary"
-            type="button"
+          <MaterialChoice
+            label="Upload files"
+            detail={picking ? "Attach files from this device." : undefined}
             onClick={() => setMode("upload")}
-          >
-            Upload files
-          </button>
+          />
         )}
-        <button
-          type="button"
-          aria-pressed={mode === "choose"}
+        <MaterialChoice
+          label="Choose from library"
+          detail={picking ? "Reuse a saved resource without uploading it again." : undefined}
+          selected={mode === "choose"}
           onClick={() => {
             setMode("choose");
             setChosen(undefined);
           }}
-        >
-          Choose from Library
-        </button>
-        <button type="button" onClick={() => setMode("new")}>
-          Add New Resource
-        </button>
+        />
+        <MaterialChoice
+          label="Add new resource"
+          detail={picking ? "Create a library item with a title and details." : undefined}
+          onClick={() => setMode("new")}
+        />
       </div>
       {chosen && (
         <ResourceAssignmentForm

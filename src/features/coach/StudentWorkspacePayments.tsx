@@ -605,6 +605,7 @@ export function Payments({
                       </small>
                       {receipt && (
                         <Link
+                          aria-label={`View paid lesson · Receipt ${p.id}`}
                           to={
                             "/coach/students/" +
                             student.id +

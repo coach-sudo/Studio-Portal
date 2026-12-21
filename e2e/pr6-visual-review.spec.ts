@@ -181,15 +181,20 @@ test.describe("coach product-review evidence", () => {
       const workflow = page.getByRole("dialog", { name: dialog });
       if (action === "Add resource") {
         await expect(
-          workflow.getByRole("button", { name: "Choose from Library" }),
+          workflow.getByRole("button", { name: "Choose from library" }),
         ).toBeVisible();
         await expect(
-          workflow.getByRole("button", { name: "Add New Resource" }),
+          workflow.getByRole("button", { name: "Add new resource" }),
         ).toBeVisible();
       } else
         await expect(workflow.getByLabel("Related lesson")).toHaveValue(
           lesson!,
         );
+      await workflow.evaluate(async (dialog) => {
+        await document.fonts.ready;
+        await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+      });
+      await expect(workflow).toHaveCSS("opacity", "1");
       await page.screenshot({ path: testInfo.outputPath(`${filename}.png`) });
       await page.keyboard.press("Escape");
       await expect(workflow).toBeHidden();

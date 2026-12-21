@@ -276,7 +276,7 @@ export function ResourceEditor({
   };
   return (
     <Drawer
-      title={resource ? "Edit resource" : "Add New Resource"}
+      title={resource ? "Edit resource" : "Add new resource"}
       onClose={() => {
         if (!busy && confirmDiscard()) onClose();
       }}

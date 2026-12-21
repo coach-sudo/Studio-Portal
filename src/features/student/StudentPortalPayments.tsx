@@ -12,7 +12,7 @@ import { useLessonAutopayOptions } from "./useLessonAutopayOptions";
 import { portalContextLink } from "../../domain/coachingContext";
 import { lessonPaymentPath } from "../../domain/lessonPaymentLink";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleDollarSign, FileText } from "lucide-react";
+import { CircleDollarSign } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import "../../components/IdentityActions.css";
@@ -695,7 +695,7 @@ export function Payments({
         </>
       )}
       {!paying && !recurringOnly && (
-        <details className="disclosure-section">
+        <details className="disclosure-section payment-history">
           <summary>Payment history ({payments.length})</summary>
           <Section title="Receipts and refunds">
             <ListControls
@@ -705,53 +705,53 @@ export function Payments({
               onPageSize={paymentPage.setPageSize}
               label="payments"
             />
-            <div className="table-list">
+            <div className="receipt-list">
               {paymentPage.visible.map((entry) => {
                 const directReceipt = directLessonReceipt(
                   entry.externalReference,
                 );
                 return (
                   <article key={entry.id} className="payment-history-row">
-                    <FileText />
                     <div>
                       <strong>
                         {entry.kind === "refund" ? "Refund" : "Payment"}
                       </strong>
-                      {entry.reason && !/\bcredits?\b/i.test(entry.reason) && (
-                        <small>{entry.reason}</small>
-                      )}
-                      <small>
-                        {formatStudioDate(
-                          entry.createdAt,
-                          data.settings.timezone,
-                        )}{" "}
-                        ·{" "}
-                        {directReceipt
-                          ? `Receipt ${entry.id}`
-                          : entry.externalReference?.startsWith(
-                                "lesson-payment:",
-                              )
-                            ? `Receipt ${entry.externalReference.slice("lesson-payment:".length)}`
-                            : "Studio ledger"}
-                      </small>
-                      {directReceipt && student && canViewSchedule && (
-                        <Link
-                          to={portalContextLink(
-                            `/portal/lessons/${directReceipt.lessonId}`,
-                            student.id,
-                          )}
-                        >
-                          View paid lesson
-                        </Link>
-                      )}
+                      <strong className="payment-history-amount">
+                        <DisplayMoney
+                          minor={entry.amountMinor}
+                          currency={entry.currency}
+                          date={entry.createdAt}
+                        />
+                      </strong>
                     </div>
-                    <strong className="payment-history-amount">
-                      <DisplayMoney
-                        minor={entry.amountMinor}
-                        currency={entry.currency}
-                        date={entry.createdAt}
-                      />
-                    </strong>
+                    {entry.reason && !/\bcredits?\b/i.test(entry.reason) && (
+                      <small>{entry.reason}</small>
+                    )}
+                    <small>
+                      {formatStudioDate(
+                        entry.createdAt,
+                        data.settings.timezone,
+                      )}{" "}
+                      ·{" "}
+                      {directReceipt
+                        ? `Receipt ${entry.id}`
+                        : entry.externalReference?.startsWith(
+                              "lesson-payment:",
+                            )
+                          ? `Receipt ${entry.externalReference.slice("lesson-payment:".length)}`
+                          : "Studio ledger"}
+                    </small>
+                    {directReceipt && student && canViewSchedule && (
+                      <Link
+                        aria-label={`View paid lesson · Receipt ${entry.id}`}
+                        to={portalContextLink(
+                          `/portal/lessons/${directReceipt.lessonId}`,
+                          student.id,
+                        )}
+                      >
+                        View paid lesson
+                      </Link>
+                    )}
                   </article>
                 );
               })}

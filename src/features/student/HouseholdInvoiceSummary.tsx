@@ -83,6 +83,7 @@ export function HouseholdInvoiceSummary({
             if (!lesson || !canView) return null;
             return (
               <Link
+                aria-label={`View paid lesson · Receipt ${entry.id}`}
                 to={portalContextLink(
                   `/portal/lessons/${lesson.lessonId}`,
                   entry.student_id,
