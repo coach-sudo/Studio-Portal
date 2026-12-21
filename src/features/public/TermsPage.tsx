@@ -1,6 +1,7 @@
 import "../../styles/public.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { safeResourceUrl } from "../../domain/resourceViewer";
 import terms from "../../content/terms.md?raw";
 import { applyStudioBranding } from "../../lib/branding";
 
@@ -19,22 +20,40 @@ function inline(value: string): ReactNode[] {
 
 export function TermsPage() {
   const [studio, setStudio] = useState<{ name: string; website?: string }>({
-    name: "Coach Darius",
+    name: "Coach’D",
   });
   useEffect(() => {
-    fetch("/api/v2/public/booking/services")
-      .then((response) => (response.ok ? response.json() : Promise.reject()))
+    const controller = new AbortController();
+    fetch("/api/v2/public/booking/services", { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : undefined))
       .then((payload) => {
+        const data = payload?.studio;
+        if (
+          controller.signal.aborted ||
+          typeof data?.name !== "string" ||
+          !data.name.trim()
+        )
+          return;
+        const website = data.bookingPage?.footerWebsiteUrl;
         setStudio({
-          name: payload.studio.name,
-          website: payload.studio.bookingPage?.footerWebsiteUrl,
+          name: data.name.trim(),
+          website:
+            typeof website === "string" && safeResourceUrl(website)
+              ? website
+              : undefined,
         });
-        applyStudioBranding(payload.studio.branding);
+        applyStudioBranding(data.branding);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        // The legal text remains available without public navigation data.
+      });
+    return () => controller.abort();
   }, []);
   useEffect(() => {
-    document.title = `${studio.name} — Terms · Coach’D`;
+    document.title =
+      studio.name === "Coach’D"
+        ? "Terms · Coach’D"
+        : `Terms · Coach’D — ${studio.name}`;
   }, [studio.name]);
   const blocks = useMemo(() => terms.split(/\r?\n/), []);
   return (
