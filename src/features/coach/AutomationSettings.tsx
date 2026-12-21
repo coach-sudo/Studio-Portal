@@ -1,3 +1,4 @@
+import { automationRulesQuery } from "../../data/automationRulesQuery";
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Dialog, Section } from "../../components/Primitives";
@@ -32,27 +33,7 @@ export function AutomationSettings({
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [preview, setPreview] = useState("");
-  const rules = useQuery({
-    queryKey: [
-      "studio-page",
-      "administration",
-      "automation-rules",
-      data.studioId,
-    ],
-    enabled: !isDemo && Boolean(supabase),
-    staleTime: 30000,
-    queryFn: async ({ signal }) => {
-      const result = await supabase!
-        .from("automation_rules")
-        .select("*")
-        .eq("studio_id", data.studioId)
-        .order("priority", { ascending: false })
-        .order("rule_key")
-        .abortSignal(signal);
-      if (result.error) throw result.error;
-      return result.data;
-    },
-  });
+  const rules = useQuery(automationRulesQuery(data.studioId, isDemo));
   const runs = useQuery({
     queryKey: [
       "studio-page",

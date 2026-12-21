@@ -1,3 +1,4 @@
+import { groupLessonNotes } from "../../domain/groupLessonNotes";
 import { useUrlValue, useUrlNumber } from "../../hooks/useWorkspaceLocation";
 import DOMPurify from "dompurify";
 import { CalendarDays, Plus, Search, Trash2 } from "lucide-react";
@@ -43,32 +44,8 @@ export function Notes({
           .join(" ")
           .toLowerCase()
           .includes(query.toLowerCase()),
-    )
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const groups = Object.values(
-    notes.reduce<
-      Record<string, { lessonId: string; notes: Note[]; updatedAt: string }>
-    >((result, note) => {
-      const key = note.lessonId || `general-${note.id}`;
-      const group = result[key] || {
-        lessonId: note.lessonId,
-        notes: [],
-        updatedAt: note.updatedAt,
-      };
-      group.notes.push(note);
-      if (note.updatedAt > group.updatedAt) group.updatedAt = note.updatedAt;
-      result[key] = group;
-      return result;
-    }, {}),
-  ).sort((a, b) => {
-    const aDate =
-      data.lessons.find((item) => item.id === a.lessonId)?.startsAt ||
-      a.updatedAt;
-    const bDate =
-      data.lessons.find((item) => item.id === b.lessonId)?.startsAt ||
-      b.updatedAt;
-    return bDate.localeCompare(aDate);
-  });
+    );
+  const groups = groupLessonNotes(notes, data.lessons);
   const [page, setPage] = useUrlNumber("page", 1),
     [pageSize, setPageSize] = useUrlNumber("pageSize", 10, 100);
   const notePage = {
