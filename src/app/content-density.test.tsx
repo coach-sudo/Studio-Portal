@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import * as commands from "../data/bookingCommands";
+import { describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { demoSnapshot } from "../data/demo";
 import { TodayView } from "../features/coach/StudioToday";
@@ -174,7 +175,7 @@ describe("content disclosure and decision context", () => {
       }),
     ).toBeVisible();
   });
-  it("keeps import consequences visible even when the provider has no date", async () => {
+  async function openImport() {
     const user = userEvent.setup();
     const data = structuredClone(demoSnapshot);
     data.integrationImports = [
@@ -205,6 +206,57 @@ describe("content disclosure and decision context", () => {
       .getByRole("heading", { name: "Verify imported lessons" })
       .closest("section")!;
     await user.click(within(queue).getByRole("button", { name: "Verify" }));
+    return user;
+  }
+  it.each(["Ignore signal", "Create & attach lesson"])(
+    "protects %s through failure and retry",
+    async (action) => {
+      const user = await openImport();
+      const command = vi.spyOn(commands, "studioCommand");
+      let fail!: (reason: Error) => void;
+      command
+        .mockImplementationOnce(
+          () =>
+            new Promise((_, reject) => {
+              fail = reject;
+            }),
+        )
+        .mockResolvedValueOnce({});
+      await user.type(screen.getByLabelText("Full name"), "Example Learner");
+      const button = screen.getByRole("button", { name: action });
+      await user.dblClick(button);
+      expect(command).toHaveBeenCalledTimes(1);
+      const dialog = screen.getByRole("dialog");
+      await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      await user.keyboard("{Escape}");
+      await user.click(dialog.parentElement!);
+      expect(dialog).toBeVisible();
+      expect(dialog.querySelector("form")).toHaveAttribute("aria-busy", "true");
+      fail(new Error("Try again"));
+      expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+        "Try again",
+      );
+      expect(screen.getByLabelText("Full name")).toHaveValue("Example Learner");
+      await user.click(button);
+      expect(command.mock.calls[1][1]).toEqual(command.mock.calls[0][1]);
+      expect(dialog).not.toBeInTheDocument();
+      command.mockRestore();
+    },
+  );
+  it("keeps import consequences visible even when the provider has no date", async () => {
+    const user = await openImport();
+    const existing = screen.getByRole("radio", {
+      name: "Link an existing student",
+    });
+    expect(
+      screen.getByRole("radio", { name: "Create an interested student" }),
+    ).toBeChecked();
+    await user.click(existing);
+    expect(existing).toBeChecked();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("radio", { name: "Create an interested student" }),
+    ).toHaveFocus();
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "Confirming creates or links this lesson in the selected student profile.",
     );

@@ -999,3 +999,16 @@
     margin-block-start: -0.25rem;
   }
 }
+
+.import-student-mode {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.import-student-mode input[type="radio"] {
+  width: 20px;
+  min-height: 20px;
+  flex: none;
+}

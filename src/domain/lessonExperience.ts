@@ -1,3 +1,4 @@
+import { formatStudioDateTime } from "./presentation";
 import type { Assignment, BookingPaymentStatus, Lesson } from "./model";
 
 export type LessonTimingState =
@@ -136,14 +137,8 @@ export function sortAssignments(assignments: Assignment[]) {
   };
 }
 
-export function lessonDateLabel(lesson: Pick<Lesson, "startsAt">) {
-  return new Date(lesson.startsAt).toLocaleString([], {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+export function lessonDateLabel(lesson: Pick<Lesson, "startsAt">, timezone: string) {
+  return formatStudioDateTime(lesson.startsAt, timezone);
 }
 
 /** Present settlement in the learner portal without exposing its accounting method. */
