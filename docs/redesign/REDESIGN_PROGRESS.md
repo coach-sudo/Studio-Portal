@@ -189,8 +189,18 @@ Production serves `042833e3c586` from locked Netlify deployment `6b11c01e4da0cb4
 
 For Finance parity, compare migration version lists and storage and credit ledger policies with production using read-only queries. Create a data-free branch, prove the target by its new project reference, then replay the exact migration directory from the accepted revision in a clean environment. Use a verified disposable target if the initial branch has schema drift despite matching migration records. Run the database and concurrency suites before exposing the branch through a protected preview. Seed synthetic Auth identities, Coach membership, learner and Household links, an upcoming lesson, a published note, private Actor drafts, a package ledger, a payment, a refund, and a partially paid overdue invoice. Scope browser and server keys to the disposable project. Keep provider credentials absent and workers disabled. Verify populated Finance and direct deny cases, then disconnect the preview and retire the branch. The PR #133 rehearsal passed 1,029 assertions against all 110 production migrations.
 
-## PRC-01 candidate
+## PRC-01 · Published
 
-Application-only work based on #158. No migration, package, worker, hold, signing or scheduling changes. Keep the published Git artifact as the rollback target. The protected PR records exact revisions, required checks, independent review and release state. Application verification alone does not authorize publication.
+[PR #160](https://github.com/coach-sudo/Studio-Portal/pull/160) passed protected review and merged as `c2813d5d460c8b36f08fea33621c896b2a29212f`. The reviewed and merged trees matched (`8bae7d9163616fe1943ac32c11cc1e45e3dc36cf`). Git deployment `6b28a1de2038b3ca6202078c` was published and locked on December 20, 2026 (Eastern).
+
+Application-only work based on #158. No migration, package, worker, hold, signing or scheduling changes. The release record retains the verification and rollback evidence.
 
 The configured build reduced entry CSS from 24,708 to 21,775 gzip bytes. Entry JS changed from 101,658 to 101,820. Rich writing remains near the regular chunk limit at 129,016. Retain the immediately usable learner journal and the separate PDF budgets. In matched query-v2 Chromium fixtures the coach record requested 848,877 JS bytes before editing, down from 1,301,569. These are local asset sizes, not compressed network transfers. The editor now incurs a first-open import. See [visual checks](VISUAL_ACCEPTANCE.md#prc-01-synthetic-comparison).
+
+## PRC-01.1 · Consolidation
+
+At #160 a denied storage read could prevent booking from rendering. A denied reward removal could replace an accepted result with a client error. Isolated fault injection demonstrated both paths. No production incident or duplicate payment was established. The catalog now retains active input in memory, treats tab storage as optional and keeps the response authoritative. A fresh document cannot recover edits if the browser refused persistence.
+
+Student and household shells now show the authorized studio. Public navigation around Terms uses a neutral fallback while the existing operator’s document remains unchanged. Independent studios still need their own approved legal text and acceptance mapping before offering their own terms. Keep the existing public introduction compatibility path until persistence is separately established.
+
+The [visual comparison](VISUAL_ACCEPTANCE.md#prc-011-synthetic-comparison) covers receipts, material choices and branding. Readiness results now separate the historical heading or catalog milestone from task controls, same-session Back and first editable note focus. Keep eager learner journaling and deferred coach editing. No change to dependencies, data, schedules, permissions or payment rules. Use the protected PR for the approved tree, release and rollback evidence.

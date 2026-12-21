@@ -1,3 +1,6 @@
+// Historical #31 capture only. Run against ac4a8f5 for the retired dashboard
+// rail and Open Today interaction. Current Today coverage lives in
+// e2e/candidate-local/dashboard-note-actions.spec.ts and consolidation.spec.ts.
 /* global document, innerWidth, localStorage, process */
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";

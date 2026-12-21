@@ -73,7 +73,7 @@ for (const role of ["student", "guardian"] as const)
       ).toBe(true);
     }
     await account
-      .getByRole("button", { name: "View payments›", exact: true })
+      .getByRole("button", { name: "View payments", exact: true })
       .click();
     await expect(
       page.getByRole("heading", { name: "Account summary", exact: true }),
@@ -221,17 +221,14 @@ test("coach: exact lesson link, selection, review form and search focus", async 
   await expect(
     page.locator(`a[href='${studentPath}/lessons/${ids.lesson}']`).first(),
   ).toBeVisible();
-  const trigger =
-    page.viewportSize()!.width <= 900
-      ? page.getByRole("button", { name: "More", exact: true })
-      : page.getByRole("button", {
-          name: "Search studio workflows",
-          exact: true,
-        });
+  const trigger = page.getByRole("button", {
+    name: "Search records and destinations",
+    exact: true,
+  });
   await trigger.click();
-  const dialog = page.getByRole("dialog", { name: "Go to", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Search", exact: true });
   await expect(
-    dialog.getByLabel("Find a workflow", { exact: true }),
+    dialog.getByRole("combobox", { name: "Search records and destinations" }),
   ).toBeFocused();
   for (let i = 0; i < 16; i++) {
     await page.keyboard.press("Tab");
@@ -632,10 +629,14 @@ for (const role of ["student", "guardian"] as const)
   }) => {
     await installFixture(context, role);
     await page.goto("/portal");
-    await page
-      .getByRole("button", { name: "View lesson", exact: true })
-      .click();
-    await expect(page).toHaveURL(new RegExp(`/portal/lessons/${ids.lesson}$`));
+    const lesson =
+      role === "guardian"
+        ? page.getByRole("link", { name: /^View lesson · .*Candidate scene study/ })
+        : page.getByRole("button", { name: "View lesson", exact: true });
+    await lesson.click();
+    await expect(page).toHaveURL(
+      `/portal/lessons/${ids.lesson}?student=${ids.student}`,
+    );
     await expect(
       page.getByRole("heading", { name: "Candidate scene study", exact: true }),
     ).toBeVisible();
