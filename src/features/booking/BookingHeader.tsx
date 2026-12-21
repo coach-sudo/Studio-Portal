@@ -1,3 +1,4 @@
+import { ContextPhoto } from "../../components/ContextPhoto";
 import { ArrowLeft, User } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -34,7 +35,7 @@ export function BookingHeader({
         ) : studio.branding.logoUrl ? (
           <>
             {" "}
-            <img
+            <ContextPhoto
               src={studio.branding.logoUrl}
               alt=""
               className="booking-logo"

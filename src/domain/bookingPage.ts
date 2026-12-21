@@ -5,6 +5,8 @@ export const classIntro = "Choose a class below to reserve your spot.";
 
 export function publicIntroduction(settings: Partial<StudioSettings>) {
   const page = settings.bookingPage;
+  // Legacy public content is still unsaved. Retire only after the public bio
+  // and an authorized replacement asset are persisted and verified together.
   const owner =
     settings.contactEmail?.trim().toLowerCase() === "coach@d-a-j.com";
   return {

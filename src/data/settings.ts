@@ -36,3 +36,23 @@ export function mergeStudioSettings(
     portalDefaults: { ...defaults.portalDefaults, ...current.portalDefaults },
   };
 }
+
+/** Keep demo contact details out of live studios that have not set their identity. */
+export function studioDefaults(template: StudioSettings): StudioSettings {
+  const defaults = structuredClone(template);
+  return {
+    ...defaults,
+    coachName: "",
+    coachTitle: "",
+    contactEmail: "",
+    contactPhone: "",
+    coachEmails: [],
+    studioTagline: "",
+    bookingCopy: { eyebrow: "", headline: "Book a lesson", intro: "" },
+    bookingPage: {
+      ...defaults.bookingPage,
+      footerWebsiteUrl: "",
+      footerWebsiteLabel: "Studio website",
+    },
+  };
+}

@@ -185,7 +185,7 @@ describe("interactive booking flows", () => {
       screen.getByRole("link", { name: "Private lessons" }),
     ).toHaveAttribute("href", "/book");
     expect(screen.queryByText("View times")).not.toBeInTheDocument();
-    const link = screen.getByRole("link", { name: "Register" });
+    const link = screen.getByRole("link", { name: /^Register · Scene Night · / });
     expect(link).toHaveAttribute(
       "href",
       "/book/scene-night?offering=offering-scene-night",
