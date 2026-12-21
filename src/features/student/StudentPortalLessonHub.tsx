@@ -23,7 +23,7 @@ import {
   Video,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AssignmentActivity } from "../../components/AssignmentActivity";
 import "../../components/IdentityActions.css";
 import {

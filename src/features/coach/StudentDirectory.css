@@ -787,11 +787,6 @@
   overflow-wrap: anywhere;
 }
 
-.household-history {
-  margin: 0;
-  padding-inline-start: 1.15rem;
-}
-
 .household-history small {
   display: block;
 }
@@ -886,6 +881,7 @@
 }
 
 .household-history {
+  margin: 0;
   list-style: none;
   padding: 0;
 }

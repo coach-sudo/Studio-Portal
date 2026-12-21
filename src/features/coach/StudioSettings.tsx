@@ -25,7 +25,7 @@ import {
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { Section, Status } from "../../components/Primitives";
+import { Section, Status, Toggle } from "../../components/Primitives";
 import { TimezoneSelect } from "../../components/TimezoneSelect";
 import {
   loadStorageHealth,
@@ -1050,7 +1050,7 @@ function PortalForm({
         </fieldset>
         <div className="settings-list full">
           <Toggle
-            title="Contact coach buttons"
+            label="Contact coach buttons"
             detail="Show email and text actions to students."
             checked={form.showContactButtons}
             onChange={(checked) =>
@@ -1058,7 +1058,7 @@ function PortalForm({
             }
           />
           <Toggle
-            title="Drive folder"
+            label="Drive folder"
             detail="Show a student's connected Drive folder when one is saved."
             checked={form.showDriveFolder}
             onChange={(checked) =>
@@ -1183,13 +1183,13 @@ function EmailAutomationForm({
       >
         <div className="settings-list full">
           <Toggle
-            title="Send automated email"
+            label="Send automated email"
             detail="Master switch for booking emails and reminders."
             checked={form.enabled}
             onChange={(enabled) => setForm({ ...form, enabled })}
           />
           <Toggle
-            title="Notify me about new bookings"
+            label="Notify me about new bookings"
             detail="Email the studio contact address after confirmation."
             checked={form.coachNewBooking}
             onChange={(coachNewBooking) =>
@@ -1197,7 +1197,7 @@ function EmailAutomationForm({
             }
           />
           <Toggle
-            title="Student confirmations"
+            label="Student confirmations"
             detail="Send the secure management link after confirmation."
             checked={form.studentConfirmation}
             onChange={(studentConfirmation) =>
@@ -1205,7 +1205,7 @@ function EmailAutomationForm({
             }
           />
           <Toggle
-            title="Lesson reminders"
+            label="Lesson reminders"
             detail="Use the reminder timing configured under Rates & reminders."
             checked={form.reminders}
             onChange={(reminders) => setForm({ ...form, reminders })}
@@ -1553,34 +1553,5 @@ function DataPanel({
         </div>
       </Section>
     </>
-  );
-}
-function Toggle({
-  title,
-  detail,
-  checked,
-  onChange,
-}: {
-  title: string;
-  detail: string;
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      className={`setting-toggle toggle-button ${checked ? "on" : ""}`}
-      onClick={() => onChange(!checked)}
-    >
-      <span>
-        <strong>{title}</strong>
-        <small>{detail}</small>
-      </span>
-      <i aria-hidden="true">
-        <b />
-      </i>
-    </button>
   );
 }

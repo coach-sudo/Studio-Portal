@@ -27,7 +27,6 @@ import { materialDisplayKind } from "../../domain/presentation";
 import { usePaginatedStudioRows } from "../../hooks/usePaginatedStudioRows";
 import {
   invalidateStudioDomains,
-  queryLayerV2Enabled,
 } from "../../hooks/useStudio";
 import { useStudioStore } from "../../state/StudioStore";
 import "./StudioMaterials.css";

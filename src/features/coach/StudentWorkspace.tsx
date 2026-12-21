@@ -1218,7 +1218,6 @@ function AssignmentForm({
   student,
   lessons,
   timezone,
-  note,
   initialLessonId,
   onClose,
   onSave,
@@ -1226,7 +1225,6 @@ function AssignmentForm({
   student: Student;
   lessons: Lesson[];
   timezone: string;
-  note?: Note;
   initialLessonId?: string;
   onClose: () => void;
   onSave: (a: Assignment) => void;

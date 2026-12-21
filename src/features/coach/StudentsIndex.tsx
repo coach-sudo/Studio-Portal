@@ -7,7 +7,6 @@ import {
 } from "../../hooks/useWorkspaceLocation";
 import { ArrowRight, Plus, Search, Upload, Users } from "lucide-react";
 import {
-  useEffect,
   useMemo,
   useRef,
   useState,
