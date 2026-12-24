@@ -114,3 +114,10 @@
     font-size: 25px;
   }
 }
+.catalog-benefits {
+  color: var(--book-detail);
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.5;
+  margin: 10px 0 0;
+}

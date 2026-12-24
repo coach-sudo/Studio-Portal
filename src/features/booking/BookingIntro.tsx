@@ -3,6 +3,16 @@ import { classHeadline, classIntro } from "../../domain/bookingPage";
 import type { PublicStudio } from "./PublicBooking.shared";
 import "./bookingIntro.css";
 
+export function CatalogBenefits({ classes }: { classes: boolean }) {
+  return (
+    <p className="catalog-benefits">
+      {classes
+        ? "Group learning · Secure registration"
+        : "Live availability · Secure booking"}
+    </p>
+  );
+}
+
 export function BookingIntro({
   studio,
   classes,

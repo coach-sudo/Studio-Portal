@@ -620,32 +620,71 @@ input[type="radio"] {
   font-size: 12px;
   min-height: 36px;
 }
+.service-admin-grid,
+.offering-grid {
+  padding: 0;
+  gap: 0 24px;
+}
 .service-admin-grid {
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }
 .service-admin-grid > article,
-.service-card {
+.offering-grid > article {
+  padding: 16px 0;
   border: 0;
-  border-radius: var(--radius-panel);
-  background: var(--app-surface);
-  box-shadow: var(--app-shadow-card);
-  padding: 24px;
-}
-.service-admin-grid > article {
-  background: var(--app-surface-soft);
+  border-top: 1px solid var(--app-border);
+  border-radius: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .service-admin-grid h3 {
+  margin: 8px 0 4px;
   font-size: 21px;
   font-weight: 500;
 }
 .service-admin-grid p,
+.offering-grid p,
 .policy-chips span {
   font-size: 13px;
   line-height: 1.6;
 }
 .service-admin-grid footer {
   border: 0;
-  padding-top: 18px;
+  padding-top: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.service-admin-grid footer button,
+.service-admin-grid footer a {
+  font-size: 14px;
+  min-height: 44px;
+}
+.offering-grid > article {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.offering-grid .capacity-bar {
+  height: auto;
+}
+.offering-grid .capacity-bar span {
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.offering-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 8px;
+}
+.offering-actions :is(button, a) {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 9px;
+  font-size: 14px;
+  white-space: normal;
+  text-align: center;
+  justify-content: center;
 }
 .hours-list > article {
   padding: 18px 8px;
@@ -665,8 +704,7 @@ input[type="radio"] {
   background: transparent;
   color: var(--muted);
 }
-.communication-card,
-.automation-rule-card {
+.communication-card {
   border: 0;
   border-radius: var(--radius-card);
   background: var(--app-surface-soft);
@@ -1055,9 +1093,6 @@ input[type="radio"] {
   .table-list article > div,
   .workflow-list article > div {
     min-width: 0;
-  }
-  .service-admin-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
   .dialog-backdrop {
     padding: 16px;

@@ -243,13 +243,13 @@ export function Practice({
               className="assignment-card"
             >
               <header>
-                <CheckSquare />
                 <div>
                   <strong>{item.title}</strong>
                   <small>
                     {item.dueAt
                       ? `Due ${formatStudioDateTime(item.dueAt, data.settings.timezone)}`
-                      : "No due date"}
+                      : "No due date"} ·{" "}
+                    {(item.activityType || "instruction").replaceAll("_", " ")}
                     {item.lessonId &&
                       ` · ${data.lessons.find((lesson) => lesson.id === item.lessonId)?.topic || "Lesson"}`}
                   </small>
@@ -268,9 +268,6 @@ export function Practice({
                     </Link>
                   )}
                 </div>
-                <Status tone="neutral">
-                  {(item.activityType || "instruction").replaceAll("_", " ")}
-                </Status>
               </header>
               <AssignmentActivity
                 attachmentStudioId={isDemo ? undefined : data.studioId}

@@ -607,7 +607,11 @@ export function BookingFlow({
     <section className="booking-flow">
       <aside className="booking-summary">
         {initialOffering && <ClassHeaderPhoto page={studio.bookingPage} />}
-        <span className="eyebrow">{personalGift ? "Your gift is ready to use" : featured ? "Group class" : "Your selection"}</span>
+        {(personalGift || featured) && (
+          <span className="eyebrow">
+            {personalGift ? "Your gift is ready to use" : "Group class"}
+          </span>
+        )}
         <h1>{featured?.title || service.name}</h1>
         {personalGift ? (
           <p>Choose a time that works for you. No account or credit card required.</p>
@@ -724,10 +728,8 @@ export function BookingFlow({
         </dl>
         {studio.bookingPage.showPolicies && (
           <div className="policy-note">
-            <ShieldCheck />
             <p>
-              <strong>Plans change.</strong>
-              <br />
+              <strong>Change policy</strong> ·{" "}
               {service.policy.cancellationWindowHours}-hour notice ·{" "}
               {service.policy.rescheduleLimit} self-service reschedule.
             </p>
@@ -755,7 +757,6 @@ export function BookingFlow({
 {location==="in_person"&&studio.arrival&&<div className="arrival-card" aria-live="polite"><strong>In person · {studio.arrival.label}</strong><p>{studio.arrival.message}</p>{surcharge>0&&<small>{formatMoney(displayedPrice-surcharge,service.currency)} lesson + {formatMoney(surcharge,service.currency)} in-person charge · {service.currency}</small>}</div>}
         {step === "format" && (
           <div className="step-panel">
-            <span className="eyebrow">Session setup</span>
             <h2>How would you like to meet?</h2>
             <div className="choice-grid">
               {service.locationOptions.map((item) => (
@@ -1002,7 +1003,6 @@ export function BookingFlow({
               setStep("payment");
             }}
           >
-            <span className="eyebrow">Your details</span>
             <h2>Who is this session for?</h2>
             {booker && (
               <p className="portal-notice">

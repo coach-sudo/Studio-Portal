@@ -2,6 +2,8 @@
 
 | Foundation                    | Existing owner and consumers                                                                                                                                                                   |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public catalogs | `BookingIntro.tsx` owns the optional benefit line for live pages and appearance preview. `bookingTheme.css` owns the divided service list. `ClassSchedule` retains date and time formatting. |
+| Classrooms | `ClassWorkspace.tsx` and `ClassDetails.css` own the schedule, enrollment and location definition list for coach and learner views. |
 | Layout and theme              | `src/styles/tokens.css`, `src/styles/product.css`, `src/app-system.css`, and `src/cohesion.css` provide shared style layers. Feature styles own feature-specific layout.                       |
 | Status and overlays           | `src/components/Primitives.tsx` owns `Status`, `Dialog`, and `Drawer`. A1 uses `Status` in the Lesson History row. A2 uses the shared `workflow-content` inset in the package purchase dialog. |
 | Navigation and record context | `AppShell.tsx`, `StudentPortal.tsx`, `useWorkspaceLocation.ts`, and `recordLinks.ts` own navigation and return context. Lesson History uses its existing link and `portalContextLink`.         |

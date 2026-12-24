@@ -23,7 +23,7 @@ import DOMPurify from "dompurify";
 import {
   ArrowLeft,
   CalendarDays,
-  CheckSquare,
+  ClipboardList,
   CircleDollarSign,
   MessageSquare,
   Trash2,
@@ -913,7 +913,7 @@ function CoachLessonWorkspace({
           <div className="table-list">
             {assignments.map((item) => (
               <article key={item.id} id={`practice-${item.id}`} tabIndex={-1}>
-                <CheckSquare />
+                <ClipboardList />
                 <div>
                   <strong>{item.title}</strong>
                   <small>{item.details}</small>

@@ -3,7 +3,7 @@ import { classDates } from "../../domain/publicClasses";
 import { Plus } from "lucide-react";
 import { remainingCapacity } from "../../domain/booking";
 import type { ServiceOffering, StudioSnapshot } from "../../domain/model";
-import { formatStudioDate } from "../../domain/presentation";
+import { formatStudioDateTime } from "../../domain/presentation";
 
 import { CoachPanel } from "./BookingPanel";
 
@@ -53,42 +53,24 @@ export function Classes({
               offering.capacity,
               offering.enrolled,
             );
+            const meetings = data.lessons
+              .filter((lesson) => offering.lessonIds.includes(lesson.id))
+              .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
             return (
               <article key={offering.id}>
-                <div className="offering-date">
-                  <span>
-                    {formatStudioDate(
-                      offering.startsAt,
-                      data.settings.timezone,
-                      {
-                        month: "short",
-                      },
-                    )}
-                  </span>
-                  <strong>
-                    {formatStudioDate(
-                      offering.startsAt,
-                      data.settings.timezone,
-                      { day: "numeric", month: undefined, year: undefined },
-                    )}
-                  </strong>
-                </div>
                 <div>
-                  <span className="eyebrow">
-                    {service?.category.replaceAll("_", " ")}
-                  </span>
                   <h3>{service?.name || offering.title}</h3>
+                  {service?.name && service.name !== offering.title && (
+                    <p>{offering.title}</p>
+                  )}
                   <p>
-                    <ClassSchedule
-                      days={data.lessons
-                        .filter((l) => offering.lessonIds.includes(l.id))
-                        .sort(
-                          (a, b) =>
-                            Date.parse(a.startsAt) - Date.parse(b.startsAt),
-                        )}
-                      zone={data.settings.timezone}
-                    />
-                    ·{" "}
+                    {meetings.length ? (
+                      <ClassSchedule days={meetings} zone={data.settings.timezone} />
+                    ) : (
+                      formatStudioDateTime(offering.startsAt, data.settings.timezone)
+                    )}
+                  </p>
+                  <p>
                     {service?.defaultLocation === "google_meet"
                       ? "Google Meet"
                       : "Studio"}

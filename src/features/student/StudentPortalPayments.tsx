@@ -836,7 +836,6 @@ export function Payments({
               <div className="table-list package-offer-list">
                 {availableDefinitions.map((definition) => (
                   <article key={definition.id}>
-                    <CircleDollarSign />
                     <div>
                       <strong>{learnerPackageText(definition.name)}</strong>
                       <p className="package-offer-price">

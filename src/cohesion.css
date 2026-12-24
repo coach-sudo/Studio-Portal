@@ -81,11 +81,6 @@
   background: color-mix(in srgb, var(--wash), white 55%);
   border-bottom: 1px solid var(--line);
 }
-.assignment-card > header > svg {
-  flex: 0 0 auto;
-  width: 21px;
-  color: var(--sage);
-}
 .assignment-card > header > div {
   min-width: 0;
   flex: 1;
@@ -94,13 +89,13 @@
 }
 .assignment-card > header strong,
 .assignment-card > header small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.45;
 }
 .assignment-card > header small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .assignment-activity {
   padding: 15px;
@@ -479,14 +474,6 @@
   .policy-note {
     margin-top: 18px;
     padding: 12px;
-  }
-  .assignment-card > header strong {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
-    line-height: 1.3;
   }
   .portal-notice {
     margin-top: 12px;

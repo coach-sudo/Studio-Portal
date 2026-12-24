@@ -1,24 +1,13 @@
 import { useState } from "react";
 import { ContextPhoto } from "../../components/ContextPhoto";
-import { BookingIntro } from "./BookingIntro";
-import { ServiceIcon } from "./ServiceIcon";
+import { BookingIntro, CatalogBenefits } from "./BookingIntro";
 import { useCatalogOptions } from "./CatalogOptions";
 import { ClassSchedule } from "../../components/ClassSchedule";
 
 import { publicIntroduction } from "../../domain/bookingPage";
 import type { classDates } from "../../domain/publicClasses";
 import type { ServiceOffering } from "../../domain/model";
-import {
-  CalendarDays,
-  ArrowUpRight,
-  User,
-  Users,
-  Zap,
-  Monitor,
-  Clock3,
-  MapPin,
-  ShieldCheck,
-} from "lucide-react";
+import { CalendarDays, ArrowUpRight, User, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatMoney } from "../../domain/finance";
 import type { BookingService } from "../../domain/model";
@@ -69,32 +58,6 @@ export function LiveServiceCatalog({
     classes,
     studio.bookingDefaults.showPrices,
   );
-  const online = rows.some((r) =>
-    r.service.locationOptions.includes("google_meet"),
-  );
-  const local = rows.some((r) =>
-    r.service.locationOptions.includes("in_person"),
-  );
-  const features = classes
-    ? ([
-        [Users, "Group learning"],
-        [CalendarDays, "Scheduled dates"],
-        [Clock3, "Local times"],
-        [ShieldCheck, "Secure registration"],
-      ] as const)
-    : ([
-        [CalendarDays, "Live availability"],
-        [Zap, "Personalized coaching"],
-        [
-          Monitor,
-          online && local
-            ? "In person or online"
-            : local
-              ? "In person"
-              : "Online sessions",
-        ],
-        [ShieldCheck, "Secure booking"],
-      ] as const);
   return (
     <>
       <div className="booking-masthead">
@@ -110,14 +73,7 @@ export function LiveServiceCatalog({
         </nav>
         <BookingIntro studio={studio} classes={classes} />
         {page.showTrustRow && rows.length > 0 && (
-          <div className="catalog-benefits">
-            {features.map(([Icon, label]) => (
-              <span key={label}>
-                <Icon />
-                {label}
-              </span>
-            ))}
-          </div>
+          <CatalogBenefits classes={classes} />
         )}
       </div>
       <section className="service-catalog" aria-labelledby="services-title">
@@ -172,13 +128,11 @@ export function LiveServiceCatalog({
               key={offering?.id || service.id}
               className={`service-card ${service.category}`}
             >
-              <ServiceIcon
-                name={offering?.title || service.name}
-                group={classes}
-              />
               <div className="service-description">
                 <h3>{offering?.title || service.name}</h3>
-                <p>{offering?.description || service.description}</p>
+                {(offering?.description || service.description) && (
+                  <p>{offering?.description || service.description}</p>
+                )}
               </div>
               <div className="service-meta">
                 {offering?.days?.length ? (
@@ -198,7 +152,6 @@ export function LiveServiceCatalog({
                 ) : null}
                 {offering && (
                   <span>
-                    <CalendarDays />
                     {offering.capacity - offering.enrolled}{" "}
                     {offering.capacity - offering.enrolled === 1
                       ? "spot"
@@ -207,13 +160,11 @@ export function LiveServiceCatalog({
                   </span>
                 )}
                 <span>
-                  <Clock3 />
                   {offering?.days && offering.days.length > 1
                     ? offering.days.length + " days · one registration"
                     : service.durationMinutes + " min"}
                 </span>
                 <span>
-                  <MapPin />
                   {service.locationOptions
                     .map(
                       (item) =>

@@ -46,3 +46,31 @@
   width: 100%;
   resize: vertical;
 }
+
+.class-summary-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 14px;
+  margin: 0;
+  padding-block: 16px;
+  border-block: 1px solid var(--app-border);
+  overflow-wrap: anywhere;
+}
+.class-summary-grid dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.class-summary-grid dd {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+@media (max-width: 700px) {
+  .class-summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .class-summary-grid > div:first-child {
+    grid-column: 1 / -1;
+  }
+}
