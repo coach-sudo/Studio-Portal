@@ -16,7 +16,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import DOMPurify from "dompurify";
 import {
   CalendarDays,
-  CheckSquare,
   FileText,
   FolderOpen,
   MessageSquare,
@@ -687,7 +686,6 @@ export function LessonHub({
                 {assignments.map((item) => (
                   <article key={item.id} className="assignment-card">
                     <header>
-                      <CheckSquare />
                       <div>
                         <strong>{item.title}</strong>
                         <small>

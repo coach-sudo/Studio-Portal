@@ -9,7 +9,7 @@ import {
   ArrowRight,
   ChevronRight,
   CalendarDays,
-  CheckSquare,
+  ClipboardList,
   CircleDollarSign,
   FileText,
   FolderOpen,
@@ -474,7 +474,7 @@ function HomePriorities({
                   {context.practice.active.slice(0, 3).map((item) => (
                     <PortalRow
                       key={item.id}
-                      icon={CheckSquare}
+                      icon={ClipboardList}
                       title={item.title}
                       detail={
                         item.dueAt

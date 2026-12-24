@@ -27,6 +27,14 @@ function open(path: string) {
     </QueryClientProvider>,
   );
 }
+it("keeps the meeting and enrollment in one class summary", async () => {
+  const view = open("/coach/classes/offering-scene-night");
+  await screen.findByText("Edit class guide");
+  const facts = view.container.querySelector(".class-summary-grid")!;
+  expect(facts.querySelectorAll("time")).toHaveLength(1);
+  expect(facts).toHaveTextContent("5 of 8");
+  expect(facts).toHaveTextContent("In person");
+});
 it("saves a mapped address and shares dropped materials", async () => {
   const user = userEvent.setup();
   const view = open("/coach/classes/offering-scene-night");

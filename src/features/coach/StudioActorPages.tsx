@@ -109,6 +109,7 @@ export function ActorPagesView({
         {data.actorProfiles.length ? (
           <ul className="actor-publishing-list">
             {data.actorProfiles.map((profile) => {
+              const learner = studentName(data, profile.studentId);
               const live = profile.status === "published";
               const draft = profile.draftStatus || profile.status;
               const portrait = data.materials.find(
@@ -123,7 +124,7 @@ export function ActorPagesView({
                     {portrait && <ContextPhoto src={portrait} />}
                     <div>
                       <h3>{profile.displayName}</h3>
-                      <p>{studentName(data, profile.studentId)}</p>
+                      {learner !== profile.displayName && <p>{learner}</p>}
                       <div className="actor-publishing-states">
                         <Status tone={live ? "good" : "neutral"}>
                           {live ? "published" : "private"}

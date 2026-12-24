@@ -194,12 +194,3 @@
   width: 28px;
   height: 28px;
 }
-.appearance-preview .preview-highlight {
-  background: var(--book-tint);
-  color: var(--book-card-accent);
-  padding: 8px 14px;
-  border-radius: 22px;
-  display: inline-block;
-  font-size: 13px;
-  margin-top: 14px;
-}

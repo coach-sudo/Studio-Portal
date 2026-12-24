@@ -1,4 +1,4 @@
-import { BookingIntro } from "../booking/BookingIntro";
+import { BookingIntro, CatalogBenefits } from "../booking/BookingIntro";
 import { useState } from "react";
 import {
   arrange,
@@ -255,11 +255,7 @@ export function BookingAppearance({
             classes={group}
             studio={{ ...form, bookingPage: { ...page, classHeaderUrl: url } }}
           />
-          {page.showTrustRow && (
-            <div className="preview-highlight">
-              {group ? "Group learning" : "Live availability"}
-            </div>
-          )}
+          {page.showTrustRow && <CatalogBenefits classes={group} />}
           <span>
             {group
               ? page.registerLabel || "Register"

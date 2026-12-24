@@ -2,9 +2,7 @@ import { ClassSchedule } from "../../components/ClassSchedule";
 import { ClassDetails } from "./ClassDetails";
 import { WritingArea } from "../../components/WritingArea";
 import {
-  CalendarDays,
-  CheckSquare,
-  MapPin,
+  ClipboardList,
   MessageSquare,
   Users,
   Video,
@@ -227,52 +225,44 @@ function ClassWorkspace({
           </div>
         }
       >
-        {service?.name || "Group class"} ·{" "}
-        {formatStudioDateTime(offering.startsAt, data.settings.timezone)}
+        {service?.name !== offering.title && (service?.name || "Group class")}
       </PageHeader>
       {notice && (
         <p className="portal-notice" role="status">
           {notice}
         </p>
       )}
-      <div className="class-summary-grid">
-        <article>
-          <CalendarDays />
-          <span>
-            <small>Schedule</small>
-            <strong>
+      <dl className="class-summary-grid">
+        <div>
+          <dt>Schedule</dt>
+          <dd>
+            {lessons.length ? (
               <ClassSchedule
                 days={[...lessons].sort(
                   (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
                 )}
                 zone={data.settings.timezone}
               />
-            </strong>
-          </span>
-        </article>
-        <article>
-          <Users />
-          <span>
-            <small>Enrollment</small>
-            <strong>
-              {offering.enrolled} of {offering.capacity}
-            </strong>
-          </span>
-        </article>
-        <article>
-          {inPerson ? <MapPin /> : <Video />}
-          <span>
-            <small>Location</small>
-            <strong>
-              {inPerson
-                ? offering.classroom?.venue || "In person"
-                : joinUrl
-                  ? "Online"
-                  : "Meeting details pending"}
-            </strong>
-          </span>
-        </article>
-      </div>
+            ) : (
+              formatStudioDateTime(offering.startsAt, data.settings.timezone)
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>Enrollment</dt>
+          <dd>{offering.enrolled} of {offering.capacity}</dd>
+        </div>
+        <div>
+          <dt>Location</dt>
+          <dd>
+            {inPerson
+              ? offering.classroom?.venue || "In person"
+              : joinUrl
+                ? "Online"
+                : "Meeting details pending"}
+          </dd>
+        </div>
+      </dl>
       <ClassDetails
         key={offering.id}
         offering={offering}
@@ -352,7 +342,7 @@ function ClassWorkspace({
           <div className="table-list">
             {assignmentGroups.map((item) => (
               <article key={item.id}>
-                <CheckSquare />
+                <ClipboardList />
                 <div>
                   <strong>{item.title}</strong>
                   <small>

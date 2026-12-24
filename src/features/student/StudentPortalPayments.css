@@ -17,6 +17,14 @@
   margin: 0 0 10px;
 }
 
+.package-offer-list > article {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--app-border);
+  padding-inline: 0;
+  box-shadow: none;
+}
 .package-offer-list .package-offer-price {
   display: flex;
   align-items: baseline;
@@ -64,6 +72,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .package-offer-list > article {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .package-offer-list > article > button {
     justify-self: stretch;
     min-height: 44px;

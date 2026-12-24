@@ -71,15 +71,18 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: 1rem;
 }
+.automation-rule-card {
+  padding: 16px;
+}
 .automation-rule-grid dl {
-  margin: 0;
+  margin: 0 0 12px;
 }
 .automation-rule-grid dt {
   font-weight: 650;
-  margin-top: 0.75rem;
+  margin-top: 8px;
 }
 .automation-rule-grid dd {
-  margin: 0.25rem 0;
+  margin: 0;
 }
 .automation-rule-card > .action-row {
   flex-wrap: wrap;

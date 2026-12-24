@@ -70,7 +70,7 @@
 }
 .booking-public[data-booking-theme] .booking-paths {
   width: min(100%, 480px);
-  margin: 26px 0 30px;
+  margin: 20px 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 3px;
@@ -109,34 +109,8 @@
   outline: 1px solid var(--book-card-accent);
   outline-offset: -2px;
 }
-.catalog-benefits {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-top: 24px;
-}
-.catalog-benefits span {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 32px;
-  padding: 12px;
-  color: var(--card-ink);
-  font-size: 14px;
-  font-weight: 550;
-  background: var(--tint);
-}
-.catalog-benefits svg,
-.service-icon svg {
-  color: var(--book-card-accent);
-  stroke-width: 1.65;
-  width: 22px;
-  height: 22px;
-  flex: none;
-}
 .booking-public[data-booking-theme] .service-catalog {
-  padding: 38px 0 44px;
+  padding: 24px 0 36px;
   margin-block: 0;
 }
 .booking-public[data-booking-theme] .catalog-heading {
@@ -199,46 +173,38 @@
 .catalog-filters {
   padding: 0 0 18px;
 }
-.booking-public[data-booking-theme] .service-list {
-  display: grid;
-  gap: 14px;
-}
-.booking-public[data-booking-theme]
-  :is(.service-list .service-card, .booking-empty) {
-  margin: 0;
+.booking-public[data-booking-theme] :is(.service-list:not(:empty), .booking-empty) {
   min-width: 0;
   background: var(--book-paper);
   border: 1px solid var(--edge);
   border-radius: 14px;
-  padding: 18px;
+  padding-inline: 18px;
   color: var(--card-ink);
-  box-shadow: 0 2px 8px #18082004;
+}
+.booking-public[data-booking-theme] .service-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 .booking-public[data-booking-theme] .service-list .service-card {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1.75fr) minmax(180px, 1fr) 92px auto;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, auto) fit-content(11em);
   align-items: center;
   gap: 16px;
-  min-height: 0;
+  margin: 0;
+  padding: 18px 0;
+  min-width: 0;
+  border-top: 1px solid var(--edge);
+  color: inherit;
+  overflow: visible;
+}
+.booking-public[data-booking-theme] .service-card:first-child {
+  border-top: 0;
 }
 .booking-public[data-booking-theme] .service-card::before {
   display: none;
 }
-.booking-public[data-booking-theme] .service-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--tint);
-  display: grid;
-  place-items: center;
-}
-.service-icon svg {
-  width: 30px;
-  height: 30px;
-  stroke-width: 1.5;
-}
 .booking-public[data-booking-theme] .service-description {
-  grid-column: 2;
   min-width: 0;
 }
 .booking-public[data-booking-theme] .service-description h3 {
@@ -258,25 +224,17 @@
 }
 .booking-public[data-booking-theme] .service-card .service-meta {
   margin: 0;
-  gap: 10px;
+  gap: 4px 14px;
   display: grid;
-  align-content: center;
-  align-self: stretch;
-  padding: 4px 16px;
-  border-inline: 1px solid var(--edge);
-  font-size: 13px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 14px;
+  line-height: 1.45;
   color: var(--card-ink);
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.booking-public .service-meta > span {
-  gap: 8px;
-}
-.booking-public .service-meta svg {
-  width: 17px;
-  height: 17px;
-  flex: none;
-  stroke-width: 1.7;
+.booking-public .service-meta .class-date {
+  color: inherit;
 }
 .booking-public .service-meta .class-schedule {
   display: grid;
@@ -297,7 +255,7 @@
   text-align: center;
 }
 .booking-public[data-booking-theme] .service-card .service-next a {
-  grid-column: 5;
+  grid-column: -2;
   justify-content: center;
   padding: 11px 20px;
   border-radius: 8px;
@@ -309,6 +267,7 @@
   max-width: 11em;
 }
 .booking-public[data-booking-theme] .booking-empty {
+  padding-block: 18px;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -360,8 +319,14 @@
   :is(p, dt, dd, .eyebrow, .policy-note strong) {
   color: var(--book-on-primary);
 }
-.booking-public[data-booking-theme] .booking-summary .policy-note {
-  border-color: currentColor;
+.booking-summary .policy-note {
+  padding: 0;
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+}
+.booking-summary .policy-note p {
+  font-size: 13px;
 }
 .booking-public[data-booking-theme] .booking-flow {
   background: #fff;
@@ -369,18 +334,13 @@
 
 @media (max-width: 900px) {
   .booking-public[data-booking-theme] .service-list .service-card {
-    grid-template-columns: 46px minmax(0, 1fr) auto;
-    gap: 13px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 14px;
     align-items: start;
-    padding: 16px;
+    padding: 16px 0;
   }
-  .booking-public[data-booking-theme] .service-icon {
-    width: 46px;
-    height: 46px;
-  }
-  .service-icon svg {
-    width: 26px;
-    height: 26px;
+  .booking-public[data-booking-theme] .service-description {
+    grid-column: 1;
   }
   .booking-public[data-booking-theme] .service-description h3 {
     font-size: 18px;
@@ -392,30 +352,21 @@
     grid-column: 1/-1;
     display: flex;
     flex-wrap: wrap;
-    gap: 8px 18px;
+    gap: 4px 14px;
     border: 0;
     padding: 0;
   }
-  .booking-public .service-meta .class-schedule {
+  .booking-public .service-meta :is(.class-schedule, .class-date) {
     width: 100%;
   }
   .booking-public[data-booking-theme] .service-next strong {
-    grid-area: 1/3;
+    grid-area: 1/2;
     font-size: 18px;
   }
   .booking-public[data-booking-theme] .service-card .service-next a {
     grid-column: 1/-1;
     max-width: none;
     width: 100%;
-  }
-  .catalog-benefits {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  .catalog-benefits span {
-    border-radius: 11px;
-    justify-content: start;
-    padding: 10px 16px;
   }
 }
 @media (max-width: 640px) {
@@ -427,7 +378,7 @@
     max-width: 64px;
   }
   .booking-public[data-booking-theme] .booking-paths {
-    margin: 16px 0 24px;
+    margin: 12px 0 16px;
   }
   .booking-public[data-booking-theme] .booking-paths a {
     gap: 6px;
@@ -438,21 +389,13 @@
     height: 19px;
   }
   .booking-public[data-booking-theme] .service-catalog {
-    padding-top: 28px;
-  }
-  .catalog-benefits {
-    margin-top: 18px;
-  }
-  .catalog-benefits span {
-    font-size: 12px;
-    line-height: 1.25;
-    gap: 10px;
-    padding: 10px 12px;
+    padding-top: 18px;
   }
   .booking-public[data-booking-theme] .catalog-heading {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    margin-bottom: 16px;
+    margin-bottom: 12px;
+    gap: 10px;
   }
   .catalog-controls {
     display: grid;
@@ -475,14 +418,8 @@
   }
 }
 @media (max-width: 380px) {
-  .booking-public[data-booking-theme] .service-list .service-card {
-    padding: 13px;
-    grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 10px;
-  }
-  .booking-public[data-booking-theme] .service-icon {
-    width: 36px;
-    height: 36px;
+  .booking-public[data-booking-theme] .service-list:not(:empty) {
+    padding-inline: 12px;
   }
   .booking-public[data-booking-theme] .service-next strong {
     max-width: 8ch;
@@ -495,33 +432,12 @@
 .booking-public[data-booking-theme] .booking-empty a:hover {
   text-decoration: underline;
 }
-.booking-public[data-booking-theme] .service-list .service-card {
-  transition:
-    box-shadow 0.18s,
-    border-color 0.18s;
-}
-.booking-public[data-booking-theme]
-  .service-list
-  .service-card:is(:hover, :focus-within) {
-  border-color: color-mix(in srgb, var(--book-primary) 36%, transparent);
-  box-shadow: 0 7px 24px color-mix(in srgb, var(--book-primary) 9%, transparent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .booking-public[data-booking-theme] .service-list .service-card {
-    transition: none;
-  }
-}
-
 .booking-public .service-next strong small {
   display: block;
   font-weight: 500;
   letter-spacing: 0;
   font-size: 12px;
   margin-bottom: 3px;
-}
-.booking-public[data-booking-theme]
-  .service-card:not(:has(.service-next strong)) {
-  grid-template-columns: 56px minmax(0, 1.75fr) minmax(180px, 1fr) 0 auto;
 }
 .booking-empty .empty-calendar {
   width: 36px;
@@ -532,9 +448,8 @@
   border-radius: 50%;
 }
 @media (max-width: 900px) {
-  .booking-public[data-booking-theme]
-    .service-card:not(:has(.service-next strong)) {
-    grid-template-columns: 46px minmax(0, 1fr);
+  .booking-public[data-booking-theme] .service-card:not(:has(.service-next strong)) .service-description {
+    grid-column: 1 / -1;
   }
   .booking-public[data-booking-theme] .service-next strong {
     max-width: 8ch;

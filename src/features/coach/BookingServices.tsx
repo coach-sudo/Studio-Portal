@@ -44,11 +44,11 @@ export function Services({
                 .map((item) => (item === "google_meet" ? "Meet" : "Studio"))
                 .join(" / ")}
             </p>
-            <div className="policy-chips">
-              <span>{service.minimumNoticeHours}h notice</span>
-              <span>{service.bufferAfterMinutes}m buffer</span>
-              <span>{service.paymentPolicies.length} payment options</span>
-            </div>
+            <p>
+              {service.minimumNoticeHours}h notice · {service.bufferAfterMinutes}m buffer ·{" "}
+              {service.paymentPolicies.length} payment{" "}
+              {service.paymentPolicies.length === 1 ? "option" : "options"}
+            </p>
             <footer>
               {service.category === "group_class" && (
                 <Link className="button-link" to="/coach/bookings?view=classes">

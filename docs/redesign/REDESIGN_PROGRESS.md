@@ -1,5 +1,7 @@
 # Redesign progress
 
+The [portal density review](VISUAL_ACCEPTANCE.md#portal-density-review-following-prc-011) builds on PRC-01.1 (#161, `7209c18eac4b`, locked Git deploy `6b292bc9653956a129671387`). It covers public catalog and registration hierarchy, service administration, classrooms, active work, packages, Actor identities and rule spacing. No schema, dependency, worker, authorization or integration change. The protected PR records review, checks, publication and rollback evidence.
+
 The portal-wide modernization is complete. The owner accepted production revision `042833e3c586` as the studio-wide baseline. See the [final release record](#accepted-studio-wide-baseline) for operational follow-ups and the [visual acceptance record](VISUAL_ACCEPTANCE.md#pr-133-final-production-acceptance) for evidence.
 
 | Work                                       | Status                                                                                                                                                                                        |
