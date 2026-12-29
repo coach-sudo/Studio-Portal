@@ -1,3 +1,4 @@
+import { usePublicView } from "../../hooks/usePublicView";
 import { WritingArea } from "../../components/WritingArea";
 import "../../styles/public.css";
 import { CircleDollarSign, Gift, ShieldCheck } from "lucide-react";
@@ -28,6 +29,11 @@ type Catalog = {
 export default function PackageGift() {
   const { definitionId, token } = useParams();
   const [catalog, setCatalog] = useState<Catalog>();
+  usePublicView(
+    !token && definitionId && catalog?.package.id === definitionId
+      ? `/gift/${definitionId}`
+      : undefined,
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [claimed, setClaimed] = useState(false);

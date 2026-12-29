@@ -1,3 +1,4 @@
+import { usePublicView } from "../../hooks/usePublicView";
 import "../../styles/public.css";
 import { CircleDollarSign, Gift, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -30,6 +31,9 @@ type Catalog = {
 export default function PackageLanding() {
   const { definitionId = "" } = useParams();
   const [catalog, setCatalog] = useState<Catalog>();
+  usePublicView(
+    catalog?.package.id === definitionId ? `/package/${definitionId}` : undefined,
+  );
   const [error, setError] = useState("");
   useEffect(() => {
     fetch(

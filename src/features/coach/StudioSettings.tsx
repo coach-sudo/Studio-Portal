@@ -1,3 +1,4 @@
+import { Visitors } from "./Visitors";
 import { BookingWorkspace } from "./BookingCenter";
 import { BookingSetup } from "./BookingSetup";
 import { BookingIntroduction } from "./BookingIntroduction";
@@ -9,6 +10,7 @@ import { PreferredCurrencySetting } from "../finance/PreferredCurrencySetting";
 import { WritingArea } from "../../components/WritingArea";
 import {
   CalendarClock,
+  ChartColumn,
   CalendarDays,
   BookOpen,
   MapPin,
@@ -85,6 +87,14 @@ const settingsAreas: {
     group: "Your studio",
     detail:
       "Welcome message, contact buttons, Drive folders, actor pages and referrals.",
+  },
+  {
+    id: "visitors",
+    label: "Visitors",
+    icon: ChartColumn,
+    group: "Your studio",
+    detail:
+      "See how many people visit your public pages and which pages they open.",
   },
   {
     id: "public",
@@ -296,7 +306,11 @@ export function StudioSettings({
       return next;
     });
   useEffect(() => {
-    if (!dirty && editorBase !== data.settings && !settingsMutation.isPending()) {
+    if (
+      !dirty &&
+      editorBase !== data.settings &&
+      !settingsMutation.isPending()
+    ) {
       setEditorBase(data.settings);
       setEpoch((n) => n + 1);
     }
@@ -411,6 +425,13 @@ export function StudioSettings({
           <p className="portal-notice" role="status">
             {notice}
           </p>
+        )}
+        {panel === "visitors" && (
+          <Visitors
+            studioId={data.studioId}
+            timezone={data.settings.timezone}
+            isDemo={isDemo}
+          />
         )}
         {panel === "profile" && (
           <>
@@ -1073,7 +1094,9 @@ function PortalForm({
           />
         </div>
         <div className="form-actions full">
-          <button className="primary" disabled={saving}>Save workspace</button>
+          <button className="primary" disabled={saving}>
+            Save workspace
+          </button>
         </div>
       </form>
     </Section>
@@ -1369,7 +1392,9 @@ function EmailAutomationForm({
           </small>
         </label>
         <div className="form-actions full">
-          <button className="primary" disabled={saving}>Save email automations</button>
+          <button className="primary" disabled={saving}>
+            Save email automations
+          </button>
         </div>
       </form>
     </Section>
