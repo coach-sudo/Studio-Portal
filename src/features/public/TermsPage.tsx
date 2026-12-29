@@ -1,3 +1,4 @@
+import { usePublicView } from "../../hooks/usePublicView";
 import "../../styles/public.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -19,6 +20,7 @@ function inline(value: string): ReactNode[] {
 }
 
 export function TermsPage() {
+  usePublicView("/terms");
   const [studio, setStudio] = useState<{ name: string; website?: string }>({
     name: "Coach’D",
   });

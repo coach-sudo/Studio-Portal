@@ -6,6 +6,7 @@ import "../../styles/public.css";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useStudioRoute } from "../../hooks/useStudio";
+import { usePublicView } from "../../hooks/usePublicView";
 import { isDemoMode, isSupabaseConfigured } from "../../lib/supabase";
 import "./PublicActorPage.css";
 
@@ -61,11 +62,13 @@ function DemoActorPage({ slug }: { slug: string }) {
             })),
         }
       : undefined;
+  usePublicView(actor ? `/actors/${slug}` : undefined);
   return <ActorPageContent actor={actor} loading={false} />;
 }
 
 function LiveActorPage({ slug }: { slug: string }) {
-  const [actor, setActor] = useState<PublicActor>();
+  const [actor, setActor] = useState<PublicActor & { slug: string }>();
+  usePublicView(actor?.slug === slug ? `/actors/${slug}` : undefined);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
@@ -74,7 +77,7 @@ function LiveActorPage({ slug }: { slug: string }) {
       signal: controller.signal,
     })
       .then((response) => (response.ok ? response.json() : Promise.reject()))
-      .then((result: PublicActor) => {
+      .then((result: PublicActor & { slug: string }) => {
         if (!controller.signal.aborted) setActor(result);
       })
       .catch(() => {

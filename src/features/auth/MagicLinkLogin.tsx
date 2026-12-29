@@ -1,3 +1,4 @@
+import { usePublicView } from "../../hooks/usePublicView";
 import "../../styles/booking.css";
 import "../../styles/public.css";
 import { useEffect, useState, type FormEvent } from "react";
@@ -11,6 +12,7 @@ type LoginStatus =
   "idle" | "signing" | "sending" | "sent" | "reset" | "demo" | "error";
 
 export function MagicLinkLogin({ coachOnly = false }: { coachOnly?: boolean }) {
+  usePublicView(coachOnly ? undefined : "/login");
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");

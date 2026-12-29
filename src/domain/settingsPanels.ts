@@ -1,5 +1,6 @@
 export const settingsPanels = [
   "profile",
+  "visitors",
   "public",
   "introduction",
   "services",

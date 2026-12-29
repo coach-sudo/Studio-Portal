@@ -1,3 +1,4 @@
+import { usePublicView } from "../../hooks/usePublicView";
 import { useImageColors } from "./useImageColors";
 import { bookingColors, arrange, themeStyle } from "../../domain/bookingColors";
 import "../../styles/bookingTheme.css";
@@ -353,6 +354,20 @@ function BookingPage({ personalGift, classes }: BookingProps) {
       ? giftBooking
       : undefined;
 
+  const requested = services.find((service) => service.slug === slug);
+  usePublicView(
+    token ||
+      giftPackageId ||
+      sourceSeriesId ||
+      catalogLoading ||
+      (!liveCatalog && !isDemoMode)
+      ? undefined
+      : requested
+        ? "/book/" + requested.slug
+        : classes
+          ? "/classes"
+          : "/book",
+  );
   if (token)
     return (
       <>
@@ -371,7 +386,6 @@ function BookingPage({ personalGift, classes }: BookingProps) {
     offerings,
     liveCatalog ? undefined : store.snapshot.lessons,
   );
-  const requested = services.find((service) => service.slug === slug);
   const registration = dates.find(
     ({ offering, service }) =>
       offering.id === initialOfferingId && service.slug === slug,

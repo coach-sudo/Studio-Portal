@@ -6321,6 +6321,15 @@ export type Database = {
         }
         Returns: string
       }
+      record_public_view: {
+        Args: {
+          p_path: string
+          p_site_id?: string
+          p_site_slug: string
+          p_visitor: string
+        }
+        Returns: undefined
+      }
       refund_package_gift: { Args: { target_gift: string }; Returns: Json }
       release_booking_discount: {
         Args: { target_code: string }
@@ -6736,6 +6745,10 @@ export type Database = {
         Returns: Json
       }
       studio_storage_health: { Args: never; Returns: Json }
+      studio_visitor_summary: {
+        Args: { p_days: number; p_studio: string }
+        Returns: Json
+      }
       sync_future_contact_details: {
         Args: {
           p_contact_kind?: string
